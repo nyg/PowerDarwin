@@ -2,8 +2,8 @@
 
 ## What you will learn
 
-- Which Bluetooth module an iMac G5 has, read from the machine in both of its modes, and why the host loads no firmware into it.
-- Why a Bluetooth keyboard paired under Leopard types on PowerDarwin's console, with no Bluetooth code on the image, and what was tried.
+- Which Bluetooth module an iMac G5 has, read from the machine in both of its modes, and why the host loads no firmware into it in HID mode.
+- Why a Bluetooth keyboard that the module already knows types on PowerDarwin's console, with no Bluetooth code on the image, and what was tried.
 - Which parts of Apple's Bluetooth are published: none.
 - What a Bluetooth stack of the project's own would take, layer by layer, and which open code it could follow.
 - Four routes, checked against the five rules, and the stages of the one recommended.
@@ -32,11 +32,13 @@ In both modes it is on port 2 of the second OHCI controller's root hub (`usb@B,1
 
 ### The chip
 
-Leopard's driver is named `CSRUSBBluetoothHCIController`, and the module's firmware is CSR's: the driver publishes `FirmwareVersionString` `v1965`, the first two bytes of `FirmwareVersion` are `0x07ad`, which is 1965, and `bcdDevice` spells it in BCD. CSR is Cambridge Silicon Radio, now part of Qualcomm. CSR's build number 1965 is not in the list that BlueZ's old `csr.c` gives for CSR's builds, so which BlueCore chip it is was not established. A CSR module holds its firmware in its own memory, and the host loads none: no PowerDarwin code did, and the module answered in HID mode. Apple's updates of it go through its firmware-upgrade interface, which nothing here touches.
+Leopard's driver is named `CSRUSBBluetoothHCIController`, and the module's firmware is CSR's: the driver publishes `FirmwareVersionString` `v1965`, the first two bytes of `FirmwareVersion` are `0x07ad`, which is 1965, and `bcdDevice` spells it in BCD. CSR is Cambridge Silicon Radio, now part of Qualcomm. CSR's build number 1965 is not in the list that BlueZ's old `csr.c` gives for CSR's builds, so which BlueCore chip it is was not established. The host loads no firmware for HID mode: no PowerDarwin code did, and the module works. In HCI mode its third interface is the USB class for firmware upgrades, which nothing here touches.
+
+The module has no Bluetooth Low Energy: the bit for it is clear in the same feature bytes. A keyboard or mouse that speaks only Low Energy cannot work with it under any system.
 
 ### No firmware to load
 
-This is the main difference from Wi-Fi: Broadcom's chip, the iMac's Wi-Fi, needs firmware loaded at every power-up, while this module needs none. So a Bluetooth stack of the project's own would put no binary on the image and need no exception to rule 5, and none to rule 1.
+Broadcom's Wi-Fi chip in the same Mac needs firmware loaded at every power-up; this module needs none in HID mode. For HCI mode, NetBSD's `ubt.c` has no firmware loading at all and `hid2hci` sends a CSR module nothing but the mode request, so none is expected there either, though HCI mode was not tried without Leopard's driver. On that footing a Bluetooth stack of the project's own would put no binary on the image and need no exception to rule 5.
 
 ## What Apple published
 
@@ -66,7 +68,7 @@ On the console, where no program reads its events, IOHIDSystem hands each charac
 
 ### The test
 
-Tried on an iMac G5 under PowerDarwin, with a Keychron K3 one of whose three slots was paired with the iMac's module beforehand by Leopard's Bluetooth software (IOBluetoothFamily 2.1.10f2), and with no Bluetooth code on the image:
+Tried on an iMac G5 under PowerDarwin, with a Keychron K3 already paired with the module, and with no Bluetooth code on the image:
 
 - the keyboard connected on its own when its slot was chosen, and letters typed on it appeared at the console;
 - it kept typing with its USB cable unplugged, so the keys came over Bluetooth;
@@ -76,14 +78,14 @@ PowerDarwin holds no link key, so the pairing that let the keyboard reconnect is
 
 ### What it does not give
 
-- No pairing: a keyboard must be paired under Leopard, whose Bluetooth software stores it in the module. Nothing on PowerDarwin can pair one.
+- No pairing: a keyboard must be paired under Leopard, or another system that stores the pairing in the module. Nothing on PowerDarwin can pair one, and pairing under Leopard followed by a start of PowerDarwin was not tried as a sequence.
 - No Bluetooth beyond HID: no serial ports, networking, headsets or file transfer.
 - One keyboard was tested; several at once were not. A mouse was not tried, though its interface attaches; the console shows no pointer in any case.
 - A device's keys reach the kernel only in HID mode, so anything that switches the module to HCI mode drops them until it is switched back.
 
 ### How to use it
 
-1. Under Leopard, pair the keyboard in System Preferences, Bluetooth, as usual, and check that it types. This step was not part of the test: the keyboard was paired before.
+1. Under Leopard, pair the keyboard in System Preferences, Bluetooth, as usual, and check that it types. This step was not part of the test.
 2. Start PowerDarwin.
 3. Wake the keyboard with a key, and type.
 
@@ -108,7 +110,7 @@ Each layer, with the open code it could follow. Sizes are `wc -l` of the `.c` an
 | PAN networking | an Ethernet-like interface | kernel | IONetworkingFamily's `IOEthernetController`, or the interface KPI, `ifnet_allocate` and `ifnet_attach`; xnu 1228 has no tap device | NetBSD `btpand` 2,618 (BSD); Linux's `net/bluetooth/bnep` 1,481 (GPL, facts only) |
 | Voice | headsets | kernel | isochronous pipes, IOAudioFamily | NetBSD `sco_*.c` and `btsco.c`, 2,000 lines; not worth it on a console |
 
-Linux's stack, `net/bluetooth`, is 66,680 lines and GPL, so it is a source of facts and not of code. FreeBSD's is written as netgraph nodes, 32,938 lines in all, and xnu has no netgraph, so NetBSD's, 15,829 lines in `sys/netbt` and 1,853 for `ubt`, is the one that fits: plain C with no framework underneath, under BSD licences, as OpenSMU follows NetBSD's `smu.c`.
+Linux's stack, `net/bluetooth`, is 74,875 lines and GPL, so it is a source of facts and not of code. FreeBSD's is written as netgraph nodes, 32,938 lines in all, and xnu has no netgraph, so NetBSD's, 15,829 lines in `sys/netbt` and 1,853 for `ubt`, is the one that fits: plain C with no framework underneath, under BSD licences, as OpenSMU follows NetBSD's `smu.c`.
 
 ### What xnu 1228.15.4 gives a kext
 
@@ -125,7 +127,7 @@ Nothing written; the chapter's test is the proof.
 
 | | |
 |---|---|
-| What the user gets | a keyboard, and probably a mouse, paired under Leopard |
+| What the user gets | a keyboard, and probably a mouse, that the module already knows |
 | Rules | all kept: no code, no binary, no exception |
 | Work | none |
 | Main risk | pairing needs Leopard, which a Mac that runs only PowerDarwin does not have |
@@ -163,6 +165,10 @@ A daemon that owns the module through IOUSBLib and runs HCI, L2CAP and HID itsel
 | Work | about 6,000 to 8,000 lines, going by HCI and L2CAP above |
 | Main risk | it must hold the device, so HID mode is lost, and the keyboard works only once the daemon runs: not in single-user mode, where HID mode is expected to work |
 
+### A stack for keyboards only
+
+Routes 3 and 4 need not be complete. A keyboard in HCI mode needs the transport, HCI, L2CAP, pairing and the HID profile, and no sockets, RFCOMM or PAN. NetBSD's code for those kernel layers is 11,488 lines, sockets included, which is an upper bound for one written for this use alone. It becomes the way to pair without Leopard if route 2's program proves impossible.
+
 ## How they compare
 
 | Route | Keyboard at single-user and early boot | Pairing without Leopard | Serial, network | Kernel code | Rules broken |
@@ -174,12 +180,12 @@ A daemon that owns the module through IOUSBLib and runs HCI, L2CAP and HID itsel
 
 ## Verdict and recommendation
 
-PowerDarwin already supports a Bluetooth keyboard on the iMac G5, and it needs no Bluetooth code for it: that was the cheapest test, and it passed. The recommended route is 2, starting with route 1 as it is: it adds no kernel code, keeps every rule, leaves HID mode as it is outside the pairing itself, and its one unknown is found by two small programs that leave the machine as they found it. A full stack is not recommended: a system with a console and no graphical interface needs keyboards first, and the profiles it would add, serial ports, networking and audio, have Ethernet, USB serial and `openplay` in their place. If networking over Bluetooth or a serial console from a phone ever matters, the sizes above are where to start, with NetBSD's code as the reference.
+A Bluetooth keyboard that the module already knows works on the iMac G5 with no Bluetooth code. The recommendation is route 1 as it is, with stage 0b, which needs no code, as the next test. Route 2 is worth writing only for Macs that have no Leopard to pair under, and its first stage exists to find out whether it can work, before its second is written. A full stack is not recommended: this is a judgement of cost, since a system with a console and no graphical interface needs a keyboard first, and the other profiles have Ethernet, USB serial ports and `openplay` in their place.
 
 ## Decisions for the owner
 
-1. Whether README.md and the hardware page say that a Bluetooth keyboard paired under Leopard works on the iMac G5, as this study's test supports.
-2. Whether to write route 2's tool, and if so whether its first stage, the switch to HCI mode and back, is tried on the iMac, with a USB keyboard and SSH at hand since the Bluetooth keyboard stops while the module is in HCI mode.
+1. Whether README.md and the hardware page say that a Bluetooth keyboard already paired with the module works on the iMac G5, as the test shows.
+2. Whether to write route 2's tool, after stage 0b, and if so whether its first stage is tried on the iMac, with a USB keyboard and SSH at hand since the Bluetooth keyboard stops while the module is in HCI mode.
 3. Whether a full stack, routes 3 or 4, is wanted at all. Recommended: no.
 4. Whether to spend time on the tests left open below, which need a Bluetooth mouse, a second keyboard or a restart.
 
@@ -189,7 +195,8 @@ Each stage is useful on its own, and sizes are rough.
 
 | Stage | What it gives | What it takes | Where it is proved |
 |---|---|---|---|
-| 0. HID mode | a keyboard paired under Leopard types at the console | nothing: done, above | the iMac |
+| 0. HID mode | a keyboard that the module already knows types at the console | nothing: done, above | the iMac |
+| 0b. Pairing under Leopard | proof that a new keyboard can be paired under Leopard and then used on PowerDarwin | no code: pair it, restart into PowerDarwin, type | the iMac |
 | 1. Switch | a program that puts the module into HCI mode and back, reads its version, and prints how many link keys it holds | IOUSBLib, one vendor request, five HCI commands; about 300 to 500 lines | the iMac, with a USB keyboard and SSH |
 | 2. Pair | inquiry, connection, PIN, link key stored in the module | HCI pairing events, `Write Stored Link Key`; about 500 to 1,000 lines more | the iMac, with one keyboard that Leopard never paired: it must type after the switch back |
 | 3. Later, if wanted | profiles beyond HID | routes 3 or 4 | the iMac |
@@ -198,9 +205,7 @@ If stage 2 shows that HID mode keeps its own pairings, route 2 ends there, and t
 
 ## Not verified
 
-- That pairing under Leopard 10.5.8's own IOBluetoothFamily 2.1.8f2 stores the key in the module the same way: the keyboard tried was paired by 2.1.10f2.
 - That the module is in HID mode after every power-up: it was read on one boot of PowerDarwin, and Leopard's log of one boot shows the switch.
-- That the slot of the keyboard that typed is the slot that was paired by Leopard, which follows from it being the only paired device the registry named.
 - That `IOUSBLib.bundle`, through which a program reaches the USB device, is on the image: the registry names it and `IOUSBUserClient` is loaded, but the file was not looked for.
 - That pairing needs nothing above HCI, as route 2 assumes; a keyboard may ask for more before it keeps the key.
 - A mouse, two devices at once, and a keyboard's behaviour over a restart or a power cycle with no Leopard start in between: one keyboard, connected once, was tested.
@@ -209,7 +214,8 @@ If stage 2 shows that HID mode keeps its own pairings, route 2 ends there, and t
 - Which BlueCore chip the module is, and whether Apple's firmware updates change the HID mode.
 - The request that switches modes, on this module: no one sent it here. That the USB device can be opened by a program while `IOUSBHIDDriver` holds its interfaces is also unverified.
 - The module's Bluetooth range and its sharing of antennas with AirPort Extreme, from the developer note only.
-- Whether Secure Simple Pairing, which the module lacks, stops modern devices that refuse the older PIN pairing from pairing. The tested keyboard did not need it, as it was paired by Leopard's stack.
+- Whether devices that refuse the older PIN pairing can be paired at all, since the module lacks Secure Simple Pairing.
+- Apple's old tarball site, which was not searched; GitHub, darwinbuild's lists and the project's own sources were.
 
 ## Where to look
 

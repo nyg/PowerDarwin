@@ -50,7 +50,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **blessed folder**: the folder of an HFS+ volume that holds its boot loader, named by its ID in the volume header's Finder information. On Mac OS X it is `/System/Library/CoreServices`. See [the boot chain](../background/boot-chain.md).
 
-**Bluetooth**: a short-range radio standard for keyboards, mice, serial links and others. The iMac G5's module is on USB and needs no firmware from the host. See [Bluetooth](../synthesis/bluetooth.md).
+**Bluetooth**: a short-range radio standard for keyboards, mice, serial links and others. The iMac G5's module is on USB. See [Bluetooth](../synthesis/bluetooth.md).
 
 **`boot-args`**: the NVRAM variable holding the kernel's arguments, such as `-v -s`. See [the boot chain](../background/boot-chain.md).
 
