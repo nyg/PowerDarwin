@@ -52,7 +52,7 @@ So `IOBluetoothFamily`, its controller plug-ins, `IOBluetoothHIDDriver`, `blued`
 
 ### Who leaves the module in HID mode
 
-Nothing does more than leave it alone. At power-up the module is in HID mode; Leopard's driver takes it out of it, with a message `[Bluetooth::CSRHIDTransition] switchToHCIMode (legacy)` and then `transition complete.` (`reference/imacg5/boot-kernel-log.txt`). PowerDarwin has no such driver, so the module stays. The registry of the running PowerDarwin shows it: the device `IOUSBCompositeDevice@2b200000` with `idVendor` 1452 and `idProduct` 4096.
+Nothing does more than leave it alone. The module was in HID mode when PowerDarwin's registry was read. Leopard's driver takes it out of it, with a message `[Bluetooth::CSRHIDTransition] switchToHCIMode (legacy)` and then `transition complete.` (`reference/imacg5/boot-kernel-log.txt`). PowerDarwin has no such driver, so nothing takes it out. The registry of the running PowerDarwin shows it: the device `IOUSBCompositeDevice@2b200000` with `idVendor` 1452 and `idProduct` 4096.
 
 ### How the drivers attach
 
@@ -66,7 +66,7 @@ On the console, where no program reads its events, IOHIDSystem hands each charac
 
 ### The test
 
-Tried on an iMac G5 under PowerDarwin, with a Keychron K3 whose third slot was paired with the iMac's module by Leopard's Bluetooth software beforehand, and with no Bluetooth code on the image:
+Tried on an iMac G5 under PowerDarwin, with a Keychron K3 one of whose three slots was paired with the iMac's module beforehand by Leopard's Bluetooth software (IOBluetoothFamily 2.1.10f2), and with no Bluetooth code on the image:
 
 - the keyboard connected on its own when its slot was chosen, and letters typed on it appeared at the console;
 - it kept typing with its USB cable unplugged, so the keys came over Bluetooth;
@@ -83,7 +83,7 @@ PowerDarwin holds no link key, so the pairing that let the keyboard reconnect is
 
 ### How to use it
 
-1. Under Leopard, pair the keyboard in System Preferences, Bluetooth, as usual, and check that it types.
+1. Under Leopard, pair the keyboard in System Preferences, Bluetooth, as usual, and check that it types. This step was not part of the test: the keyboard was paired before.
 2. Start PowerDarwin.
 3. Wake the keyboard with a key, and type.
 
@@ -114,7 +114,7 @@ Linux's stack, `net/bluetooth`, is 66,680 lines and GPL, so it is a source of fa
 
 - A socket domain for L2CAP and RFCOMM, as NetBSD and Linux have: `net_add_domain`, `net_add_proto`, `pffinddomain` and the socket-buffer calls are exported, but in `Unsupported.exports`, which is allowed to change and which a new kext of the project's may use; `AF_MAX` is 37, so a domain takes a free number below it. A domain is not needed for a keyboard.
 - `IOHIDFamily`: a subclass of `IOHIDDevice`, with `newReportDescriptor`, `handleReport`, `setReport` and `getReport`, is published in the project's own build.
-- `IOSerialFamily` and `IONetworkingFamily`: both are in the image.
+- `IOSerialFamily` is built but not on the image, and `IONetworkingFamily` is on it.
 - Character input to the console, with no HID at all: `TIOCSTI` on `/dev/console`, which root can use, and `cons_cinput`, exported in `Unsupported.exports`.
 
 ## The routes
@@ -198,6 +198,11 @@ If stage 2 shows that HID mode keeps its own pairings, route 2 ends there, and t
 
 ## Not verified
 
+- That pairing under Leopard 10.5.8's own IOBluetoothFamily 2.1.8f2 stores the key in the module the same way: the keyboard tried was paired by 2.1.10f2.
+- That the module is in HID mode after every power-up: it was read on one boot of PowerDarwin, and Leopard's log of one boot shows the switch.
+- That the slot of the keyboard that typed is the slot that was paired by Leopard, which follows from it being the only paired device the registry named.
+- That `IOUSBLib.bundle`, through which a program reaches the USB device, is on the image: the registry names it and `IOUSBUserClient` is loaded, but the file was not looked for.
+- That pairing needs nothing above HCI, as route 2 assumes; a keyboard may ask for more before it keeps the key.
 - A mouse, two devices at once, and a keyboard's behaviour over a restart or a power cycle with no Leopard start in between: one keyboard, connected once, was tested.
 - Whether a Bluetooth keyboard works in Open Firmware and the Startup Manager, and in the single-user shell.
 - Whether the module's HID mode ever changes by itself.
