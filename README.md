@@ -24,14 +24,15 @@ The rules below give the details.
 ## Features
 
 - Boots to a `login:` prompt on the console, or to a single-user shell with `-v -s`, and takes SSH logins over Ethernet.
-- Everyday Unix commands, among them `grep`, `ps`, `less`, `vi`, `awk`, `tar`, `gzip`, `file`, `lsof`, `top` and `curl`, with syslogd writing `/var/log/system.log` and ntpd keeping the clock.
+- Everyday Unix commands, among them `grep`, `ps`, `less`, `vi`, `nano`, `awk`, `diff`, `patch`, `man`, `tar`, `gzip`, `bzip2`, `zip`, `file`, `lsof`, `top`, `screen`, `curl`, `rsync`, `nc`, `telnet`, `dig` and `crontab`, with syslogd writing `/var/log/system.log`, ntpd keeping the clock and cron running jobs.
 - Its own compilers, built from source, which build and link C and C++ programs, with Perl, Python, Ruby and Samba.
 - Mounts internal partitions, USB disks and CDs as they appear, and `bless` sets the startup disk.
+- Starts the iMac G5 from a USB key that holds the image, with nothing taken from its internal disk.
 - Reads the clock from the hardware at boot, restarts and powers off, through open drivers for the iMac G5's SMU and QEMU's PMU.
 - On the iMac G5: plays sound through the built-in audio, drives the fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` shows no errors.
 
-Not yet: Wi-Fi, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), booting from a USB key, and commands such as `cmp`, `diff` and `man`.
+Not yet: Wi-Fi, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `od`, `bc`, `sudo` and `zsh`.
 
 ## Credits
 
@@ -78,6 +79,26 @@ ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group
 ### On a PowerPC Mac
 
 From Leopard, with a clone of this repo, run `sudo scripts/install-image --image=PowerDarwin-<name>.img`. It puts PowerDarwin on a new partition taken from a Journaled HFS+ volume, Leopard's own included, on an existing partition or on a whole disk; asks for the time zone, the NTP server and root's password; and shows what it will do before it changes anything. Hold Option at power-on to start PowerDarwin; `bless --mount /Volumes/<Leopard volume> --setOF` and `reboot` go back to Leopard. SSH takes root's password: keep the Mac on a network you trust.
+
+### On a USB key
+
+The same image, written whole onto a USB key of at least 2 GB, starts an iMac G5 with nothing taken from its internal disk. Writing it erases everything on the key.
+
+On macOS, find the key's disk number with `diskutil list external physical`, then, for `disk4`:
+
+```sh
+diskutil unmountDisk /dev/disk4
+sudo dd if=PowerDarwin-<name>.img of=/dev/rdisk4 bs=1m
+diskutil eject /dev/disk4
+```
+
+On Linux, find the key's device with `lsblk`, then, for `/dev/sdb`:
+
+```sh
+sudo dd if=PowerDarwin-<name>.img of=/dev/sdb bs=1M conv=fsync
+```
+
+Plug the key into one of the Mac's own USB ports, with no other USB disk or drive plugged in, and hold Command-Option-O-F at power-on. At Open Firmware's `0 >` prompt, type `boot ud:2,\\:tbxi`: `ud` is the firmware's name for the first USB disk it found, and `2` the key's HFS+ partition. The Startup Manager does not list the key. At the first boot, the console asks for root's password, as above; `reboot` returns to the Mac's usual startup disk.
 
 ## Layout
 

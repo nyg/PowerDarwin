@@ -82,7 +82,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **bootstrap subset**: a child namespace that sees every name of its parent, while names registered in it are seen only inside it. See [Step 6](../steps/step-6-securityd.md).
 
-**`boot-uuid`**: the root volume's UUID, which BootX writes into the device tree's `/chosen` node and the kernel uses to find its root partition. See [the boot chain](../background/boot-chain.md).
+**`boot-uuid`**: the root volume's UUID, which BootX writes into the device tree's `/chosen` node and the kernel uses to find its root partition. See [the boot chain](../background/boot-chain.md) and [Step 14](../steps/step-14-usb-boot.md).
 
 **BootX**: the boot loader of Mac OS X and Darwin on PowerPC Macs. Open Firmware starts it, and it loads the kernel and the driver cache. See [the boot chain](../background/boot-chain.md).
 
@@ -204,7 +204,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **deviation**: any difference from Apple's sources or from Apple's build: a patch, a change to the build environment, or a replacement. Each has an ID such as D81 and a row in DEVIATIONS.md. See [The rules](../method/rules.md) and [Kinds of deviation](../synthesis/kinds-of-deviation.md).
 
-**device alias**: Open Firmware's short name for a device path, such as `hd` or `sata`. `devalias` lists them. See [the boot chain](../background/boot-chain.md).
+**device alias**: Open Firmware's short name for a device path, such as `hd`, `sata`, or `ud` for the first USB disk it finds. `devalias` lists them. See [the boot chain](../background/boot-chain.md).
 
 **device firmware**: a program that runs on a device's own processor, such as a Wi-Fi chip's, and that the device's driver loads into it; not the Mac's own firmware, Open Firmware. See [Wi-Fi: what it would take](../synthesis/wifi.md).
 
@@ -278,9 +278,13 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **getty**: the program that opens a terminal, prints `login:` and runs `login`. launchd starts it from system_cmds' `com.apple.getty.plist`. See [Step 2](../steps/step-2-console-login.md).
 
+**gnudiff, patch_cmds**: the projects of GNU diffutils 2.8.1 and GNU patch 2.5.8, which make `cmp`, `diff`, `diff3`, `sdiff` and `patch`; they were built after Step 10, with the other commands of [More everyday commands](../steps/step-10-working-unix.md#more-everyday-commands). See [Step 10](../steps/step-10-working-unix.md).
+
 **gnutar, gnuzip**: the projects of GNU tar 1.15.1 and gzip 1.3.10, which make `/usr/bin/tar` and `/usr/bin/gzip`; with awk, file, lsof, top and curl, they were built after Step 10 ([D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122)). See [Step 10](../steps/step-10-working-unix.md).
 
 **GPIO**: general-purpose input and output, a single wire that a driver can set or read. See [Hardware and boot basics](../background/hardware-basics.md).
+
+**groff, man**: groff 1.19.2, the GNU formatter whose `nroff`, `tbl` and `eqn` lay out manual pages for a terminal, and man 1.6c, the `man` command, which finds a page, formats it with groff and shows it with `less`, as `/etc/man.conf` says. See [Step 10](../steps/step-10-working-unix.md#more-everyday-commands).
 
 **GUID partition map**: the partition table of current Macs. Open Firmware reads the Apple Partition Map instead. See [Step 14](../steps/step-14-usb-boot.md).
 
@@ -383,6 +387,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **`libmd`**: a static library of message digests (MD5, SHA and others) that ntp links. See [Step 4](../steps/step-4-everyday-commands.md).
 
 **`libSystem`**: Darwin's C library and system interface, made of Libc, Libm, Libinfo and others linked into one library. See [Step 1, part 1](../steps/step-1-kernel-and-userland.md).
+
+**libtelnet**: a static library of the telnet protocol's authentication and encryption, in a project of its own, which remote_cmds' `telnet` links; it is built from source so that no code of Apple's archived Root ends up in `telnet`. See [Step 10](../steps/step-10-working-unix.md#more-everyday-commands).
 
 **`lipo`**: the tool that lists and splits the slices of a fat binary. See [How testing is done](../method/testing.md).
 
@@ -604,7 +610,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **SSID**: the name of a Wi-Fi network, which its access points announce. See [Wi-Fi: what it would take](../synthesis/wifi.md).
 
-**Startup Manager**: the boot menu that appears when Option is held at power-on, listing the volumes a Mac can start from. See [the boot chain](../background/boot-chain.md).
+**Startup Manager**: the boot menu that appears when Option is held at power-on, listing the volumes a Mac can start from. On the iMac G5, it does not list USB keys. See [the boot chain](../background/boot-chain.md) and [Step 14](../steps/step-14-usb-boot.md).
 
 **static archive**: a `.a` file of object files that the linker copies into each program at link time, so that their code lives on in the program. See [Step 4](../steps/step-4-everyday-commands.md).
 
