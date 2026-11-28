@@ -66,7 +66,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **bootstrap subset**: a child namespace that sees every name of its parent, while names registered in it are seen only inside it. See [Step 6](../steps/step-6-securityd.md).
 
-**`boot-uuid`**: the root volume's UUID, which BootX writes into the device tree's `/chosen` node and the kernel uses to find its root partition. See [the boot chain](../background/boot-chain.md).
+**`boot-uuid`**: the root volume's UUID, which BootX writes into the device tree's `/chosen` node and the kernel uses to find its root partition. See [the boot chain](../background/boot-chain.md) and [Step 14](../steps/step-14-usb-boot.md).
 
 **BootX**: the boot loader of Mac OS X and Darwin on PowerPC Macs. Open Firmware starts it, and it loads the kernel and the driver cache. See [the boot chain](../background/boot-chain.md).
 
@@ -124,7 +124,9 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **CFNotificationCenter**: CoreFoundation's notifications between processes. Only Apple's closed CoreFoundation has it, so every caller is cut out or left unbuilt. See [Step 3, part 1](../steps/step-3-security-and-daemons.md).
 
-**CFOpenDirectory, OpenDirectory**: Leopard's interface to directory services (accounts, groups, passwords). Its C part, CFOpenDirectory, includes a private header of the closed CoreFoundation, so nothing built on it can be built here, such as `passwd`, `chpass` and `pam_securityserver`. See [Step 2](../steps/step-2-console-login.md).
+**CFBridgingPriv.h**: a private header of Apple's closed CoreFoundation, whose macros hand a call to Foundation's object when a CF object is one. CFOpenDirectory includes it, and the build environment holds a stand-in in which every object is a CF object ([D126](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d126)). See [Step 2](../steps/step-2-console-login.md).
+
+**CFOpenDirectory, OpenDirectory**: Leopard's interface to directory services (accounts, groups, passwords), through which `passwd`, `chpass` and `pam_securityserver` work. Its C part, CFOpenDirectory, is built with a stand-in for a private header of the closed CoreFoundation, and the outer `OpenDirectory.framework` without its Objective-C classes, which need Foundation ([D126](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d126), [D127](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d127)). See [Step 2](../steps/step-2-console-login.md).
 
 **chroot**: a folder entered with `chroot`, so that programs inside see it as `/` and can load nothing outside it. The first userland was tried this way before it was booted. See [Step 1, part 1](../steps/step-1-kernel-and-userland.md).
 
@@ -186,7 +188,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **deviation**: any difference from Apple's sources or from Apple's build: a patch, a change to the build environment, or a replacement. Each has an ID such as D81 and a row in DEVIATIONS.md. See [The rules](../method/rules.md) and [Kinds of deviation](../synthesis/kinds-of-deviation.md).
 
-**device alias**: Open Firmware's short name for a device path, such as `hd` or `sata`. `devalias` lists them. See [the boot chain](../background/boot-chain.md).
+**device alias**: Open Firmware's short name for a device path, such as `hd`, `sata`, or `ud` for the first USB disk it finds. `devalias` lists them. See [the boot chain](../background/boot-chain.md).
 
 **device path**: Open Firmware's name for a device, a partition and a file, such as `sata/k2-sata@0/@0:4,\\:tbxi`. See [the boot chain](../background/boot-chain.md).
 
@@ -460,9 +462,13 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **page**: the unit of virtual memory, 4 KB on PowerPC. See [Hardware and boot basics](../background/hardware-basics.md).
 
-**PAM**: pluggable authentication modules, the library through which `login` and `sshd` check passwords (`pam_unix`), accounts and sessions (`pam_launchd`), with one policy file per service in `/etc/pam.d`. See [Step 2](../steps/step-2-console-login.md).
+**PAM**: pluggable authentication modules, the library through which `login` and `sshd` check passwords (`pam_securityserver`, `pam_unix`), accounts and sessions (`pam_launchd`), with one policy file per service in `/etc/pam.d`. See [Step 2](../steps/step-2-console-login.md).
 
 **`pam_launchd`**: the PAM session module that makes a login's namespace a launchd session of the user, a `StandardIO` session for root's logins. See [Step 6](../steps/step-6-securityd.md).
+
+**`pam_securityserver`**: the PAM module that checks a password through Security's authorization API, which securityd answers by asking DirectoryService, the only module that checks a shadow hash; for sshd it also refuses disabled accounts and the shell `/usr/bin/false`. See [Step 2](../steps/step-2-console-login.md).
+
+**`pam_unix`**: the PAM module that compares a password with the account's `crypt()` hash, which Libinfo reads from DirectoryService or `/etc/master.passwd`. See [Step 2](../steps/step-2-console-login.md).
 
 **Panther**: Mac OS X 10.3 (Darwin 7), whose IOATABlockStorage and SCSI family, the last that Apple published, the image builds in place of Leopard's unpublished ones. See [Darwin's history](../background/history.md).
 
@@ -566,6 +572,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`SessionCreate`**: Security's call that makes a bootstrap subset, moves the process into it and asks securityd for a security session. See [Step 6](../steps/step-6-securityd.md).
 
+**shadow hash**: the form in which DirectoryService keeps a password that `passwd` sets: salted hashes in `/var/db/shadow/hash/<GUID>`, with `********` in the account's `passwd` attribute. See [Step 2](../steps/step-2-console-login.md).
+
 **shared cache (dyld)**: one file holding the common libraries, already bound together, mapped into every process. `update_dyld_shared_cache` builds it from the lists in `/var/db/dyld/shared_region_roots/`. See [Step 4](../steps/step-4-everyday-commands.md).
 
 **single-user** (`-s`): a boot in which launchd starts a root shell on the read-only root volume, before the multi-user start-up. See [the boot chain](../background/boot-chain.md).
@@ -584,7 +592,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **SPNEGO**: the exchange in which an SMB client and server agree how to authenticate. Samba 3.0.25b rejects the `mechListMIC` field that today's Mac client sends in it, so the image's `smb.conf` turns it off ([D113](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d113)). See [Step 10](../steps/step-10-working-unix.md).
 
-**Startup Manager**: the boot menu that appears when Option is held at power-on, listing the volumes a Mac can start from. See [the boot chain](../background/boot-chain.md).
+**Startup Manager**: the boot menu that appears when Option is held at power-on, listing the volumes a Mac can start from. On the iMac G5, it does not list USB keys. See [the boot chain](../background/boot-chain.md) and [Step 14](../steps/step-14-usb-boot.md).
 
 **static archive**: a `.a` file of object files that the linker copies into each program at link time, so that their code lives on in the program. See [Step 4](../steps/step-4-everyday-commands.md).
 

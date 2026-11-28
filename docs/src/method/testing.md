@@ -40,6 +40,7 @@ exec qemu-system-ppc \
    -boot c \
    -prom-env "boot-args=$boot_args" \
    -g 1024x768x32 \
+   -display cocoa,zoom-to-fit=on \
    -nic user,model=sungem,hostfwd=tcp:127.0.0.1:"$ssh_port"-:22 \
    -monitor unix:"$monitor",server,nowait \
    -serial file:"${image%.*}.serial.log"
@@ -47,7 +48,8 @@ exec qemu-system-ppc \
 
 - `via=pmu` gives the machine a PMU, the power controller of many G4 Macs, and puts its keyboard on USB.
 - `-prom-env` sets the Open Firmware variable `boot-args`, the kernel's arguments, before the machine starts: `-v -s` by default, a verbose boot to a single-user shell, or `-v` for a multi-user boot.
-- The optional CD image goes where QEMU's own CD drive would, on the second IDE bus, and the optional USB disk on an EHCI controller that the script adds, `-device usb-ehci`, since QEMU's OHCI model stops (below).
+- `-display cocoa,zoom-to-fit=on` scales the 1024×768 screen to the window, so the window can be made larger than the screen's pixels.
+- The optional CD image goes where QEMU's own CD drive would, on the second IDE bus, and the optional USB disk on an EHCI controller that the script adds, `-device usb-ehci`, since QEMU's OHCI model stops (below). The controller sits in PCI slot `0x11`, where its interrupt is its own: in the default slot it shares one with the sungem Ethernet card, and a multi-user boot from the USB disk then stops with its transfers timing out.
 - `-nic user,model=sungem` gives the guest a model of Apple's GMAC Ethernet, the chip of the iMac, on QEMU's user network: QEMU answers DHCP with `10.0.2.15` and is the name server at `10.0.2.3`. `hostfwd` forwards port 2222 of the current Mac, or `QEMU_SSH_PORT`, to the guest's port 22, so SSH reaches the guest at `127.0.0.1`.
 - `-monitor` opens QEMU's monitor, its command line, on a Unix socket named by `QEMU_MONITOR`, `/tmp/darwin9-qemu.sock` by default. Through it, a script can press keys in the guest, take a screenshot of its screen, or plug in a disk while the guest runs, as Step 9's FAT32 test did.
 - `-serial` writes the guest's serial port to a log file beside the image.
@@ -67,6 +69,8 @@ Three ways start the iMac from `Darwin9`:
 - From Open Firmware's prompt, which Command-Option-O-F held at power-on opens. The first tests set the kernel's arguments and booted the partition by its device path: `setenv boot-args -v -s`, then `boot sata/k2-sata@0/@0:4,\\:tbxi`, which asks for the file of type `tbxi` in the blessed folder of the SATA disk's partition 4 ([the boot chain](../background/boot-chain.md)), where 4 is that partition's number on the SATA disk, as `diskutil list` shows it on Leopard.
 - From the Startup Manager, which Option held at power-on opens and which lists every volume with a blessed folder. From Step 4 on, tests chose `Darwin9` there; `boot-args` kept the `-v` set at the prompt.
 - With `bless`. Since Step 9, our own `bless --mount / --setOF` makes the running system the startup disk, by setting Open Firmware's `boot-device`, and Leopard's `bless --mount /Volumes/Darwin9 --setOF` does the same from Leopard.
+
+For Step 14, the image went onto a USB key instead, written whole with `dd` on the current Mac, and the iMac started from it at Open Firmware's prompt with `boot ud:2,\\:tbxi`, `ud` being the firmware's alias for the first USB disk it finds; the Startup Manager does not list a key ([Step 14](../steps/step-14-usb-boot.md)).
 
 Leopard is the iMac's default startup disk, so `reboot` from Darwin 9 returns to Leopard; after a test that used `bless`, `bless --mount /Volumes/Leopard --setOF` sets it back.
 
@@ -151,6 +155,7 @@ Step 1's goal names both QEMU and the iMac, and Step 2's keeps them; from Step 3
 | 8, a clean boot | tested, the 60-second wait remains | reached |
 | 9, disks and devices | CDs and USB disks tested | reached, with CDs tested through a USB drive |
 | 10, a working Unix system | not tested; the same checks ran in a chroot of the image | reached |
+| 14, booting from a USB key | the kernel's half: OpenBIOS cannot read USB disks | reached |
 
 ## Where to look
 
