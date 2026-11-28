@@ -14,6 +14,10 @@ Steps 1 to 10, 13 and 14 are reached on the iMac G5 (`PowerMac12,1`), with Step 
 
 FireWire disks needed `AppleFWOHCI`, the driver of the iMac's FireWire controller, which is closed ([Step 9](step-9-disks-and-devices.md)). [Step 12](step-12-firewire.md) wrote OpenFWOHCI in its place, a subclass of IOFireWireFamily's `IOFireWireLink`, and the class that IOFireWireFamily's published source leaves out; with no device attached, the bus comes up on the iMac. What is left is a test with a FireWire disk that holds nothing of value: its config ROM, an SBP-2 login, mounting it read-only and then read-write, unplugging it, and a restart with it attached. Isochronous transfers, the steady streams of audio and video devices, are not written.
 
+### Bluetooth
+
+A keyboard paired under Leopard already types on the console of an iMac G5, because the Bluetooth module starts in a mode in which it acts as a USB keyboard. Pairing without Leopard, and everything but keyboards and mice, need code that does not exist. [Bluetooth](../synthesis/bluetooth.md) says what each route would take: the smallest is a program that switches the module to HCI mode, pairs a keyboard and switches it back, with no firmware, no kernel code and no exception to the rules.
+
 ### What Step 9 leaves
 
 Audio CDs, which no test has read, and the iMac's own optical drive, which did not see a DVD even under Leopard; the line input, which no test has used; and AppleOnboardAudio's DSP, whose sources are empty. Leopard's UDF is closed and no Darwin release published one, so a disc with only a UDF volume is ejected, and a bridge disc mounts through its ISO 9660 volume ([Step 9](step-9-disks-and-devices.md)). An open UDF could be a port of FreeBSD's `sys/fs/udf`, under a BSD licence: about 3,500 lines that read UDF's physical and sparable partitions, but neither the virtual allocation table of discs written in increments nor the metadata partition of UDF 2.50 and later, which Blu-ray discs use. Like msdosfs 136.6, it would need a kext, a `udf.fs` bundle with its probe, and `mount_udf`.
@@ -96,6 +100,7 @@ mindmap
     Drivers
       open AppleFWOHCI
       audio CDs, line input, DSP, UDF
+      Bluetooth pairing
       unpublished sources
     Machines
       other PowerPC Macs

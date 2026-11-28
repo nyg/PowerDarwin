@@ -109,7 +109,7 @@ def imac():
     p += box(580, 398, 145, 50, 'AirPort', 'AppleAirPortBrcm4311', 'closed')
     p += box(35, 490, 255, 50, 'SMU: clock, power, fans', 'OpenSMU', 'ours')
     p += box(300, 490, 200, 50, 'Boot ROM and NVRAM', 'AppleFlashNVRAM', 'open')
-    p += box(510, 490, 215, 50, 'Bluetooth, on USB', 'IOBluetoothFamily', 'closed')
+    p += box(510, 490, 215, 50, 'Bluetooth in HID mode, on USB', 'IOUSBHIDDriver', 'open')
     p += legend(565, 760)
     return svg(760, 617, 'Block diagram of the iMac G5 with the driver of each block', p)
 
