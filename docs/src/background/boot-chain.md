@@ -104,6 +104,8 @@ So the path says: in the blessed folder of partition 4 of the SATA disk, the fil
 
 Holding Option at power-on opens the Startup Manager instead ([Mac startup key combinations](https://support.apple.com/en-us/102603)): a screen that shows the volumes the Mac can boot from, as icons to click. Choosing one boots it this once and leaves `boot-device` as it was: in Step 5, after a boot of the image chosen there, `reboot` brought the iMac back to Leopard, its usual system ([Step 5](../steps/step-5-clock-and-power.md)).
 
+On the iMac G5, the Startup Manager does not list a USB key, which starts only from Open Firmware's prompt, with `boot ud:2,\\:tbxi`: `ud` is the alias that the firmware gives the first USB disk it finds at power-on ([Step 14](../steps/step-14-usb-boot.md)).
+
 From the sixth boot test on, the image was started this way on the iMac, with `boot-args` still `-v` from the earlier tests. In Step 9, our own `bless` made the image's partition the startup disk, and then Leopard's again, and the iMac restarted into each without the Startup Manager ([Step 9](../steps/step-9-disks-and-devices.md)).
 
 ### QEMU's path: OpenBIOS
