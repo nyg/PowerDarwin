@@ -2,7 +2,6 @@
 
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 done_file=/var/db/.PowerDarwinSetupDone
-passwd_file=/etc/master.passwd
 root_plist=/var/db/dslocal/nodes/Default/users/root.plist
 ssh_plist=/System/Library/LaunchDaemons/ssh.plist
 
@@ -17,18 +16,17 @@ replace() {
    sync
 }
 
-root_hash() {
-   local in_passwd in_plist
-   in_passwd=$(sed -n 's/^root:\([^:]*\):.*/\1/p' "$passwd_file")
-   in_plist=$(sed -n '/<key>passwd<\/key>/{n;n;s|.*<string>\(.*\)</string>.*|\1|p;}' "$root_plist")
-   [[ -n $in_passwd && $in_passwd != '*' && $in_passwd == "$in_plist" ]] && echo "$in_passwd"
+has_password() {
+   local value
+   value=$(sed -n '/<key>passwd<\/key>/{n;n;s|.*<string>\(.*\)</string>.*|\1|p;}' "$root_plist")
+   [[ -n $value && $value != '*' ]]
 }
 
 set_password() {
-   local password again hash
+   local password again
    echo
    echo "Root has no password yet, and SSH stays off until it has one."
-   echo "Choose root's password. Only its first 8 characters count."
+   echo "Choose root's password."
    while :; do
       IFS= read -r -s -p "New password for root: " password || return 1
       echo
@@ -41,11 +39,8 @@ set_password() {
       [[ $password == "$again" ]] && break
       echo "The two differ. Try again."
    done
-   hash=$(printf '%s\n' "$password" | openssl passwd -crypt -stdin)
-   [[ $hash =~ ^[./0-9A-Za-z]{13}$ ]] || { echo "openssl made no password hash."; return 1; }
-   replace "$passwd_file" 600 "s|^root:[^:]*:|root:$hash:|" || return 1
-   replace "$root_plist" 600 "/<key>passwd<\/key>/{n;n;s|<string>[^<]*</string>|<string>$hash</string>|;}" || return 1
-   [[ -n $(root_hash) ]] || { echo "Root's password could not be written."; return 1; }
+   printf '%s\n' "$password" | /usr/libexec/set-root-password || return 1
+   has_password || { echo "Root's password could not be written."; return 1; }
    killall DirectoryService 2> /dev/null
    echo "Root's password is set."
 }
@@ -64,7 +59,7 @@ setup() {
    exec < /dev/console > /dev/console 2>&1
    echo
    echo "PowerDarwin's first boot."
-   [[ -n $(root_hash) ]] || set_password || return 1
+   has_password || set_password || return 1
    if [[ ! -s /etc/ssh_host_key || ! -s /etc/ssh_host_rsa_key || ! -s /etc/ssh_host_dsa_key ]]; then
       echo "Making the SSH host keys, which can take a few minutes."
       make_host_key rsa1 /etc/ssh_host_key || return 1
@@ -83,5 +78,5 @@ if ( setup ); then
    touch "$done_file"
    sync
 fi
-[[ -n $(root_hash) ]] || exit 1
+has_password || exit 1
 exec /usr/libexec/getty "$@"

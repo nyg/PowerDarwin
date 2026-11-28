@@ -568,7 +568,9 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`SessionCreate`**: Security's call that makes a bootstrap subset, moves the process into it and asks securityd for a security session. See [Step 6](../steps/step-6-securityd.md).
 
-**shadow hash**: the form in which DirectoryService keeps a password that `passwd` sets: salted hashes in `/var/db/shadow/hash/<GUID>`, with `********` in the account's `passwd` attribute. See [Step 2](../steps/step-2-console-login.md).
+**`set-root-password`**: the script that writes root's password as a shadow hash into the local directory, of the running system for first-boot and of a restored volume for `install-image` ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)). See [Making the image](../method/making-the-image.md#the-first-boot).
+
+**shadow hash**: the form in which DirectoryService keeps a password that `passwd` or `set-root-password` sets: hashes in `/var/db/shadow/hash/<GUID>`, with `********` in the account's `passwd` attribute. See [Step 2](../steps/step-2-console-login.md).
 
 **shared cache (dyld)**: one file holding the common libraries, already bound together, mapped into every process. `update_dyld_shared_cache` builds it from the lists in `/var/db/dyld/shared_region_roots/`. See [Step 4](../steps/step-4-everyday-commands.md).
 
