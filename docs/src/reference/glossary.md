@@ -66,7 +66,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **bootstrap subset**: a child namespace that sees every name of its parent, while names registered in it are seen only inside it. See [Step 6](../steps/step-6-securityd.md).
 
-**`boot-uuid`**: the root volume's UUID, which BootX writes into the device tree's `/chosen` node and the kernel uses to find its root partition. See [the boot chain](../background/boot-chain.md).
+**`boot-uuid`**: the root volume's UUID, which BootX writes into the device tree's `/chosen` node and the kernel uses to find its root partition. See [the boot chain](../background/boot-chain.md) and [Step 14](../steps/step-14-usb-boot.md).
 
 **BootX**: the boot loader of Mac OS X and Darwin on PowerPC Macs. Open Firmware starts it, and it loads the kernel and the driver cache. See [the boot chain](../background/boot-chain.md).
 
@@ -188,7 +188,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **deviation**: any difference from Apple's sources or from Apple's build: a patch, a change to the build environment, or a replacement. Each has an ID such as D81 and a row in DEVIATIONS.md. See [The rules](../method/rules.md) and [Kinds of deviation](../synthesis/kinds-of-deviation.md).
 
-**device alias**: Open Firmware's short name for a device path, such as `hd` or `sata`. `devalias` lists them. See [the boot chain](../background/boot-chain.md).
+**device alias**: Open Firmware's short name for a device path, such as `hd`, `sata`, or `ud` for the first USB disk it finds. `devalias` lists them. See [the boot chain](../background/boot-chain.md).
 
 **device path**: Open Firmware's name for a device, a partition and a file, such as `sata/k2-sata@0/@0:4,\\:tbxi`. See [the boot chain](../background/boot-chain.md).
 
@@ -588,7 +588,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **SPNEGO**: the exchange in which an SMB client and server agree how to authenticate. Samba 3.0.25b rejects the `mechListMIC` field that today's Mac client sends in it, so the image's `smb.conf` turns it off ([D113](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d113)). See [Step 10](../steps/step-10-working-unix.md).
 
-**Startup Manager**: the boot menu that appears when Option is held at power-on, listing the volumes a Mac can start from. See [the boot chain](../background/boot-chain.md).
+**Startup Manager**: the boot menu that appears when Option is held at power-on, listing the volumes a Mac can start from. On the iMac G5, it does not list USB keys. See [the boot chain](../background/boot-chain.md) and [Step 14](../steps/step-14-usb-boot.md).
 
 **static archive**: a `.a` file of object files that the linker copies into each program at link time, so that their code lives on in the program. See [Step 4](../steps/step-4-everyday-commands.md).
 

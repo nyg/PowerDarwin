@@ -229,7 +229,7 @@ With `--startup-disk`, or a yes, it ends with `bless --mount <volume> --setOF`, 
 
 | File | What it is |
 |---|---|
-| `PowerDarwin-<name>.img.gz` | the raw image, with an Apple Partition Map and one HFS+ volume, gzipped: QEMU starts it once unpacked, `install-image --image=` puts it onto a Mac's partition, and it is the form that a USB key would take, once Step 14 is reached |
+| `PowerDarwin-<name>.img.gz` | the raw image, with an Apple Partition Map and one HFS+ volume, gzipped: QEMU starts it once unpacked, `install-image --image=` puts it onto a Mac's partition, and written whole onto a USB key, it starts an iMac G5 ([Step 14](../steps/step-14-usb-boot.md)) |
 | `PowerDarwin-<name>-source.tar` | the kit that built it, without its Roots: this repository at the release's commit, with its patches, replacements, build lists and scripts, every source tarball as it was fetched, each with its SHA-256 in `manifest/9L30.sha256`, and D49's generated parser in `inputs/` |
 | `SHA256SUMS` | the SHA-256 of the two, in the form `shasum -a 256 -c` and `sha256sum -c` read |
 
