@@ -70,7 +70,7 @@ Each [release](https://github.com/nyg/PowerDarwin/releases) has the image, `Powe
 
 ### In QEMU
 
-With QEMU's `qemu-system-ppc` and a clone of this repo, run `scripts/boot-qemu PowerDarwin-<name>.img -v`. At the first boot, the console asks for root's password, of which only the first 8 characters count, then turns SSH on; `passwd` changes it later, with every character counting. The guest's SSH port is port 2222 of `127.0.0.1`:
+With QEMU's `qemu-system-ppc` and a clone of this repo, run `scripts/boot-qemu PowerDarwin-<name>.img -v`. At the first boot, the console asks for root's password, then turns SSH on; `passwd` changes it later. The guest's SSH port is port 2222 of `127.0.0.1`:
 
 ```sh
 ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 root@127.0.0.1
@@ -107,7 +107,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 - `env/`: build-environment workarounds, each with the error it fixes.
 - `replacements/`: new code that stands in for a closed Apple library or driver.
 - `LICENSES/`: the texts of the licences that the patches and the copied files are under.
-- `overlay/`: files that `make-test-image` puts onto the image at the same path, such as `usr/libexec/first-boot`, which sets root's password and makes the SSH host keys at the first boot.
+- `overlay/`: files that `make-test-image` puts onto the image at the same path, `usr/libexec/first-boot`, which asks for root's password and makes the SSH host keys at the first boot, and `usr/libexec/set-root-password`, which writes the password there and for `install-image`.
 - `scripts/`: the three that build and install PowerDarwin (`download-kit`, `build-image`, `install-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `run-darwinbuild`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`), and the book's indexes (`make-book-indexes`). The book's Method chapters explain each one.
 - `hardware/`: one page per machine, with the drivers it needs.
 - `reference/`: listings and logs from Leopard, against which the image is compared, and a description of Andrew-R's darwinbuild patch.

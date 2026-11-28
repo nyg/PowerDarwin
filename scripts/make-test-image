@@ -97,6 +97,7 @@ sudo install -m 644 $sources/system_cmds-433.8/getty.tproj/com.apple.getty.plist
 sudo install -m 644 $sources/launchd-258.25/launchd/src/rc.common $sources/launchd-258.25/launchd/src/hostconfig $mount/private/etc/
 sudo /usr/libexec/PlistBuddy -c "Add :Program string /usr/libexec/first-boot" $mount/System/Library/LaunchDaemons/com.apple.getty.plist
 sudo install -o root -g wheel -m 755 $repo/overlay/usr/libexec/first-boot $mount/usr/libexec/first-boot
+sudo install -o root -g wheel -m 755 $repo/overlay/usr/libexec/set-root-password $mount/usr/libexec/set-root-password
 [ -f "$mount/usr/share/zoneinfo/$zone" ] || zone=UTC
 sudo ln -sfh "/usr/share/zoneinfo/$zone" $mount/private/etc/localtime
 echo "server $ntp_server" | sudo tee $mount/private/etc/ntp.conf > /dev/null
