@@ -16,7 +16,7 @@ FireWire disks needed `AppleFWOHCI`, the driver of the iMac's FireWire controlle
 
 ### Bluetooth
 
-A keyboard already paired with the Bluetooth module types on the console of an iMac G5, because the Bluetooth module starts in a mode in which it acts as a USB keyboard. Pairing a new one without Leopard, and everything but keyboards and mice, need code that does not exist; pairing under Leopard needs none, but that sequence is not tried. [Bluetooth](../synthesis/bluetooth.md) says what each route would take: the smallest is a program that switches the module to HCI mode, pairs a keyboard and switches it back, with no firmware, no kernel code and no exception to the rules.
+A keyboard paired under Leopard types on the console of an iMac G5, because the Bluetooth module starts in a mode in which it acts as a USB keyboard. Pairing a new one without Leopard, and everything but keyboards and mice, need code that does not exist, while pairing under Leopard needs none. [Bluetooth](../synthesis/bluetooth.md) says what each route would take: the smallest is a program that switches the module to HCI mode, pairs a keyboard and switches it back, with no firmware, no kernel code and no exception to the rules.
 
 ### What Step 9 leaves
 

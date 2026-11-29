@@ -3,7 +3,7 @@
 ## What you will learn
 
 - Which Bluetooth module an iMac G5 has, read from the machine in both of its modes, and why the host loads no firmware into it in HID mode.
-- Why a Bluetooth keyboard that the module already knows types on PowerDarwin's console, with no Bluetooth code on the image, and what was tried.
+- Why a Bluetooth keyboard paired under Leopard types on PowerDarwin's console, with no Bluetooth code on the image, and what was tried.
 - Which parts of Apple's Bluetooth are published: none.
 - What a Bluetooth stack of the project's own would take, layer by layer, and which open code it could follow.
 - Four routes, checked against the five rules, and the stages of the one recommended.
@@ -68,26 +68,27 @@ On the console, where no program reads its events, IOHIDSystem hands each charac
 
 ### The test
 
-Tried on an iMac G5 under PowerDarwin, with a Keychron K3 already paired with the module, and with no Bluetooth code on the image:
+Tried on an iMac G5 with a Keychron K3, a keyboard that keeps up to three pairings in slots chosen with Fn+1 to Fn+3, with no Bluetooth code on the image:
 
-- the keyboard connected on its own when its slot was chosen, and letters typed on it appeared at the console;
-- it kept typing with its USB cable unplugged, so the keys came over Bluetooth;
-- root logged in with it, and Return, Backspace, the arrows (which recall the last command), Shift and Control-C (which stopped `cat`) worked, and so did the Caps Lock light, which the host sends back to the keyboard.
+- paired under Leopard 10.5.8, in System Preferences, the keyboard typed on PowerDarwin's console after a plain Restart;
+- it typed with its USB cable unplugged, so the keys came over Bluetooth;
+- with the same keyboard, root logged in, and Return, Backspace, the arrows (which recall the last command), Shift and Control-C (which stopped `cat`) worked, and so did the Caps Lock light, which the host sends back to the keyboard;
+- after `shutdown -h now`, ten seconds off with the mains connected and a start straight into PowerDarwin, the module was in HID mode (`ioreg`). The keyboard was silent until its slot was chosen again with a short press of Fn+1, and then typed.
 
-PowerDarwin holds no link key, so the pairing that let the keyboard reconnect is in the module. This is what a CSR module's persistent memory is for: BlueZ's `csr.c` (read for facts) lists among its settings sixteen slots for the link keys of paired devices, `PSKEY_LINK_KEY_BD_ADDR0` to `15`.
+PowerDarwin holds no link key, so the pairing is in the module, and it outlives a power-off. Pairing one slot of the K3 silenced another slot that had typed before, which fits a module that keeps one key per Bluetooth address and a keyboard whose slots share one; the slots' addresses were not all read. This is what a CSR module's persistent memory is for: BlueZ's `csr.c` (read for facts) lists among its settings sixteen slots for the link keys of paired devices, `PSKEY_LINK_KEY_BD_ADDR0` to `15`.
 
 ### What it does not give
 
-- No pairing: a keyboard must be paired under Leopard, or another system that stores the pairing in the module. Nothing on PowerDarwin can pair one, and pairing under Leopard followed by a start of PowerDarwin was not tried as a sequence.
+- No pairing: a keyboard must be paired under Leopard, or another system that stores the pairing in the module. Nothing on PowerDarwin can pair one.
 - No Bluetooth beyond HID: no serial ports, networking, headsets or file transfer.
 - One keyboard was tested; several at once were not. A mouse was not tried, though its interface attaches; the console shows no pointer in any case.
 - A device's keys reach the kernel only in HID mode, so anything that switches the module to HCI mode drops them until it is switched back.
 
 ### How to use it
 
-1. Under Leopard, pair the keyboard in System Preferences, Bluetooth, as usual, and check that it types. This step was not part of the test.
+1. Under Leopard, pair the keyboard in System Preferences, Bluetooth, as usual, and check that it types.
 2. Start PowerDarwin.
-3. Wake the keyboard with a key, and type.
+3. Choose the keyboard's slot, if it has several, and type. If nothing appears, after a power-off for instance, choose the slot again with a short press: a long one starts a new pairing on many keyboards.
 
 ## What real Bluetooth would take
 
@@ -127,7 +128,7 @@ Nothing written; the chapter's test is the proof.
 
 | | |
 |---|---|
-| What the user gets | a keyboard, and probably a mouse, that the module already knows |
+| What the user gets | a keyboard, and probably a mouse, paired under Leopard |
 | Rules | all kept: no code, no binary, no exception |
 | Work | none |
 | Main risk | pairing needs Leopard, which a Mac that runs only PowerDarwin does not have |
@@ -180,14 +181,14 @@ Routes 3 and 4 need not be complete. A keyboard in HCI mode needs the transport,
 
 ## Verdict and recommendation
 
-A Bluetooth keyboard that the module already knows works on the iMac G5 with no Bluetooth code. The recommendation is route 1 as it is, with stage 0b, which needs no code, as the next test. Route 2 is worth writing only for Macs that have no Leopard to pair under, and its first stage exists to find out whether it can work, before its second is written. A full stack is not recommended: this is a judgement of cost, since a system with a console and no graphical interface needs a keyboard first, and the other profiles have Ethernet, USB serial ports and `openplay` in their place.
+A Bluetooth keyboard paired under Leopard works on the iMac G5 with no Bluetooth code. The recommendation is route 1 as it is: a keyboard is paired under Leopard once, and needs no code after that. Route 2 is worth writing only for Macs that have no Leopard to pair under, and its first stage exists to find out whether it can work, before its second is written. A full stack is not recommended: this is a judgement of cost, since a system with a console and no graphical interface needs a keyboard first, and the other profiles have Ethernet, USB serial ports and `openplay` in their place.
 
 ## Decisions for the owner
 
-1. Whether README.md and the hardware page say that a Bluetooth keyboard already paired with the module works on the iMac G5, as the test shows.
-2. Whether to write route 2's tool, after stage 0b, and if so whether its first stage is tried on the iMac, with a USB keyboard and SSH at hand since the Bluetooth keyboard stops while the module is in HCI mode.
+1. Whether README.md and the hardware page say that a Bluetooth keyboard paired under Leopard works on the iMac G5, as the test shows.
+2. Whether to write route 2's tool, and if so whether its first stage is tried on the iMac, with a USB keyboard and SSH at hand since the Bluetooth keyboard stops while the module is in HCI mode.
 3. Whether a full stack, routes 3 or 4, is wanted at all. Recommended: no.
-4. Whether to spend time on the tests left open below, which need a Bluetooth mouse, a second keyboard or a restart.
+4. Whether to spend time on the tests left open below, which need a Bluetooth mouse, a second keyboard, or the keyboard at the Startup Manager.
 
 ## Stages
 
@@ -195,8 +196,7 @@ Each stage is useful on its own, and sizes are rough.
 
 | Stage | What it gives | What it takes | Where it is proved |
 |---|---|---|---|
-| 0. HID mode | a keyboard that the module already knows types at the console | nothing: done, above | the iMac |
-| 0b. Pairing under Leopard | proof that a new keyboard can be paired under Leopard and then used on PowerDarwin | no code: pair it, restart into PowerDarwin, type | the iMac |
+| 0. HID mode | a keyboard paired under Leopard types at the console, after a restart and after a power-off | nothing: done, above | the iMac |
 | 1. Switch | a program that puts the module into HCI mode and back, reads its version, and prints how many link keys it holds | IOUSBLib, one vendor request, five HCI commands; about 300 to 500 lines | the iMac, with a USB keyboard and SSH |
 | 2. Pair | inquiry, connection, PIN, link key stored in the module | HCI pairing events, `Write Stored Link Key`; about 500 to 1,000 lines more | the iMac, with one keyboard that Leopard never paired: it must type after the switch back |
 | 3. Later, if wanted | profiles beyond HID | routes 3 or 4 | the iMac |
@@ -205,12 +205,11 @@ If stage 2 shows that HID mode keeps its own pairings, route 2 ends there, and t
 
 ## Not verified
 
-- That the module is in HID mode after every power-up: it was read on one boot of PowerDarwin, and Leopard's log of one boot shows the switch.
+- That the module is in HID mode after every power-up: it was on both starts of PowerDarwin where it was read, one of them after a power-off. With the mains unplugged, which takes the module's standby power, the pairing was not tried.
 - That `IOUSBLib.bundle`, through which a program reaches the USB device, is on the image: the registry names it and `IOUSBUserClient` is loaded, but the file was not looked for.
 - That pairing needs nothing above HCI, as route 2 assumes; a keyboard may ask for more before it keeps the key.
-- A mouse, two devices at once, and a keyboard's behaviour over a restart or a power cycle with no Leopard start in between: one keyboard, connected once, was tested.
+- A mouse, and two devices at once.
 - Whether a Bluetooth keyboard works in Open Firmware and the Startup Manager, and in the single-user shell.
-- Whether the module's HID mode ever changes by itself.
 - Which BlueCore chip the module is, and whether Apple's firmware updates change the HID mode.
 - The request that switches modes, on this module: no one sent it here. That the USB device can be opened by a program while `IOUSBHIDDriver` holds its interfaces is also unverified.
 - The module's Bluetooth range and its sharing of antennas with AirPort Extreme, from the developer note only.

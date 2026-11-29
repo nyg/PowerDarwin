@@ -145,7 +145,7 @@ Many drivers are closed, and several of them are ones a PowerPC Mac needs:
 
 - ApplePMU and AppleSMU, the drivers of the power controllers, which keep the clock, restart and power off every PowerPC Mac ([PowerPC Macs](powerpc-macs.md));
 - Leopard's platform plug-ins that run the G5s' fans; Tiger's, in AppleMacRISC4PE 186.3.1, are published, and give OpenSMU its sensors, targets and rubber band, the rule that keeps the CPU fan no more than 500 rpm slower than the optical drive's fan ([OpenSMU](../synthesis/opensmu.md));
-- the graphics drivers' acceleration (`ATIRadeon9700` on the iMac), AirPort, the Bluetooth stack (a keyboard already paired with the module works without it, [Bluetooth](../synthesis/bluetooth.md)), and the FireWire controller driver, `AppleFWOHCI`;
+- the graphics drivers' acceleration (`ATIRadeon9700` on the iMac), AirPort, the Bluetooth stack (a keyboard paired under Leopard works without it, [Bluetooth](../synthesis/bluetooth.md)), and the FireWire controller driver, `AppleFWOHCI`;
 - the sandbox and firewall policies, and the disk-image driver.
 
 Two open driver projects are missing from Apple's publications at the versions Leopard ships: IOATABlockStorage 200.1.8, through which the iMac's disk is reached, and IOSCSIArchitectureModelFamily 200.3.6, which CDs and USB disks need ([README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md), rule 1). [What stays closed](../synthesis/what-stays-closed.md) lists every closed piece the project met, with what its absence costs.
