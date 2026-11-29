@@ -50,6 +50,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **blessed folder**: the folder of an HFS+ volume that holds its boot loader, named by its ID in the volume header's Finder information. On Mac OS X it is `/System/Library/CoreServices`. See [the boot chain](../background/boot-chain.md).
 
+**Bluetooth**: a short-range radio standard for keyboards, mice, serial links and others. The iMac G5's module is on USB. See [Bluetooth](../synthesis/bluetooth.md).
+
 **`boot-args`**: the NVRAM variable holding the kernel's arguments, such as `-v -s`. See [the boot chain](../background/boot-chain.md).
 
 **BootCache**: a kext and a tool, `BootCacheControl`, that record which disk blocks a boot reads, in the playlist `/var/db/BootCache.playlist`, and read them ahead at the next boot. See [Step 8](../steps/step-8-clean-boot.md).
@@ -270,6 +272,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **GUID partition map**: the partition table of current Macs. Open Firmware reads the Apple Partition Map instead. See [Step 14](../steps/step-14-usb-boot.md).
 
+**HCI, HCI mode**: the host controller interface, the commands and events between a computer and a Bluetooth module, and the mode in which a module offers it. See [Bluetooth](../synthesis/bluetooth.md).
+
 **`hdiutil`**: Mac OS X's tool that creates, attaches and converts disk images. See [Making the image](../method/making-the-image.md).
 
 **headers Root**: a Root holding only the headers a project installs, made with `darwinbuild -headers` or downloaded as `<project>.hdrs.tar.gz`. See [darwinbuild and the build machine](../method/darwinbuild.md).
@@ -281,6 +285,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **`hfs.util`**: the helper in `hfs.fs` that DiskArbitration runs to read an HFS+ volume's name and UUID. See [Step 8](../steps/step-8-clean-boot.md).
 
 **HID**: human interface device, the USB class of keyboards and mice, handled by IOHIDFamily. See [Step 1, part 2](../steps/step-1-drivers-and-bootx.md).
+
+**HID mode, HID proxy mode**: the mode in which a Bluetooth module runs the keyboard and mouse profile itself and shows the host a USB keyboard and mouse. See [Bluetooth](../synthesis/bluetooth.md).
 
 **HyperTransport**: a fast point-to-point link between chips that software sees as PCI. On the iMac G5 it joins the U4 to the K2. See [Hardware and boot basics](../background/hardware-basics.md).
 
@@ -352,6 +358,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **kqueue**: the BSD kernel's event queue, through which a program waits for events such as a file becoming readable. See [Step 3, part 2](../steps/step-3-network-and-ssh.md).
 
+**L2CAP**: Bluetooth's layer of data channels over a connection, above HCI. See [Bluetooth](../synthesis/bluetooth.md).
+
 **launchd**: process 1 of Mac OS X since 10.4, which starts and watches every daemon. See [Step 2](../steps/step-2-console-login.md).
 
 **LaunchDaemon, job**: a property list in `/System/Library/LaunchDaemons` or `/Library/LaunchDaemons` describing a program launchd starts, with keys such as `KeepAlive`, `Sockets` and `SessionCreate`. See [Step 2](../steps/step-2-console-login.md).
@@ -371,6 +379,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **`libSystem`**: Darwin's C library and system interface, made of Libc, Libm, Libinfo and others linked into one library. See [Step 1, part 1](../steps/step-1-kernel-and-userland.md).
 
 **libtelnet**: a static library of the telnet protocol's authentication and encryption, in a project of its own, which remote_cmds' `telnet` links; it is built from source so that no code of Apple's archived Root ends up in `telnet`. See [Step 10](../steps/step-10-working-unix.md#more-everyday-commands).
+
+**link key**: the secret that two paired Bluetooth devices share, and with which they recognise each other. See [Bluetooth](../synthesis/bluetooth.md).
 
 **`lipo`**: the tool that lists and splits the slices of a fat binary. See [How testing is done](../method/testing.md).
 
