@@ -11,6 +11,7 @@ enum {
    kPowerStateMask = 3,
    kConfigCoreWindow = 0x80,
    kConfigInterruptMask = 0x94,
+   kConfigInterruptCoreShift = 8,
    kConfigGPIOIn = 0xB0,
    kConfigGPIOOut = 0xB4,
    kConfigGPIOOutEnable = 0xB8,

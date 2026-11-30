@@ -21,7 +21,7 @@ enum {
    kMACHardwarePowerSave = 0x2000000,
    kMACAwake = 0x4000000,
    kMACGMode = 0x80000000,
-   kMACTransmitFIFOTime = 0x100,
+   kMACReceiveLazy = 0x100,
    kMACTimeLow = 0x180,
    kMACTimeHigh = 0x188,
    kMACTimeConfigStart = 0x18C,
@@ -49,7 +49,24 @@ enum {
 };
 
 enum {
-   kInterruptMACSuspended = 0x1
+   kInterruptMACSuspended = 0x1,
+   kInterruptMACTransmitError = 0x200,
+   kInterruptPHYTransmitError = 0x800,
+   kInterruptDMA = 0x8000,
+   kInterruptTransmitted = 0x20000000,
+   kInterruptsWanted = kInterruptMACTransmitError | kInterruptPHYTransmitError | kInterruptDMA | kInterruptTransmitted,
+   kTransmitStatus0 = 0x170,
+   kTransmitStatus1 = 0x174,
+   kTransmitStatusValid = 0x1
+};
+
+enum {
+   kDMAReason0 = 0x20,
+   kDMAMask0 = 0x24,
+   kDMAReasonStep = 8,
+   kDMAEngines = 6,
+   kDMAReasonErrors = 0xDC00,
+   kDMAReasonReceived = 0x10000
 };
 
 enum {

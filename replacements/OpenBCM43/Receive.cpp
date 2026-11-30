@@ -6,8 +6,7 @@
 
 enum {
    kResetTries = 10,
-   kPollsPerDwell = 30,
-   kPollMilliseconds = 5
+   kScanDwellMilliseconds = 130
 };
 
 bool OpenBCM43::allocateBuffer(OpenBCM43Buffer *buffer, UInt32 size)
@@ -190,17 +189,50 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, UInt8 rssi)
    }
 }
 
-bool OpenBCM43::passiveScan(void)
+IOReturn OpenBCM43::startScan(void)
 {
+   if (!fWirelessOn)
+      return kIOReturnNotReady;
+   if (fScanChannel)
+      return kIOReturnBusy;
    bzero(fRecorded, sizeof(fRecorded));
    fBeacons = fNetworks = fMalformed = fOtherFrames = 0;
-   for (UInt32 channel = 1; channel <= kLastPassiveChannel; channel++) {
-      switchChannel(channel);
-      for (UInt32 i = 0; i < kPollsPerDwell; i++) {
-         drainReceive();
-         IOSleep(kPollMilliseconds);
-      }
+   fReceived = fReceiveErrors = 0;
+   removeProperty("Scan Networks");
+   fScanChannel = 1;
+   suspendMAC();
+   switchChannel(fScanChannel);
+   resumeMAC();
+   fScanTimer->setTimeoutMS(kScanDwellMilliseconds);
+   return kIOReturnSuccess;
+}
+
+void OpenBCM43::scanAction(OSObject *owner, IOTimerEventSource *timer)
+{
+   OpenBCM43 *self = OSDynamicCast(OpenBCM43, owner);
+
+   if (self)
+      self->scanStep();
+}
+
+void OpenBCM43::scanStep(void)
+{
+   if (!fWirelessOn || !fScanChannel)
+      return;
+   if (fScanChannel == kLastPassiveChannel) {
+      fScanChannel = 0;
+      reportScan();
+      return;
    }
+   fScanChannel++;
+   suspendMAC();
+   switchChannel(fScanChannel);
+   resumeMAC();
+   fScanTimer->setTimeoutMS(kScanDwellMilliseconds);
+}
+
+void OpenBCM43::reportScan(void)
+{
    setProperty("Scan Frames", fReceived, 32);
    setProperty("Scan Beacons", fBeacons, 32);
    setProperty("Scan Networks", fNetworks, 32);
@@ -211,5 +243,6 @@ bool OpenBCM43::passiveScan(void)
       IOLog("OpenBCM43: network %u: channel %u, interval %u, capabilities 0x%04x, name of %u bytes, %u beacons, signal %u\n",
          (unsigned)i, fRecorded[i].channel, fRecorded[i].interval, fRecorded[i].capabilities,
          fRecorded[i].nameLength, (unsigned)fRecorded[i].beacons, fRecorded[i].signal);
-   return fBeacons != 0;
+   IOLog("OpenBCM43: %u interrupts, %u stray, %u transmit reports, %u packets dropped\n",
+      (unsigned)fInterrupts, (unsigned)fStrayInterrupts, (unsigned)fTransmitReports, (unsigned)fOutputDropped);
 }

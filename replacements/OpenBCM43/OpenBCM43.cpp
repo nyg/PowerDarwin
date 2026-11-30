@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 
 #include "OpenBCM43.h"
+#include <IOKit/IOCommandGate.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IOUserClient.h>
+#include <IOKit/network/IOBasicOutputQueue.h>
 
-#define super IOService
-OSDefineMetaClassAndStructors(OpenBCM43, IOService)
+#define super IOEthernetController
+OSDefineMetaClassAndStructors(OpenBCM43, IOEthernetController)
 
 bool OpenBCM43::mapRegisters(void)
 {
@@ -71,13 +74,70 @@ void OpenBCM43::publishFacts(void)
       fSPROM.maxPower, fSPROM.idleTSSI, fSPROM.antennaGain, validAddress ? "valid" : "invalid");
 }
 
+bool OpenBCM43::createWorkLoop(void)
+{
+   fWorkLoop = IOWorkLoop::workLoop();
+   return fWorkLoop != 0;
+}
+
+IOWorkLoop *OpenBCM43::getWorkLoop(void) const
+{
+   return fWorkLoop;
+}
+
+bool OpenBCM43::attachNetwork(IOService *provider)
+{
+   fInterruptSource = IOInterruptEventSource::interruptEventSource(this, interruptAction, provider, 0);
+   if (!fInterruptSource || fWorkLoop->addEventSource(fInterruptSource) != kIOReturnSuccess) {
+      IOLog("OpenBCM43: cannot attach the interrupt\n");
+      return false;
+   }
+   fInterruptSource->disable();
+   fScanTimer = IOTimerEventSource::timerEventSource(this, scanAction);
+   if (!fScanTimer || fWorkLoop->addEventSource(fScanTimer) != kIOReturnSuccess)
+      return false;
+   fMediumDictionary = OSDictionary::withCapacity(1);
+   IONetworkMedium *medium = IONetworkMedium::medium(kIOMediumEthernetAuto, 0);
+   if (!fMediumDictionary || !medium)
+      return false;
+   IONetworkMedium::addMedium(fMediumDictionary, medium);
+   medium->release();
+   if (!publishMediumDictionary(fMediumDictionary))
+      return false;
+   setLinkStatus(kIONetworkLinkValid, IONetworkMedium::getMediumWithType(fMediumDictionary, kIOMediumEthernetAuto));
+   return attachInterface((IONetworkInterface **)&fInterface, true);
+}
+
+void OpenBCM43::detachNetwork(void)
+{
+   if (fInterface) {
+      detachInterface(fInterface, true);
+      fInterface->release();
+      fInterface = 0;
+   }
+   if (fScanTimer) {
+      fScanTimer->cancelTimeout();
+      fWorkLoop->removeEventSource(fScanTimer);
+      fScanTimer->release();
+      fScanTimer = 0;
+   }
+   if (fInterruptSource) {
+      fInterruptSource->disable();
+      fWorkLoop->removeEventSource(fInterruptSource);
+      fInterruptSource->release();
+      fInterruptSource = 0;
+   }
+}
+
 bool OpenBCM43::start(IOService *provider)
 {
    if (!super::start(provider))
       return false;
    fPCI = OSDynamicCast(IOPCIDevice, provider);
-   if (!fPCI || !fPCI->open(this))
+   if (!fPCI || !fPCI->open(this)) {
+      super::stop(provider);
       return false;
+   }
    saveConfig();
    if (checkConfig() && mapRegisters()) {
       fPCI->setBusMasterEnable(false);
@@ -85,10 +145,13 @@ bool OpenBCM43::start(IOService *provider)
       enablePCIClocks();
       if (scanCores() && readSPROM()) {
          publishFacts();
-         registerService();
-         return true;
+         if (attachNetwork(provider)) {
+            registerService();
+            return true;
+         }
       }
    }
+   detachNetwork();
    restoreConfig();
    unmapRegisters();
    fPCI->close(this);
@@ -98,8 +161,7 @@ bool OpenBCM43::start(IOService *provider)
 
 void OpenBCM43::stop(IOService *provider)
 {
-   for (UInt32 i = 0; fBusy && i < 200; i++)
-      IOSleep(50);
+   detachNetwork();
    tearDown();
    restoreConfig();
    unmapRegisters();
@@ -111,5 +173,126 @@ void OpenBCM43::stop(IOService *provider)
 void OpenBCM43::free(void)
 {
    unmapRegisters();
+   if (fMicrocode)
+      fMicrocode->release();
+   if (fValues)
+      fValues->release();
+   if (fBandValues)
+      fBandValues->release();
+   if (fMediumDictionary)
+      fMediumDictionary->release();
+   if (fWorkLoop)
+      fWorkLoop->release();
    super::free();
+}
+
+bool OpenBCM43::powerUp(void)
+{
+   if (fWirelessOn)
+      return true;
+   if (!fMicrocode || !fValues)
+      return false;
+   if (!bringUp(fMicrocode, fValues, fBandValues)) {
+      tearDown();
+      return false;
+   }
+   fInterrupts = fStrayInterrupts = fTransmitReports = 0;
+   enableInterrupts();
+   return true;
+}
+
+IOReturn OpenBCM43::enable(IONetworkInterface *interface)
+{
+   fEnabled = true;
+   if (fMicrocode && !powerUp())
+      return kIOReturnIOError;
+   return kIOReturnSuccess;
+}
+
+IOReturn OpenBCM43::disable(IONetworkInterface *interface)
+{
+   fEnabled = false;
+   tearDown();
+   return kIOReturnSuccess;
+}
+
+UInt32 OpenBCM43::outputPacket(mbuf_t packet, void *param)
+{
+   fOutputDropped++;
+   freePacket(packet);
+   return kIOReturnOutputDropped;
+}
+
+IOReturn OpenBCM43::getHardwareAddress(IOEthernetAddress *address)
+{
+   bcopy(fSPROM.address, address->bytes, sizeof(address->bytes));
+   return kIOReturnSuccess;
+}
+
+IOReturn OpenBCM43::setPromiscuousMode(bool active)
+{
+   return kIOReturnSuccess;
+}
+
+IOReturn OpenBCM43::setMulticastMode(bool active)
+{
+   return kIOReturnSuccess;
+}
+
+IOReturn OpenBCM43::setMulticastList(IOEthernetAddress *addresses, UInt32 count)
+{
+   return kIOReturnSuccess;
+}
+
+const OSString *OpenBCM43::newVendorString(void) const
+{
+   return OSString::withCString("Broadcom");
+}
+
+const OSString *OpenBCM43::newModelString(void) const
+{
+   return OSString::withCString("BCM4318");
+}
+
+IOReturn OpenBCM43::propertiesAction(OSObject *owner, void *arg0, void *arg1, void *arg2, void *arg3)
+{
+   OpenBCM43 *self = OSDynamicCast(OpenBCM43, owner);
+
+   return self ? self->takeProperties((OSDictionary *)arg0) : kIOReturnBadArgument;
+}
+
+IOReturn OpenBCM43::takeProperties(OSDictionary *properties)
+{
+   OSDictionary *firmware = OSDynamicCast(OSDictionary, properties->getObject("Firmware"));
+
+   if (firmware) {
+      OSData *microcode = OSDynamicCast(OSData, firmware->getObject("ucode5"));
+      OSData *values = OSDynamicCast(OSData, firmware->getObject("b0g0initvals5"));
+      OSData *bandValues = OSDynamicCast(OSData, firmware->getObject("b0g0bsinitvals5"));
+      if (!microcode || !values || !bandValues)
+         return kIOReturnBadArgument;
+      if (fMicrocode)
+         return kIOReturnBusy;
+      fMicrocode = OSData::withData(microcode);
+      fValues = OSData::withData(values);
+      fBandValues = OSData::withData(bandValues);
+      if (!fMicrocode || !fValues || !fBandValues)
+         return kIOReturnNoMemory;
+      if (fEnabled && !powerUp())
+         return kIOReturnIOError;
+   }
+   if (properties->getObject("Scan") == kOSBooleanTrue)
+      return startScan();
+   return kIOReturnSuccess;
+}
+
+IOReturn OpenBCM43::setProperties(OSObject *properties)
+{
+   OSDictionary *dictionary = OSDynamicCast(OSDictionary, properties);
+
+   if (!dictionary)
+      return kIOReturnBadArgument;
+   if (IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator) != kIOReturnSuccess)
+      return kIOReturnNotPrivileged;
+   return getCommandGate()->runAction(propertiesAction, dictionary);
 }

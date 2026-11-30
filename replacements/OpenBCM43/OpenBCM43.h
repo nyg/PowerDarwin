@@ -3,9 +3,13 @@
 #ifndef _OPENBCM43_H
 #define _OPENBCM43_H
 
-#include <IOKit/IOService.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
 #include <IOKit/IODMACommand.h>
+#include <IOKit/IOInterruptEventSource.h>
+#include <IOKit/IOTimerEventSource.h>
+#include <IOKit/network/IOEthernetController.h>
+#include <IOKit/network/IOEthernetInterface.h>
+#include <IOKit/network/IONetworkMedium.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include "Backplane.h"
 #include "MAC.h"
@@ -54,7 +58,7 @@ struct OpenBCM43SPROM {
    UInt8 antennaGain;
 };
 
-class OpenBCM43 : public IOService
+class OpenBCM43 : public IOEthernetController
 {
    OSDeclareDefaultStructors(OpenBCM43)
 
@@ -63,7 +67,34 @@ public:
    virtual void stop(IOService *provider);
    virtual void free(void);
 
+   virtual bool createWorkLoop(void);
+   virtual IOWorkLoop *getWorkLoop(void) const;
+   virtual IOReturn enable(IONetworkInterface *interface);
+   virtual IOReturn disable(IONetworkInterface *interface);
+   virtual UInt32 outputPacket(mbuf_t packet, void *param);
+   virtual IOReturn getHardwareAddress(IOEthernetAddress *address);
+   virtual IOReturn setPromiscuousMode(bool active);
+   virtual IOReturn setMulticastMode(bool active);
+   virtual IOReturn setMulticastList(IOEthernetAddress *addresses, UInt32 count);
+   virtual const OSString *newVendorString(void) const;
+   virtual const OSString *newModelString(void) const;
+   virtual IOReturn setProperties(OSObject *properties);
+
 private:
+   IOWorkLoop *fWorkLoop;
+   IOInterruptEventSource *fInterruptSource;
+   IOTimerEventSource *fScanTimer;
+   IOEthernetInterface *fInterface;
+   OSDictionary *fMediumDictionary;
+   OSData *fMicrocode;
+   OSData *fValues;
+   OSData *fBandValues;
+   bool fEnabled;
+   UInt32 fInterrupts;
+   UInt32 fStrayInterrupts;
+   UInt32 fTransmitReports;
+   UInt32 fOutputDropped;
+   UInt32 fScanChannel;
    IOPCIDevice *fPCI;
    IOMemoryMap *fRegisterMap;
    volatile UInt8 *fRegisters;
@@ -84,7 +115,6 @@ private:
    UInt32 fMalformed;
    UInt32 fOtherFrames;
    OpenBCM43Beacon fRecorded[kRecordedBeacons];
-   volatile bool fBusy;
    bool fWirelessOn;
    UInt16 fMicrocodeRevision;
    UInt16 fMicrocodePatch;
@@ -100,8 +130,6 @@ private:
    UInt16 read16(UInt32 offset);
    void write32(UInt32 offset, UInt32 value);
    void write16(UInt32 offset, UInt16 value);
-
-   virtual IOReturn setProperties(OSObject *properties);
 
    void modifyState(UInt32 reg, UInt32 value, UInt32 mask);
    bool waitState(UInt32 reg, UInt32 value, UInt32 mask);
@@ -149,7 +177,21 @@ private:
    void drainReceive(void);
    void receiveFrame(const UInt8 *buffer);
    void handleFrame(const UInt8 *frame, UInt32 length, UInt8 rssi);
-   bool passiveScan(void);
+   static void interruptAction(OSObject *owner, IOInterruptEventSource *source, int count);
+   static void scanAction(OSObject *owner, IOTimerEventSource *timer);
+   static IOReturn propertiesAction(OSObject *owner, void *arg0, void *arg1, void *arg2, void *arg3);
+   void handleInterrupt(void);
+   void enableInterrupts(void);
+   void disableInterrupts(void);
+   void suspendMAC(void);
+   void resumeMAC(void);
+   bool powerUp(void);
+   IOReturn takeProperties(OSDictionary *properties);
+   IOReturn startScan(void);
+   void scanStep(void);
+   void reportScan(void);
+   bool attachNetwork(IOService *provider);
+   void detachNetwork(void);
 
    bool checkConfig(void);
    bool mapRegisters(void);
