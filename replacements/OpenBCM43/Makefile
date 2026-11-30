@@ -25,4 +25,9 @@ install:
 	install -m 755 $(SYMROOT)/OpenBCM43 $(KEXT)/Contents/MacOS/OpenBCM43
 	strip -S $(KEXT)/Contents/MacOS/OpenBCM43
 
+	mkdir -p $(DSTROOT)/usr/sbin
+	gcc-4.0 -arch ppc -Os -std=gnu99 -Wall -Werror -o $(SYMROOT)/wifi $(SRCROOT)/wifi.c $(SRCROOT)/Crypto.c -framework CoreFoundation -framework IOKit
+	install -m 755 $(SYMROOT)/wifi $(DSTROOT)/usr/sbin/wifi
+	strip $(DSTROOT)/usr/sbin/wifi
+
 installhdrs:
