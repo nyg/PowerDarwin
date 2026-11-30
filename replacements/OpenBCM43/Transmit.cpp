@@ -165,8 +165,13 @@ void OpenBCM43::drainTransmitStatus(void)
 {
    for (UInt32 i = 0; i < kTransmitFrames * 2; i++) {
       UInt32 status = read32(kTransmitStatus0);
-      if (!(status & kTransmitStatusValid))
+      if (!(status & kTransmitStatusValid)) {
+         if (fOutputStalled) {
+            fOutputStalled = false;
+            fQueue->service(IOBasicOutputQueue::kServiceAsync);
+         }
          return;
+      }
       read32(kTransmitStatus1);
       UInt32 cookie = status >> 16, index = (cookie & 0xFFF) / 2;
       fTransmitReports++;
@@ -178,6 +183,8 @@ void OpenBCM43::drainTransmitStatus(void)
       if (status & kTransmitStatusAcked)
          fTransmitAcked++;
       fTransmitTries += (status >> 12) & 0xF;
+      if (fStation == kStationJoined)
+         learnRate((status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
       checkPower();
    }
 }

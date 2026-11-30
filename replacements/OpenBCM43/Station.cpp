@@ -4,12 +4,12 @@
 #include <IOKit/IOLib.h>
 #include <libkern/OSByteOrder.h>
 
-static const UInt8 sRSN[22] = { kElementRSN, 20, 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0, 0x00, 0x0F, 0xAC, 4,
+const UInt32 sRSNBytes = 22;
+const UInt8 sRSNElement[22] = { kElementRSN, 20, 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0, 0x00, 0x0F, 0xAC, 4,
    1, 0, 0x00, 0x0F, 0xAC, 2, 0, 0 };
 static const UInt8 sRates[10] = { kElementRates, 8, 0x82, 0x84, 0x8B, 0x96, 12, 18, 24, 36 };
 static const UInt8 sExtendedRates[6] = { kElementExtendedRates, 4, 48, 72, 96, 108 };
-static const UInt8 sSNAP[8] = { 0xAA, 0xAA, 0x03, 0x00, 0x00, 0x00, 0x88, 0x8E };
-static const char *sStates[] = { "idle", "scanning", "authenticating", "associating", "handshake" };
+static const char *sStates[] = { "idle", "scanning", "authenticating", "associating", "handshake", "joined" };
 
 void OpenBCM43::setState(UInt32 state)
 {
@@ -22,8 +22,10 @@ void OpenBCM43::parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *b
 {
    static const UInt8 sSuite[3] = { 0x00, 0x0F, 0xAC };
 
-   if (length < 8 || OSReadLittleInt16(element, 0) != 1 || memcmp(element + 2, sSuite, 3))
+   if (length < 8 || OSReadLittleInt16(element, 0) != 1 || memcmp(element + 2, sSuite, 3) || length > sizeof(beacon->rsn))
       return;
+   bcopy(element, beacon->rsn, length);
+   beacon->rsnBytes = length;
    beacon->group = element[5];
    UInt32 offset = 6;
    for (UInt32 list = 0; list < 2 && offset + 2 <= length; list++) {
@@ -40,7 +42,7 @@ void OpenBCM43::parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *b
    }
 }
 
-IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length)
+IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length, const UInt8 *key)
 {
    if (!fEnabled || !fMicrocode)
       return kIOReturnNotReady;
@@ -52,6 +54,13 @@ IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length)
    fNameLength = length;
    fTransmitQueued = fTransmitAcked = fTransmitTries = fTransmitRefused = fTransmitStrange = fPowerSamples = 0;
    fMessages = 0;
+   fRekeys = fDataSent = fDataReceived = fDecryptErrors = fReplays = fPlaintextDropped = 0;
+   forgetKeys();
+   if (key) {
+      bcopy(key, fPMK, sizeof(fPMK));
+      fHasPMK = true;
+   }
+   resetRates();
    tearDown();
    fTransmitWanted = false;
    if (!powerUp())
@@ -75,7 +84,12 @@ void OpenBCM43::leave(const char *why)
    IOLog("OpenBCM43: left (%s): %u frames queued, %u reported, %u acknowledged, %u tries, %u refused, %u strange, %u power samples, last estimate %d quarter dBm at TSSI %d\n",
       why, (unsigned)fTransmitQueued, (unsigned)fTransmitReports, (unsigned)fTransmitAcked, (unsigned)fTransmitTries,
       (unsigned)fTransmitRefused, (unsigned)fTransmitStrange, (unsigned)fPowerSamples, (int)fLastPower, (int)fLastTSSI);
+   IOLog("OpenBCM43: %u sent, %u received, %u decryption errors, %u replays, %u in clear dropped, %u group rekeys\n",
+      (unsigned)fDataSent, (unsigned)fDataReceived, (unsigned)fDecryptErrors, (unsigned)fReplays,
+      (unsigned)fPlaintextDropped, (unsigned)fRekeys);
    fStationTimer->cancelTimeout();
+   setLinkStatus(kIONetworkLinkValid, IONetworkMedium::getMediumWithType(fMediumDictionary, kIOMediumEthernetAuto));
+   forgetKeys();
    tearDown();
    fTransmitWanted = false;
    setState(kStationIdle);
@@ -157,8 +171,10 @@ void OpenBCM43::stationStep(void)
 
    if (fStation == kStationIdle || fStation == kStationScanning)
       return;
+   if (fStation == kStationJoined)
+      return;
    if (fStation == kStationHandshake) {
-      leave(fMessages ? "message 1 received" : "no message 1");
+      leave(fMessages ? "the handshake did not finish" : "no message 1");
       return;
    }
    if (fTries++ >= kStationTries) {
@@ -182,8 +198,8 @@ void OpenBCM43::stationStep(void)
       offset += fNameLength;
       bcopy(sRates, frame + offset, sizeof(sRates));
       offset += sizeof(sRates);
-      bcopy(sRSN, frame + offset, sizeof(sRSN));
-      offset += sizeof(sRSN);
+      bcopy(sRSNElement, frame + offset, sRSNBytes);
+      offset += sRSNBytes;
       bcopy(sExtendedRates, frame + offset, sizeof(sExtendedRates));
       offset += sizeof(sExtendedRates);
       sendFrame(frame, offset, kRateManagement);
@@ -201,7 +217,10 @@ void OpenBCM43::stationAction(OSObject *owner, IOTimerEventSource *timer)
 
 void OpenBCM43::stationFrame(const UInt8 *frame, UInt32 length)
 {
-   if (fStation < kStationAuthenticating || length < kManagementHeaderBytes || memcmp(frame + 4, fSPROM.address, 6))
+   if (fStation < kStationAuthenticating || length < kManagementHeaderBytes)
+      return;
+   bool mine = !memcmp(frame + 4, fSPROM.address, 6);
+   if ((frame[0] & kFrameTypeMask) == 0 && !mine)
       return;
    const UInt8 *body = frame + kManagementHeaderBytes;
    UInt32 bytes = length - kManagementHeaderBytes;
@@ -240,12 +259,6 @@ void OpenBCM43::stationFrame(const UInt8 *frame, UInt32 length)
       }
       return;
    }
-   if (frame[0] == kDataFrame && (frame[1] & 3) == kFrameFromAP && !(frame[1] & kFrameProtected) && fStation == kStationHandshake &&
-         !memcmp(frame + 10, fTarget.bssid, 6) && bytes >= 8 + 4 + 95 && !memcmp(body, sSNAP, 8)) {
-      const UInt8 *key = body + 12;
-      UInt16 info = OSReadBigInt16(key, 1);
-      fMessages++;
-      IOLog("OpenBCM43: EAPOL-Key received: type %u, descriptor %u, information 0x%04x, %u bytes\n",
-         body[9], key[0], info, (unsigned)bytes);
-   }
+   if ((frame[0] & 0x7F) == kDataFrame && fStation >= kStationHandshake && !memcmp(frame + 10, fTarget.bssid, 6))
+      takeData((UInt8 *)frame, length);
 }

@@ -126,6 +126,7 @@ void OpenBCM43::drainReceive(void)
       fReceiveSlot = (slot + 1) % kReceiveSlots;
    }
    write32(kDMAReceiveIndex, fReceiveSlot * kDMADescriptorBytes);
+   flushInput();
 }
 
 void OpenBCM43::receiveFrame(const UInt8 *buffer)

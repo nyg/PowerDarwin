@@ -10,6 +10,7 @@
 #include <IOKit/network/IOEthernetController.h>
 #include <IOKit/network/IOEthernetInterface.h>
 #include <IOKit/network/IONetworkMedium.h>
+#include <IOKit/network/IOGatedOutputQueue.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include "Backplane.h"
 #include "MAC.h"
@@ -17,8 +18,11 @@
 #include "DMA.h"
 #include "Transmit.h"
 #include "Station.h"
+#include "Supplicant.h"
+#include "Crypto.h"
 
 enum {
+   kOutputCapacity = 256,
    kRecordedBeacons = 64,
    kLastPassiveChannel = 11
 };
@@ -38,6 +42,8 @@ struct OpenBCM43Beacon {
    UInt8 nameLength;
    UInt8 name[32];
    UInt8 group;
+   UInt8 rsn[64];
+   UInt8 rsnBytes;
    bool ccmp;
    bool psk;
    UInt8 signal;
@@ -64,6 +70,9 @@ struct OpenBCM43SPROM {
    UInt8 antennaGain;
 };
 
+extern const UInt8 sRSNElement[22];
+extern const UInt32 sRSNBytes;
+
 class OpenBCM43 : public IOEthernetController
 {
    OSDeclareDefaultStructors(OpenBCM43)
@@ -78,6 +87,7 @@ public:
    virtual IOReturn enable(IONetworkInterface *interface);
    virtual IOReturn disable(IONetworkInterface *interface);
    virtual UInt32 outputPacket(mbuf_t packet, void *param);
+   virtual IOOutputQueue *createOutputQueue(void);
    virtual IOReturn getHardwareAddress(IOEthernetAddress *address);
    virtual IOReturn setPromiscuousMode(bool active);
    virtual IOReturn setMulticastMode(bool active);
@@ -142,6 +152,39 @@ private:
    UInt32 fNameLength;
    OpenBCM43Beacon fTarget;
    IOTimerEventSource *fStationTimer;
+   IOGatedOutputQueue *fQueue;
+   bool fOutputStalled;
+   UInt8 fPMK[32];
+   bool fHasPMK;
+   UInt8 fPTK[48];
+   bool fPTKReady;
+   bool fPairwiseInstalled;
+   CryptoAES fPairwise;
+   UInt8 fANonce[32];
+   UInt8 fSNonce[32];
+   UInt64 fReplay;
+   bool fReplayValid;
+   UInt8 fEAPOLVersion;
+   CryptoAES fGroup[4];
+   UInt8 fGroupBytes[4][kGTKBytes];
+   bool fGroupValid[4];
+   UInt64 fGroupPN[4];
+   UInt8 fPendingGTK[kGTKBytes];
+   UInt8 fPendingGTKIndex;
+   UInt64 fTransmitPN;
+   UInt64 fReceivePN;
+   UInt32 fRekeys;
+   UInt32 fDataSent;
+   UInt32 fDataReceived;
+   UInt32 fDecryptErrors;
+   UInt32 fReplays;
+   UInt32 fPlaintextDropped;
+   UInt32 fRateStep;
+   UInt32 fRateGood;
+   UInt32 fRateBad;
+   bool fInputQueued;
+   UInt8 fKeyFrame[kEAPOLHeaderBytes + kEAPOLKeyBytes + kMaxKeyData];
+   UInt8 fFrame[kTransmitMaxBody];
    OpenBCM43Buffer fReceiveRing;
    OpenBCM43Buffer fReceiveBuffers;
    UInt32 fReceiveSlot;
@@ -238,7 +281,20 @@ private:
    void checkPower(void);
    void setState(UInt32 state);
    static void parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon);
-   IOReturn join(const UInt8 *name, UInt32 length);
+   IOReturn join(const UInt8 *name, UInt32 length, const UInt8 *key);
+   void forgetKeys(void);
+   bool sendKeyFrame(UInt16 info, UInt64 replay, const UInt8 *nonce, const UInt8 *data, UInt32 dataBytes, bool protect);
+   bool keyFrameValid(const UInt8 *eapol, UInt32 bytes);
+   void installGroupKey(const UInt8 *gtk, UInt8 index, UInt64 packetNumber);
+   bool takeKeyData(const UInt8 *wrapped, UInt32 bytes, bool pairwise, UInt64 packetNumber);
+   void takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted);
+   void resetRates(void);
+   void learnRate(bool acked, UInt32 tries);
+   void buildDataHeader(UInt8 *frame, const UInt8 *destination, bool protect);
+   bool sendProtected(const UInt8 *destination, UInt8 typeHigh, UInt8 typeLow, UInt32 payload, UInt8 rate);
+   bool sendEAPOL(const UInt8 *eapol, UInt32 bytes, bool protect);
+   void takeData(UInt8 *frame, UInt32 length);
+   void flushInput(void);
    void leave(const char *why);
    IOReturn burst(UInt32 channel);
    void buildHeader(UInt8 *frame, UInt8 type);

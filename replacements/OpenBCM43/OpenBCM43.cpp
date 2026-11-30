@@ -108,6 +108,11 @@ bool OpenBCM43::attachNetwork(IOService *provider)
    if (!publishMediumDictionary(fMediumDictionary))
       return false;
    setLinkStatus(kIONetworkLinkValid, IONetworkMedium::getMediumWithType(fMediumDictionary, kIOMediumEthernetAuto));
+   fQueue = OSDynamicCast(IOGatedOutputQueue, getOutputQueue());
+   if (!fQueue)
+      return false;
+   cryptoInit();
+   forgetKeys();
    return attachInterface((IONetworkInterface **)&fInterface, true);
 }
 
@@ -175,6 +180,7 @@ void OpenBCM43::stop(IOService *provider)
    restoreConfig();
    unmapRegisters();
    fPCI->close(this);
+   forgetKeys();
    IOLog("OpenBCM43: stopped\n");
    super::stop(provider);
 }
@@ -213,6 +219,8 @@ bool OpenBCM43::powerUp(void)
 IOReturn OpenBCM43::enable(IONetworkInterface *interface)
 {
    fEnabled = true;
+   fQueue->setCapacity(kOutputCapacity);
+   fQueue->start();
    if (fMicrocode && !powerUp())
       return kIOReturnIOError;
    return kIOReturnSuccess;
@@ -221,17 +229,19 @@ IOReturn OpenBCM43::enable(IONetworkInterface *interface)
 IOReturn OpenBCM43::disable(IONetworkInterface *interface)
 {
    leave("interface down");
+   fQueue->stop();
+   fQueue->flush();
+   fQueue->setCapacity(0);
+   fOutputStalled = false;
    fEnabled = false;
    fTransmitWanted = false;
    tearDown();
    return kIOReturnSuccess;
 }
 
-UInt32 OpenBCM43::outputPacket(mbuf_t packet, void *param)
+IOOutputQueue *OpenBCM43::createOutputQueue(void)
 {
-   fOutputDropped++;
-   freePacket(packet);
-   return kIOReturnOutputDropped;
+   return IOGatedOutputQueue::withTarget(this, getWorkLoop());
 }
 
 IOReturn OpenBCM43::getHardwareAddress(IOEthernetAddress *address)
@@ -293,8 +303,12 @@ IOReturn OpenBCM43::takeProperties(OSDictionary *properties)
          return kIOReturnIOError;
    }
    OSData *name = OSDynamicCast(OSData, properties->getObject("Join"));
-   if (name)
-      return join((const UInt8 *)name->getBytesNoCopy(), name->getLength());
+   OSData *key = OSDynamicCast(OSData, properties->getObject("Key"));
+   if (name) {
+      if (key && key->getLength() != sizeof(fPMK))
+         return kIOReturnBadArgument;
+      return join((const UInt8 *)name->getBytesNoCopy(), name->getLength(), key ? (const UInt8 *)key->getBytesNoCopy() : 0);
+   }
    OSNumber *channel = OSDynamicCast(OSNumber, properties->getObject("Burst"));
    if (channel)
       return burst(channel->unsigned32BitValue());
