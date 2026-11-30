@@ -15,6 +15,8 @@
 #include "MAC.h"
 #include "PHY.h"
 #include "DMA.h"
+#include "Transmit.h"
+#include "Station.h"
 
 enum {
    kRecordedBeacons = 64,
@@ -34,6 +36,10 @@ struct OpenBCM43Beacon {
    UInt8 bssid[6];
    UInt8 channel;
    UInt8 nameLength;
+   UInt8 name[32];
+   UInt8 group;
+   bool ccmp;
+   bool psk;
    UInt8 signal;
    UInt16 interval;
    UInt16 capabilities;
@@ -93,6 +99,7 @@ private:
    UInt32 fInterrupts;
    UInt32 fStrayInterrupts;
    UInt32 fTransmitReports;
+   UInt32 fTransmitErrors;
    UInt32 fOutputDropped;
    UInt32 fScanChannel;
    IOPCIDevice *fPCI;
@@ -105,6 +112,36 @@ private:
    UInt32 fSavedGPIOOutEnable;
    UInt32 fSavedInterruptMask;
    UInt32 fChannel;
+   UInt32 fBaseband;
+   UInt32 fRadio;
+   UInt8 fBias;
+   UInt8 fMagnitude;
+   UInt32 fBursts;
+   UInt16 fIdleTSSI;
+   SInt32 fPowerTable[64];
+   bool fPowerTableValid;
+   bool fTransmitWanted;
+   bool fTransmitReady;
+   UInt32 fStartChannel;
+   OpenBCM43Buffer fTransmitRing;
+   OpenBCM43Buffer fTransmitBuffers;
+   UInt32 fTransmitNext;
+   bool fTransmitBusy[kTransmitFrames];
+   UInt32 fTransmitQueued;
+   UInt32 fTransmitAcked;
+   UInt32 fTransmitTries;
+   UInt32 fTransmitRefused;
+   UInt32 fTransmitStrange;
+   UInt32 fPowerSamples;
+   SInt32 fLastPower;
+   SInt32 fLastTSSI;
+   UInt32 fStation;
+   UInt32 fTries;
+   UInt32 fMessages;
+   UInt8 fName[32];
+   UInt32 fNameLength;
+   OpenBCM43Beacon fTarget;
+   IOTimerEventSource *fStationTimer;
    OpenBCM43Buffer fReceiveRing;
    OpenBCM43Buffer fReceiveBuffers;
    UInt32 fReceiveSlot;
@@ -190,6 +227,31 @@ private:
    IOReturn startScan(void);
    void scanStep(void);
    void reportScan(void);
+   void initTransmit(void);
+   bool startTransmit(void);
+   void stopTransmit(void);
+   void writeTransmitDescriptor(UInt32 slot, UInt32 address, UInt32 bytes, UInt32 flags);
+   bool mayTransmit(void);
+   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate);
+   void drainTransmitStatus(void);
+   bool estimatePower(SInt32 *quarterDBm, SInt32 *tssi);
+   void checkPower(void);
+   void setState(UInt32 state);
+   static void parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon);
+   IOReturn join(const UInt8 *name, UInt32 length);
+   void leave(const char *why);
+   IOReturn burst(UInt32 channel);
+   void buildHeader(UInt8 *frame, UInt8 type);
+   void chooseTarget(void);
+   void stationStep(void);
+   static void stationAction(OSObject *owner, IOTimerEventSource *timer);
+   void stationFrame(const UInt8 *frame, UInt32 length);
+   void writeRAM(UInt32 offset, UInt32 value);
+   void tuneRadio(UInt32 channel);
+   void setAttenuation(UInt32 baseband, UInt32 radio);
+   void dummyTransmission(void);
+   void buildPowerTable(void);
+   bool calibrateTransmit(void);
    bool attachNetwork(IOService *provider);
    void detachNetwork(void);
 

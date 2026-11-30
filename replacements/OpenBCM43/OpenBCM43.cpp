@@ -96,6 +96,9 @@ bool OpenBCM43::attachNetwork(IOService *provider)
    fScanTimer = IOTimerEventSource::timerEventSource(this, scanAction);
    if (!fScanTimer || fWorkLoop->addEventSource(fScanTimer) != kIOReturnSuccess)
       return false;
+   fStationTimer = IOTimerEventSource::timerEventSource(this, stationAction);
+   if (!fStationTimer || fWorkLoop->addEventSource(fStationTimer) != kIOReturnSuccess)
+      return false;
    fMediumDictionary = OSDictionary::withCapacity(1);
    IONetworkMedium *medium = IONetworkMedium::medium(kIOMediumEthernetAuto, 0);
    if (!fMediumDictionary || !medium)
@@ -120,6 +123,12 @@ void OpenBCM43::detachNetwork(void)
       fWorkLoop->removeEventSource(fScanTimer);
       fScanTimer->release();
       fScanTimer = 0;
+   }
+   if (fStationTimer) {
+      fStationTimer->cancelTimeout();
+      fWorkLoop->removeEventSource(fStationTimer);
+      fStationTimer->release();
+      fStationTimer = 0;
    }
    if (fInterruptSource) {
       fInterruptSource->disable();
@@ -196,7 +205,7 @@ bool OpenBCM43::powerUp(void)
       tearDown();
       return false;
    }
-   fInterrupts = fStrayInterrupts = fTransmitReports = 0;
+   fInterrupts = fStrayInterrupts = fTransmitReports = fTransmitErrors = 0;
    enableInterrupts();
    return true;
 }
@@ -211,7 +220,9 @@ IOReturn OpenBCM43::enable(IONetworkInterface *interface)
 
 IOReturn OpenBCM43::disable(IONetworkInterface *interface)
 {
+   leave("interface down");
    fEnabled = false;
+   fTransmitWanted = false;
    tearDown();
    return kIOReturnSuccess;
 }
@@ -281,8 +292,18 @@ IOReturn OpenBCM43::takeProperties(OSDictionary *properties)
       if (fEnabled && !powerUp())
          return kIOReturnIOError;
    }
+   OSData *name = OSDynamicCast(OSData, properties->getObject("Join"));
+   if (name)
+      return join((const UInt8 *)name->getBytesNoCopy(), name->getLength());
+   OSNumber *channel = OSDynamicCast(OSNumber, properties->getObject("Burst"));
+   if (channel)
+      return burst(channel->unsigned32BitValue());
+   if (properties->getObject("Leave") == kOSBooleanTrue) {
+      leave("asked to");
+      return kIOReturnSuccess;
+   }
    if (properties->getObject("Scan") == kOSBooleanTrue)
-      return startScan();
+      return fStation == kStationIdle ? startScan() : kIOReturnBusy;
    return kIOReturnSuccess;
 }
 

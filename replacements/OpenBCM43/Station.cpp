@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: MIT
+
+#include "OpenBCM43.h"
+#include <IOKit/IOLib.h>
+#include <libkern/OSByteOrder.h>
+
+static const UInt8 sRSN[22] = { kElementRSN, 20, 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0, 0x00, 0x0F, 0xAC, 4,
+   1, 0, 0x00, 0x0F, 0xAC, 2, 0, 0 };
+static const UInt8 sRates[10] = { kElementRates, 8, 0x82, 0x84, 0x8B, 0x96, 12, 18, 24, 36 };
+static const UInt8 sExtendedRates[6] = { kElementExtendedRates, 4, 48, 72, 96, 108 };
+static const UInt8 sSNAP[8] = { 0xAA, 0xAA, 0x03, 0x00, 0x00, 0x00, 0x88, 0x8E };
+static const char *sStates[] = { "idle", "scanning", "authenticating", "associating", "handshake" };
+
+void OpenBCM43::setState(UInt32 state)
+{
+   fStation = state;
+   setProperty("State", sStates[state]);
+   IOLog("OpenBCM43: %s\n", sStates[state]);
+}
+
+void OpenBCM43::parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon)
+{
+   static const UInt8 sSuite[3] = { 0x00, 0x0F, 0xAC };
+
+   if (length < 8 || OSReadLittleInt16(element, 0) != 1 || memcmp(element + 2, sSuite, 3))
+      return;
+   beacon->group = element[5];
+   UInt32 offset = 6;
+   for (UInt32 list = 0; list < 2 && offset + 2 <= length; list++) {
+      UInt32 count = OSReadLittleInt16(element, offset);
+      offset += 2;
+      for (UInt32 i = 0; i < count && offset + 4 <= length; i++, offset += 4) {
+         if (memcmp(element + offset, sSuite, 3))
+            continue;
+         if (list == 0 && element[offset + 3] == 4)
+            beacon->ccmp = true;
+         if (list == 1 && element[offset + 3] == 2)
+            beacon->psk = true;
+      }
+   }
+}
+
+IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length)
+{
+   if (!fEnabled || !fMicrocode)
+      return kIOReturnNotReady;
+   if (fStation != kStationIdle || fScanChannel)
+      return kIOReturnBusy;
+   if (length < 1 || length > 32)
+      return kIOReturnBadArgument;
+   bcopy(name, fName, length);
+   fNameLength = length;
+   fTransmitQueued = fTransmitAcked = fTransmitTries = fTransmitRefused = fTransmitStrange = fPowerSamples = 0;
+   fMessages = 0;
+   tearDown();
+   fTransmitWanted = false;
+   if (!powerUp())
+      return kIOReturnIOError;
+   setState(kStationScanning);
+   return startScan();
+}
+
+void OpenBCM43::leave(const char *why)
+{
+   if (fStation == kStationIdle)
+      return;
+   if (fStation >= kStationAssociating && mayTransmit()) {
+      UInt8 frame[kManagementHeaderBytes + 2];
+      buildHeader(frame, kManagementDeauthentication);
+      OSWriteLittleInt16(frame, kManagementHeaderBytes, kReasonLeaving);
+      sendFrame(frame, sizeof(frame), kRateManagement);
+      IOSleep(50);
+      drainTransmitStatus();
+   }
+   IOLog("OpenBCM43: left (%s): %u frames queued, %u reported, %u acknowledged, %u tries, %u refused, %u strange, %u power samples, last estimate %d quarter dBm at TSSI %d\n",
+      why, (unsigned)fTransmitQueued, (unsigned)fTransmitReports, (unsigned)fTransmitAcked, (unsigned)fTransmitTries,
+      (unsigned)fTransmitRefused, (unsigned)fTransmitStrange, (unsigned)fPowerSamples, (int)fLastPower, (int)fLastTSSI);
+   fStationTimer->cancelTimeout();
+   tearDown();
+   fTransmitWanted = false;
+   setState(kStationIdle);
+}
+
+IOReturn OpenBCM43::burst(UInt32 channel)
+{
+   if (!fEnabled || !fMicrocode)
+      return kIOReturnNotReady;
+   if (fStation != kStationIdle || fScanChannel)
+      return kIOReturnBusy;
+   if (channel < 1 || channel > kLastPassiveChannel)
+      return kIOReturnBadArgument;
+   tearDown();
+   fTransmitWanted = true;
+   fStartChannel = channel;
+   IOReturn status = powerUp() ? kIOReturnSuccess : kIOReturnIOError;
+   tearDown();
+   fTransmitWanted = false;
+   return status;
+}
+
+void OpenBCM43::buildHeader(UInt8 *frame, UInt8 type)
+{
+   bzero(frame, kManagementHeaderBytes);
+   frame[0] = type;
+   OSWriteLittleInt16(frame, 2, kACKDuration);
+   bcopy(fTarget.bssid, frame + 4, 6);
+   bcopy(fSPROM.address, frame + 10, 6);
+   bcopy(fTarget.bssid, frame + 16, 6);
+}
+
+void OpenBCM43::chooseTarget(void)
+{
+   OpenBCM43Beacon *best = 0;
+   bool seen = false;
+
+   for (UInt32 i = 0; i < kRecordedBeacons && fRecorded[i].used; i++) {
+      OpenBCM43Beacon *beacon = &fRecorded[i];
+      if (beacon->nameLength != fNameLength || memcmp(beacon->name, fName, fNameLength))
+         continue;
+      seen = true;
+      if (beacon->channel > kLastPassiveChannel || !beacon->ccmp || !beacon->psk || beacon->group != 4)
+         continue;
+      if (!best || beacon->beacons > best->beacons)
+         best = beacon;
+   }
+   if (!best) {
+      IOLog("OpenBCM43: %s\n", seen ? "the network is not WPA2-PSK with CCMP on channels 1 to 11" : "the network was not heard");
+      leave("no network");
+      return;
+   }
+   fTarget = *best;
+   tearDown();
+   fTransmitWanted = true;
+   fStartChannel = fTarget.channel;
+   if (!powerUp()) {
+      leave("no transmission");
+      return;
+   }
+   IOLog("OpenBCM43: network found on channel %u, %u beacons\n", fTarget.channel, (unsigned)fTarget.beacons);
+   setAddressFilter(kMACFilterSelf, fSPROM.address);
+   setAddressFilter(kMACFilterBSSID, fTarget.bssid);
+   for (UInt32 i = 0; i < 12; i += 4) {
+      UInt8 both[12];
+      bcopy(fSPROM.address, both, 6);
+      bcopy(fTarget.bssid, both + 6, 6);
+      writeRAM(0x20 + i, OSReadLittleInt32(both, i));
+   }
+   write32(kMACControl, read32(kMACControl) & ~(kMACPromiscuous | kMACBeaconPromiscuous));
+   fTries = 0;
+   setState(kStationAuthenticating);
+   stationStep();
+}
+
+void OpenBCM43::stationStep(void)
+{
+   UInt8 frame[128];
+
+   if (fStation == kStationIdle || fStation == kStationScanning)
+      return;
+   if (fStation == kStationHandshake) {
+      leave(fMessages ? "message 1 received" : "no message 1");
+      return;
+   }
+   if (fTries++ >= kStationTries) {
+      leave("no answer");
+      return;
+   }
+   if (fStation == kStationAuthenticating) {
+      buildHeader(frame, kManagementAuthentication);
+      bzero(frame + kManagementHeaderBytes, 6);
+      OSWriteLittleInt16(frame, kManagementHeaderBytes + 2, 1);
+      sendFrame(frame, kManagementHeaderBytes + 6, kRateManagement);
+   } else {
+      UInt32 offset = kManagementHeaderBytes;
+      buildHeader(frame, kManagementAssociationRequest);
+      OSWriteLittleInt16(frame, offset, kCapabilityESS | kCapabilityPrivacy | (fTarget.capabilities & kCapabilityShortSlot));
+      OSWriteLittleInt16(frame, offset + 2, 10);
+      offset += 4;
+      frame[offset++] = kElementName;
+      frame[offset++] = fNameLength;
+      bcopy(fName, frame + offset, fNameLength);
+      offset += fNameLength;
+      bcopy(sRates, frame + offset, sizeof(sRates));
+      offset += sizeof(sRates);
+      bcopy(sRSN, frame + offset, sizeof(sRSN));
+      offset += sizeof(sRSN);
+      bcopy(sExtendedRates, frame + offset, sizeof(sExtendedRates));
+      offset += sizeof(sExtendedRates);
+      sendFrame(frame, offset, kRateManagement);
+   }
+   fStationTimer->setTimeoutMS(kStationTimeoutMilliseconds);
+}
+
+void OpenBCM43::stationAction(OSObject *owner, IOTimerEventSource *timer)
+{
+   OpenBCM43 *self = OSDynamicCast(OpenBCM43, owner);
+
+   if (self)
+      self->stationStep();
+}
+
+void OpenBCM43::stationFrame(const UInt8 *frame, UInt32 length)
+{
+   if (fStation < kStationAuthenticating || length < kManagementHeaderBytes || memcmp(frame + 4, fSPROM.address, 6))
+      return;
+   const UInt8 *body = frame + kManagementHeaderBytes;
+   UInt32 bytes = length - kManagementHeaderBytes;
+
+   if ((frame[0] & kFrameTypeMask) == 0) {
+      if (memcmp(frame + 10, fTarget.bssid, 6))
+         return;
+      UInt8 type = frame[0];
+      if (type == kManagementAuthentication && bytes >= 6 && fStation == kStationAuthenticating) {
+         UInt16 status = OSReadLittleInt16(body, 4);
+         if (OSReadLittleInt16(body, 0) != 0 || OSReadLittleInt16(body, 2) != 2)
+            return;
+         IOLog("OpenBCM43: authentication answered, status %u\n", status);
+         if (status) {
+            fStationTimer->cancelTimeout();
+            leave("authentication refused");
+            return;
+         }
+         fTries = 0;
+         setState(kStationAssociating);
+         stationStep();
+      } else if (type == kManagementAssociationResponse && bytes >= 6 && fStation == kStationAssociating) {
+         UInt16 status = OSReadLittleInt16(body, 2);
+         IOLog("OpenBCM43: association answered, status %u, AID %u\n", status, OSReadLittleInt16(body, 4) & 0x3FFF);
+         if (status) {
+            fStationTimer->cancelTimeout();
+            leave("association refused");
+            return;
+         }
+         setState(kStationHandshake);
+         fStationTimer->setTimeoutMS(kHandshakeTimeoutMilliseconds);
+      } else if ((type == kManagementDeauthentication || type == kManagementDisassociation) && bytes >= 2) {
+         IOLog("OpenBCM43: the access point ended it, reason %u\n", OSReadLittleInt16(body, 0));
+         fStationTimer->cancelTimeout();
+         leave("ended by the access point");
+      }
+      return;
+   }
+   if (frame[0] == kDataFrame && (frame[1] & 3) == kFrameFromAP && !(frame[1] & kFrameProtected) && fStation == kStationHandshake &&
+         !memcmp(frame + 10, fTarget.bssid, 6) && bytes >= 8 + 4 + 95 && !memcmp(body, sSNAP, 8)) {
+      const UInt8 *key = body + 12;
+      UInt16 info = OSReadBigInt16(key, 1);
+      fMessages++;
+      IOLog("OpenBCM43: EAPOL-Key received: type %u, descriptor %u, information 0x%04x, %u bytes\n",
+         body[9], key[0], info, (unsigned)bytes);
+   }
+}

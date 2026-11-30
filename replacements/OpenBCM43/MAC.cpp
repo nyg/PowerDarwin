@@ -8,7 +8,8 @@ enum {
    kMicrocodeTries = 20,
    kOldestMicrocode = 0x128,
    kSuspendTries = 400,
-   kMaxStrayInterrupts = 1000
+   kMaxStrayInterrupts = 1000,
+   kMaxTransmitErrors = 8
 };
 
 static const UInt8 sNoAddress[6] = { 0, 0, 0, 0, 0, 0 };
@@ -188,8 +189,16 @@ bool OpenBCM43::bringUp(OSData *microcode, OSData *values, OSData *bandValues)
       IOLog("OpenBCM43: initial values refused\n");
       return false;
    }
-   initPHY(1);
+   fTransmitReady = false;
+   initPHY(fTransmitWanted ? fStartChannel : 1);
    initMAC();
+   if (fTransmitWanted) {
+      initTransmit();
+      if (!calibrateTransmit() || !startTransmit())
+         return false;
+      switchChannel(fStartChannel);
+      fTransmitReady = true;
+   }
    if (!startReceive())
       return false;
    resumeMAC();
@@ -281,9 +290,16 @@ void OpenBCM43::handleInterrupt(void)
       tearDown();
       return;
    }
-   if (cause & (kInterruptMACTransmitError | kInterruptPHYTransmitError | kInterruptTransmitted))
-      fTransmitReports++;
-   if (received)
+   if (cause & (kInterruptMACTransmitError | kInterruptPHYTransmitError)) {
+      IOLog("OpenBCM43: transmit error 0x%08x\n", (unsigned)cause);
+      if (++fTransmitErrors >= kMaxTransmitErrors && fTransmitReady) {
+         IOLog("OpenBCM43: too many transmit errors, transmission off\n");
+         fTransmitReady = false;
+      }
+   }
+   if (cause & kInterruptTransmitted)
+      drainTransmitStatus();
+   if (received && fWirelessOn)
       drainReceive();
 }
 
@@ -314,9 +330,11 @@ void OpenBCM43::tearDown(void)
    if (fScanTimer)
       fScanTimer->cancelTimeout();
    fScanChannel = 0;
+   fTransmitReady = false;
    disableInterrupts();
    if (selectCore(kWirelessCore)) {
       write32(kMACControl, (read32(kMACControl) & ~(kMACMicrocodeRun | kMACOn)) | kMACMicrocodeJump0);
+      stopTransmit();
       stopReceive();
       suspendCore(0);
    }

@@ -47,7 +47,9 @@ enum {
    kPHYAnalogOver = kPHYExtension | 0x14,
    kPHYAnalogOverValue = kPHYExtension | 0x15,
    kPHYRFOver = kPHYExtension | 0x11,
-   kPHYLOMask = kPHYExtension | 0x0F
+   kPHYLOMask = kPHYExtension | 0x0F,
+   kPHYLOControl = kPHYExtension | 0x10,
+   kPHYTSSI = 0x29
 };
 
 enum {
@@ -69,6 +71,11 @@ enum {
    kBoardFlagFEM = 0x800,
    kBoardFlagExternalLNA = 0x1000,
    kBoardFlagAlternateIQ = 0x8000
+};
+
+enum {
+   kStrongestBaseband = 11,
+   kStrongestRadio = 15
 };
 
 enum {

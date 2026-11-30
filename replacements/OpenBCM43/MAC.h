@@ -28,6 +28,8 @@ enum {
    kMACCFPPreTBTT = 0x612,
    kMACPowerUpDelay = 0x6A8,
    kMACCommand = 0x124,
+   kRAMControl = 0x130,
+   kRAMData = 0x134,
    kInterruptReason = 0x128,
    kInterruptMask = 0x12C,
    kSharedMemoryControl = 0x160,
@@ -91,6 +93,8 @@ enum {
    kSharedHostFlagsHigh = 0x62,
    kSharedRadioAttenuation = 0x64,
    kSharedProbeResponseTime = 0x74,
+   kSharedTSSICCK = 0x58,
+   kSharedTSSIOFDM = 0x70,
    kSharedChannel = 0xA0
 };
 

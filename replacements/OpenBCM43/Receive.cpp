@@ -115,9 +115,11 @@ void OpenBCM43::drainReceive(void)
 {
    UInt32 hardware = receivePending();
 
-   for (UInt32 i = 0; i < kReceiveSlots && fReceiveSlot != hardware; i++) {
+   for (UInt32 i = 0; i < kReceiveSlots && fWirelessOn && fReceiveSlot != hardware; i++) {
       const UInt8 *buffer = fReceiveBuffers.bytes + fReceiveSlot * kReceiveBufferBytes;
       receiveFrame(buffer);
+      if (!fWirelessOn)
+         return;
       UInt32 slot = fReceiveSlot;
       bzero(fReceiveBuffers.bytes + slot * kReceiveBufferBytes, kReceiveHeaderBytes);
       writeReceiveDescriptor(slot);
@@ -154,12 +156,21 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, UInt8 rssi)
 
    if (frame[0] != kFrameBeacon) {
       fOtherFrames++;
+      stationFrame(frame, length);
       return;
    }
+   const UInt8 *name = 0, *rsn = 0;
+   UInt32 rsnLength = 0;
    UInt32 offset = kBeaconElementsOffset;
    while (offset + 2 <= length && offset + 2 + frame[offset + 1] <= length) {
-      if (frame[offset] == kElementName && frame[offset + 1] <= 32)
+      if (frame[offset] == kElementName && frame[offset + 1] <= 32) {
          nameLength = frame[offset + 1];
+         name = frame + offset + 2;
+      }
+      if (frame[offset] == kElementRSN) {
+         rsn = frame + offset + 2;
+         rsnLength = frame[offset + 1];
+      }
       if (frame[offset] == kElementChannel && frame[offset + 1] == 1)
          channel = frame[offset + 2];
       offset += 2 + frame[offset + 1];
@@ -178,6 +189,9 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, UInt8 rssi)
          bcopy(frame + 16, beacon->bssid, 6);
          beacon->channel = channel;
          beacon->nameLength = nameLength;
+         bcopy(name, beacon->name, nameLength);
+         if (rsn)
+            parseRSN(rsn, rsnLength, beacon);
          beacon->interval = OSReadLittleInt16(frame, 32);
          beacon->capabilities = OSReadLittleInt16(frame, 34);
          fNetworks++;
@@ -191,10 +205,10 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, UInt8 rssi)
 
 IOReturn OpenBCM43::startScan(void)
 {
-   if (!fWirelessOn)
-      return kIOReturnNotReady;
    if (fScanChannel)
       return kIOReturnBusy;
+   if (!fWirelessOn && !(fEnabled && powerUp()))
+      return kIOReturnNotReady;
    bzero(fRecorded, sizeof(fRecorded));
    fBeacons = fNetworks = fMalformed = fOtherFrames = 0;
    fReceived = fReceiveErrors = 0;
@@ -222,6 +236,8 @@ void OpenBCM43::scanStep(void)
    if (fScanChannel == kLastPassiveChannel) {
       fScanChannel = 0;
       reportScan();
+      if (fStation == kStationScanning)
+         chooseTarget();
       return;
    }
    fScanChannel++;

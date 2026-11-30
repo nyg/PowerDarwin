@@ -71,11 +71,16 @@ void OpenBCM43::writeGTable(UInt32 address, UInt16 value)
    writePHY(kPHYGTableData, value);
 }
 
+void OpenBCM43::tuneRadio(UInt32 channel)
+{
+   write16(kPHYChannel, sChannelFrequency[channel - 1]);
+   write16(kPHYChannelExtension, read16(kPHYChannelExtension) & 0xF7BF);
+}
+
 void OpenBCM43::switchChannel(UInt32 channel)
 {
    writeMemory16(kMemoryShared, kSharedChannel, channel);
-   write16(kPHYChannel, sChannelFrequency[channel - 1]);
-   write16(kPHYChannelExtension, read16(kPHYChannelExtension) & 0xF7BF);
+   tuneRadio(channel);
    IOSleep(8);
    fChannel = channel;
 }
