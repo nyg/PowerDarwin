@@ -12,7 +12,7 @@
 
 README.md sets Step 1 as: "A disk image whose files all come from this repo's builds boots to a single-user root shell (`-v -s`) in QEMU `mac99` and on an iMac G5."
 
-`-v` and `-s` are boot arguments, words that Open Firmware hands the kernel at boot ([the boot chain](../background/boot-chain.md)). `-v` makes the boot verbose, printing the kernel's messages instead of a grey screen. `-s` asks for single-user mode: the kernel starts launchd, launchd starts a root shell on the console and nothing else, and the root volume stays read-only until someone mounts it for writing. It is the smallest useful Unix system.
+`-v` and `-s` are boot arguments, words that Open Firmware hands the kernel at boot ([the boot chain](../background/boot-chain.md)). `-v` makes the boot verbose, printing the kernel's messages instead of a grey screen. `-s` asks for single-user mode: the kernel starts launchd, and launchd's `launchctl` starts a root shell on the console and nothing else, and the root volume stays read-only until someone mounts it for writing. It is the smallest useful Unix system.
 
 This chapter covers the kernel and the programs. [Part 2](step-1-drivers-and-bootx.md) covers the drivers and the boot loader, and the step's proof on the iMac.
 
@@ -102,7 +102,7 @@ Line 10 of that script is ordinary shell:
 TABSIZE=`grep -v '^[ #]' $CAPS | grep -v "^$" | grep -v "^capalias"| grep -v "^infoalias" | wc -l`
 ```
 
-Our bash had read the `#` inside the single quotes inside the backquotes as the start of a comment, swallowed the rest of the line with its closing backquote, and reached the end of the file still looking for it. That is bash 3.2's first known bug. Its official fix, `bash32-001`, changes one line of the grammar in `parse.y`, so that a comment is not looked for while scanning backquotes:
+Our bash had read the `#` inside the single quotes inside the backquotes as the start of a comment, swallowed the rest of the line with its closing backquote, and reached the end of the file still looking for it. That is a bug of bash 3.2, whose official fix, `bash32-001`, changes one line of the grammar in `parse.y`, so that a comment is not looked for while scanning backquotes:
 
 ```c
 check_comment = (flags & P_COMMAND) && qc != '`' && qc != '\'' && qc != '"' && (flags & P_DQUOTE) == 0;
@@ -142,7 +142,7 @@ Bus error /usr/bin/dsymutil --arch=ppc …/mach_kernel.sys
 make[2]: *** [do_build_mach_kernel] Error 138
 ```
 
-`dsymutil` collects a binary's debugging information into a separate `.dSYM` bundle. darwinbuild copies the build machine's own, from Xcode 3.1.4, into the BuildRoot, and there it crashes on every binary, though it works outside. Exit status 138 is 128 plus signal 10, `SIGBUS`. An empty `.dSYM` was not enough, because xnu's build then runs `lipo` on the file that should be inside it:
+`dsymutil` collects a binary's debugging information into a separate `.dSYM` bundle. darwinbuild copies the build machine's own, from Xcode 3.1.4, into the BuildRoot, and there it crashes on every binary, as Andrew-R [first reported](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md), though it works outside. Exit status 138 is 128 plus signal 10, `SIGBUS`. An empty `.dSYM` was not enough, because xnu's build then runs `lipo` on the file that should be inside it:
 
 ```text
 lipo: can't open replacement file: …/mach_kernel.sys.dSYM/./Contents/Resources/DWARF//mach_kernel.sys
@@ -157,7 +157,7 @@ lipo: can't open replacement file: …/mach_kernel.sys.dSYM/./Contents/Resources
 - [D6](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d6): [env/arch](https://github.com/nyg/PowerDarwin/blob/master/env/arch) prints `ppc`, where the Root's `arch` printed `Power Macintosh` and broke `mig` (`gcc-4.0: Invalid arch name : Power`).
 - [D9](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d9): Libinfo and UserNotification use Apple's old Project Builder makefiles, whose tools come from project_makefiles, built first.
 - [D10](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d10): CarbonCore's headers, such as `MacTypes.h`, come from a 9G55 Root, as headers only, since no source exists for that version.
-- [D11](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d11): mDNSResponder is built with the target that makes only `libdns_sd.a` for libSystem; its daemon came later.
+- [D11](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d11): mDNSResponder is built with the target that makes only `libdns_sd.a` for libSystem; its daemon is not built.
 - [D14](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d14): our Roots of the parts Libsystem links but does not list are copied into the build environment before it is built.
 - [D16](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d16): CF's `CFBase.h` includes `MacTypes.h`, as the header of Apple's closed CoreFoundation does, so that `OSType` and `kNilOptions` exist ([patch](https://github.com/nyg/PowerDarwin/blob/master/patches/CF-476.19/0001-include-mactypes-like-apple.patch)).
 - [D17](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d17): libgcc builds its own gcc 4.2.0 and compiles `crt2.o` with it; the patch gives that compiler the deployment target Apple's `gcc` sets by default.

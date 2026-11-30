@@ -177,7 +177,7 @@ The image held 12,165 files, all from the project's builds except the eight that
 
 - [replacements/OpenSMU/](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/): [OpenSMU.cpp](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/OpenSMU.cpp) (commands, clock, power), [Info.plist](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/Info.plist), [Makefile](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/Makefile), [LICENSE](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/LICENSE).
 - [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), OpenSMU's row in DEVIATIONS.md.
-- [RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md): NetBSD's `smu.c`, Linux's `smu.c`, and Howard Hinnant's date algorithms.
+- [RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md): NetBSD's `smu.c` and Howard Hinnant's date algorithms.
 - In xnu-1228.15.4: `iokit/Drivers/platform/drvApplePlatformExpert/ApplePlatformExpert.cpp` (the clock and the wait for `IORTC`), `iokit/Kernel/IOPlatformExpert.cpp` (`PE_halt_restart`), `osfmk/ppc/model_dep.c` (`halt_all_cpus`), `bsd/kern/kern_shutdown.c` (`boot()`).
 - In system_cmds-433.8: `shutdown.tproj/shutdown.c` and `reboot.tproj/reboot.c`.
 - Commit `46f349e`, which reached the step.

@@ -84,7 +84,7 @@ Three other lines of that first log are told in later chapters:
 
 ## How it was proved
 
-In QEMU's `mac99`, in the fourth multi-user boot test, syslogd started, printed messages on the console and wrote them to `/var/log/system.log`. Over SSH, `grep`, `ps`, `less` and `vi` ran. ntpd set the clock from 1969 to the right date some minutes after boot. With `Darwin.paths` in place, dyld's job built its cache once.
+In QEMU's `mac99`, in the fourth multi-user boot test, syslogd started, printed messages on the console and wrote them to `/var/log/system.log`. Over SSH, `grep`, `ps`, `less` and `vi` ran. ntpd set the clock from 1970 to the right date some minutes after boot. With `Darwin.paths` in place, dyld's job built its cache once.
 
 On the iMac, in the sixth boot test on the iMac G5, the same image was restored onto the `Darwin9` partition and chosen in the Startup Manager by holding Option at power-on, with the kernel still started with `-v` for a verbose boot. Over SSH from another Mac:
 

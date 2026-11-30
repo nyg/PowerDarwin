@@ -110,7 +110,7 @@ Nothing on the image could record without CoreAudio either, so `openplay` gained
 
 ## How it was proved
 
-In QEMU, the seventh multi-user boot test mounted an ISO 9660 CD at `/Volumes/D9ISO`, read-only, and HFS+ and FAT32 USB disks, the second plugged in through QEMU's monitor while the guest ran; both read back the files written on them, and `disktool -e disk3` unmounted and ejected the FAT32 one. QEMU's OHCI model stopped 90 seconds after boot (`Watchdog detected dead controller`), so the disks went on its EHCI controller, as on the iMac.
+In QEMU, the seventh multi-user boot test mounted an ISO 9660 CD at `/Volumes/D9ISO`, read-only, and HFS+ and FAT32 USB disks, the second plugged in through QEMU's monitor while the guest ran; both read back the files written on them, and `disktool -e disk3` unmounted and ejected the FAT32 one. Under our drivers, QEMU's OHCI model stopped 90 seconds after boot (`Watchdog detected dead controller`), so the disks went on its EHCI controller, as on the iMac.
 
 A later boot test in QEMU inserted two discs made with `hdiutil makehybrid` through QEMU's monitor. The one with only a UDF volume (`-udf`) was ejected within 10 seconds of going in. The bridge disc (`-udf -iso`) was mounted through `cd9660.fs`, and its two files read back with the MD5 they were written with.
 

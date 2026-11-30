@@ -106,7 +106,7 @@ sequenceDiagram
 
 ## The commands
 
-Apple never documented the SMU's commands. They are known from NetBSD's driver for the same chip, [`smu.c`](https://github.com/NetBSD/src/blob/trunk/sys/arch/macppc/dev/smu.c), under the BSD licence, and OpenSMU speaks the same protocol without its code. These are the ones OpenSMU sends:
+No documentation of the SMU's commands by Apple was found. They are known from NetBSD's driver for the same chip, [`smu.c`](https://github.com/NetBSD/src/blob/trunk/sys/arch/macppc/dev/smu.c), under the BSD licence, and OpenSMU speaks the same protocol without its code. These are the ones OpenSMU sends:
 
 | Command | Data sent | Reply | Used for |
 |---|---|---|---|
@@ -123,7 +123,7 @@ Apple never documented the SMU's commands. They are known from NetBSD's driver f
 
 Speeds are in rpm, high byte first, as PowerPC stores numbers ([Hardware and boot basics](../background/hardware-basics.md)). The older fan commands are those NetBSD's driver falls back to. OpenSMU tries `0x30` first; if the SMU refuses it and takes the older form, OpenSMU uses the older form from then on and logs `OpenSMU: the SMU takes the old fan commands`.
 
-OpenSMU reads two SDB partitions. Partition `0x18` holds the CPU diode's calibration, its slope in bytes 4 and 5 and its offset, a signed number, in bytes 6 and 7. Partition `0x25` holds, in byte 4, the thermal model, which tells the two iMac G5 models apart: 2 for the 17-inch, 3 for the 20-inch, both `PowerMac12,1`. In both, byte 0 is the partition's own ID, which OpenSMU checks. Apple's plug-in reads more of them: `0x12` for the processor's highest allowed temperature, `0x17` for the CPU fan loop's settings, `0x21` for the constants that turn the processor's current and voltage into watts.
+OpenSMU reads two SDB partitions. Partition `0x18` holds the CPU diode's calibration, its slope in bytes 4 and 5 and its offset, a signed number, in bytes 6 and 7. Partition `0x25` holds, in byte 4, the thermal model, which tells the two iMac G5 models apart: 2 for the 17-inch, 3 for the 20-inch, both `PowerMac12,1`. In both, byte 0 is the partition's own ID, which OpenSMU checks. Apple's published plug-in, in AppleMacRISC4PE 186.3.1, reads more of them: `0x12` for the processor's highest allowed temperature, `0x17` for the CPU fan loop's settings, `0x21` for the constants that turn the processor's current and voltage into watts.
 
 ## The clock
 
@@ -158,7 +158,7 @@ Until OpenSMU published `IOPMU`, IOKit never went quiet on the iMac; in QEMU, wh
 
 ### What starts the thread
 
-`startFanControl` runs at the end of `start` and checks five things in turn. If any is missing, it leaves the fans to the SMU's firmware, loud but safe, and for all but the last logs why. The clock and the power work either way.
+`startFanControl` runs at the end of `start` and goes through five steps in turn. If one fails, it leaves the fans to the SMU's firmware, loud but safe, and for all but the last logs why; the third has no failure of its own. The clock and the power work either way.
 
 1. The model and the thermal model. It reads byte 4 of SDB partition `0x25` and looks in its table for the root node's `model` with that thermal model. The table has one row, `PowerMac12,1` with thermal model 2; else it logs `OpenSMU: no fan zones for this model and thermal model <n>, the SMU keeps the fans`.
 2. The calibration, from SDB partition `0x18`; else `OpenSMU: no CPU diode calibration, the SMU keeps the fans`.
@@ -313,7 +313,7 @@ After each pass, OpenSMU sets three properties on its own registry entry, which 
 
 Step 7's tests, the tenth and eleventh boot tests on the iMac G5, were of the version before this one, whose optical drive and north bridge zones also drove the CPU fan, without the rubber band or the thermal-model check; it held the fans within about 50 rpm of Leopard's idle targets ([Step 7](../steps/step-7-fans.md) gives the numbers).
 
-The version this chapter describes, with Apple's pairs, the rubber band and the thermal-model check, was booted twice in the Step 10 boot test on the iMac G5. Both times OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU's firmware. About 10 and 12 minutes after boot, `ioreg` showed `Failsafe` false and every sensor below its zone: the CPU at 55.3 and 56.0 °C, the disk at 43.5, the GPU at 83.1, the optical drive at 41.5 and 42.0, and the north bridge at 82.8. The three fans ran at their lowest speeds, ODD 1,000, HDD 1,200 and CPU 1,200 rpm, read back within 2 rpm: the CPU fan no longer follows the north bridge. Two `yes > /dev/null` for 2 minutes took the CPU to 60.7 °C, still below the 65 °C where its zone starts, so the CPU fan stayed at 1,200 rpm.
+The version this chapter describes, with Apple's pairs, the rubber band and the thermal-model check, was booted in the twenty-fourth and twenty-fifth boot tests on the iMac G5, Step 10's. Both times OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU's firmware. About 10 and 12 minutes after boot, `ioreg` showed `Failsafe` false and every sensor below its zone: the CPU at 55.3 and 56.0 °C, the disk at 43.5, the GPU at 83.1, the optical drive at 41.5 and 42.0, and the north bridge at 82.8. The three fans ran at their lowest speeds, ODD 1,000, HDD 1,200 and CPU 1,200 rpm, read back within 2 rpm: the CPU fan no longer follows the north bridge. Two `yes > /dev/null` for 2 minutes took the CPU to 60.7 °C, still below the 65 °C where its zone starts, so the CPU fan stayed at 1,200 rpm.
 
 Two parts had nothing to do in that test. The rubber band did not act, since the ODD fan's target never rose more than 500 rpm above the CPU fan's, and the CPU's zone did not start; it did in Step 7's tests, with the same bounds, when two `yes` took the processor to 68.7 °C.
 

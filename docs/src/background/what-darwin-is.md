@@ -12,7 +12,7 @@
 
 Mac OS X is a Unix system with Apple's graphical system and applications on top. The part below the graphical system, the kernel and the Unix programs and libraries around it, Apple publishes as source code, and calls it Darwin. Apple's [Kernel Programming Guide](https://developer.apple.com/library/archive/documentation/Darwin/Conceptual/KernelProgramming/Architecture/Architecture.html) gives that name to the kernel and the other core parts of the system together. Each Mac OS X release has its Darwin: Leopard, Mac OS X 10.5, has Darwin 9, and Leopard 10.5.8, build `9L30`, has Darwin 9.8, which is what `uname -r` reports as `9.8.0`.
 
-Darwin is not a separate operating system that Apple builds and ships. It is a set of source projects, 386 in Leopard 10.5.8's build list, one for the kernel, one for the C library, one for each group of commands, one for each driver family, each with its own version, which Apple publishes for each Mac OS X release ([Leopard 9L30](../method/sources-and-roots.md)). Most are under Apple's own licence, the APSL 2.0; the rest keep the licences of their origins, BSD or GPL. Apple builds the same projects, with its closed ones, into Mac OS X. Built alone, the open projects make a Unix system that boots and runs from a text console. That system is what PowerDarwin builds, for PowerPC Macs, and this book calls it Darwin 9.
+Darwin is not a separate operating system that Apple builds and ships. It is a set of source projects, 386 in Leopard 10.5.8's build list, one for the kernel, one for the C library, one for each group of commands, one for each driver family, each with its own version, which Apple publishes for each Mac OS X release ([Leopard 9L30](../method/sources-and-roots.md)). Most are under Apple's own licence, the APSL 2.0; the rest keep the licences of their origins, among them BSD, GPL, MIT, ISC and Apache 2.0. Apple builds the same projects, with its closed ones, into Mac OS X. Built alone, the open projects make a Unix system that boots and runs from a text console. That system is what PowerDarwin builds, for PowerPC Macs, and this book calls it Darwin 9.
 
 The rest of this chapter goes up through the layers, from the kernel to the programs, and then says what is missing from each.
 
@@ -47,7 +47,7 @@ flowchart TB
         direction LR
         X1["platform, PCI, SATA, ATA, USB, Ethernet, audio"]
         X2["OpenSMU, OpenPMU, OpenOnyx (ours)"]
-        X3["AppleSMU, ApplePMU, graphics, AirPort, Bluetooth, FireWire (closed)"]
+        X3["AppleSMU, ApplePMU, graphics acceleration, AirPort, Bluetooth, AppleFWOHCI (closed)"]
     end
     HW[Hardware]
     APPS --> FW
@@ -117,7 +117,7 @@ Mac OS X's libraries are frameworks: bundles in `/System/Library/Frameworks` tha
 
 - CoreFoundation, Apple's C library of strings, arrays, dictionaries, property lists and run loops, which much of the userland uses. Darwin gets the open part of it, CF-Lite, from the CF project; Leopard's own CoreFoundation has more, and is closed.
 - IOKit.framework, from the IOKitUser project, through which programs reach the IORegistry and drivers.
-- Security, the framework of keychains, certificates and authorisation, built from 32 projects of its own ([Step 3, part 1](../steps/step-3-security-and-daemons.md)).
+- Security, the framework of keychains, certificates and authorisation, 28 of whose 32 projects are built ([Step 3, part 1](../steps/step-3-security-and-daemons.md)).
 - SystemConfiguration, configd's library; DiskArbitration; DirectoryService's framework; Kerberos; OpenSSL; and others.
 
 ## What Apple kept closed
@@ -143,7 +143,7 @@ Some open projects call into closed code: a framework that is not published, a t
 
 Many drivers are closed, and several of them are ones a PowerPC Mac needs:
 
-- ApplePMU and AppleSMU, the drivers of the power controllers, which keep the clock, restart and power off every PowerPC Mac ([PowerPC Macs](powerpc-macs.md));
+- ApplePMU and AppleSMU, the drivers of the power controllers, which keep the clock, restart and power off every PowerPC Mac that Leopard supports ([PowerPC Macs](powerpc-macs.md));
 - Leopard's platform plug-ins that run the G5s' fans; Tiger's, in AppleMacRISC4PE 186.3.1, are published, and give OpenSMU its sensors, targets and rubber band, the rule that keeps the CPU fan no more than 500 rpm slower than the optical drive's fan ([OpenSMU](../synthesis/opensmu.md));
 - the graphics drivers' acceleration (`ATIRadeon9700` on the iMac), AirPort, the Bluetooth stack (a keyboard paired under Leopard works without it, [Bluetooth](../synthesis/bluetooth.md)), and the FireWire controller driver, `AppleFWOHCI`;
 - the sandbox and firewall policies, and the disk-image driver.
@@ -171,7 +171,7 @@ Everything else on the image is Apple's open source, at Leopard 10.5.8's version
 
 ## Where to look
 
-- [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md): the goal, the rules, the steps and the status.
+- [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md): what makes the project different, its rules, and what works.
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): the drivers an iMac G5 loads, open and closed.
 - [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md): the `closed-dependency` and `closed-replacement` rows, among them [D12](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d12), [D13](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d13), [D15](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d15), [D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21), [D22](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d22), [D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44), [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), [D85](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d85), [D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94), [D95](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d95).
 - [manifest/9L30.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30.tsv): every project of Darwin 9.8 with its version and where its source comes from.

@@ -103,7 +103,7 @@ Four published sources carry binaries that cannot be rebuilt from them, and rule
 
 ## Closed tools that run the build
 
-Rule 5 lets closed tools run the build, as long as nothing of theirs reaches the image, and the MD5 check of every file on the image against the project's builds enforces it ([Making the image](../method/making-the-image.md)):
+Rule 5 lets closed tools run the build, as long as nothing of theirs reaches the image, and the MD5 check of every file on the image against the project's builds shows that none came from outside them ([Making the image](../method/making-the-image.md)):
 
 | Tool | What it does in the build |
 |---|---|

@@ -90,7 +90,7 @@ flowchart TD
     B18 --> A581["9A581, 10.5: every project"]
 ```
 
-[scripts/resolve-buildlist](https://github.com/nyg/PowerDarwin/blob/master/scripts/resolve-buildlist) does that reading. It parses the property lists, follows `inherits` down to `9A581`, applies the lists in order, and prints each entry with its version, the build that last set that version, and, for an alias, the project whose source it uses. Its output for `9L30` is [manifest/9L30-roots.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30-roots.tsv), one line per entry:
+[scripts/resolve-buildlist](https://github.com/nyg/PowerDarwin/blob/master/scripts/resolve-buildlist) does that reading. It parses the property lists, follows `inherits` down to `9A581`, applies the lists in order, and prints each entry with its version, the build that last set that version, and, for an alias, the project whose source it uses. What `scripts/resolve-buildlist <folder of build lists> 9L30` prints for darwinbuild's own lists, before this repo's changes to them, is [manifest/9L30-roots.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30-roots.tsv), one line per entry:
 
 ```text
 adv_cmds	119	9D34

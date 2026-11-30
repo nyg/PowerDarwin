@@ -18,6 +18,10 @@ FireWire disks needed `AppleFWOHCI`, the driver of the iMac's FireWire controlle
 
 A keyboard paired under Leopard types on the console of an iMac G5, because the Bluetooth module starts in a mode in which it acts as a USB keyboard. Pairing a new one without Leopard, and everything but keyboards and mice, need code that does not exist, while pairing under Leopard needs none. [Bluetooth](../synthesis/bluetooth.md) says what each route would take: the smallest is a program that switches the module to HCI mode, pairs a keyboard and switches it back, with no firmware, no kernel code and no exception to the rules.
 
+### Sleep
+
+The iMac does not sleep. On Leopard that is AppleSMU's work, which is closed, and neither OpenSMU nor OpenPMU has any code for it ([What stays closed](../synthesis/what-stays-closed.md)).
+
 ### What Step 9 leaves
 
 Audio CDs, which no test has read, and the iMac's own optical drive, which did not see a DVD even under Leopard; the line input, which no test has used; and AppleOnboardAudio's DSP, whose sources are empty. Leopard's UDF is closed and no Darwin release published one, so a disc with only a UDF volume is ejected, and a bridge disc mounts through its ISO 9660 volume ([Step 9](step-9-disks-and-devices.md)). An open UDF could be a port of FreeBSD's `sys/fs/udf`, under a BSD licence: about 3,500 lines that read UDF's physical and sparable partitions, but neither the virtual allocation table of discs written in increments nor the metadata partition of UDF 2.50 and later, which Blu-ray discs use. Like msdosfs 136.6, it would need a kext, a `udf.fs` bundle with its probe, and `mount_udf`.
@@ -82,7 +86,7 @@ A `deferred` deviation turns a feature off until the open project it needs is bu
 
 ### Darwin 10 for PowerPC
 
-Mac OS X 10.6 dropped PowerPC, though Darwin 10's kernel source still has it. Others have started on it: macos-powerpc's darwinbuild has a `Darwin10` branch that adds PowerPC to the `10A432` build list, and a group built `10A432`'s kernel, `xnu-1456.1.26`, for PowerPC from source ([the history](../background/history.md)). This project could serve as a base: its method and rules, its deviations as a list of what to expect, its open drivers, and Panther's stand-ins. It would take a Darwin 10 build list with PowerPC, a toolchain for it, and every deviation checked again.
+Mac OS X 10.6 dropped PowerPC, though Darwin 10's kernel source still has it. Others have started on it: macos-powerpc's darwinbuild has a `Darwin10` branch that adds PowerPC to the `10A432` build list, and the Snow Leopard group on MacRumors built `10A432`'s kernel, `xnu-1456.1.26`, for PowerPC from source ([the history](../background/history.md)). This project could serve as a base: its method and rules, its deviations as a list of what to expect, its open drivers, and Panther's stand-ins. It would take a Darwin 10 build list with PowerPC, a toolchain for it, and every deviation checked again.
 
 ## Distribution
 
@@ -101,6 +105,7 @@ mindmap
       open AppleFWOHCI
       audio CDs, line input, DSP, UDF
       Bluetooth pairing
+      sleep
       unpublished sources
     Machines
       other PowerPC Macs

@@ -175,7 +175,7 @@ On the iMac, in the eighth boot test on the iMac G5, the same image was restored
 2. Root logged in over SSH from another Mac several times, and `/var/log/system.log` no longer got a `SessionCreate() failed: 226` line for each connection.
 3. On the console, root logged in with `pam_launchd` `required` (`USER_PROCESS: 81 console`, `ROOT LOGIN (root) ON console`).
 
-Step 6 was reached on the iMac. Two lines remained at each login, both from parts the image lacks:
+Step 6 was reached in QEMU and on the iMac. Two lines remained at each login, both from parts the image lacks:
 
 - `PAM unable to _pam_dlopen(/usr/lib/pam/pam_securityserver.so)`: `pam.d/login` and `pam.d/sshd` list `pam_securityserver`, which needs OpenDirectory, and so is built only at the end of the build order ([D42](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d42)).
 - On the console, `bootstrap_look_up(com.apple.ReportCrash) failure: Unknown service name (1102)`: no job holds the name of ReportCrash, Apple's crash reporter, which is closed.

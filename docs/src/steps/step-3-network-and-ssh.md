@@ -172,7 +172,7 @@ From another Mac on the network, a current OpenSSH client logged in as root, wit
 
 ## What is still missing
 
-- The clock read 31 December 1969, since nothing sets it without AppleSMU; ntpd comes in [Step 4](step-4-everyday-commands.md), the hardware clock in [Step 5](step-5-clock-and-power.md).
+- The clock started at 1 January 1970 UTC, since nothing sets it without AppleSMU; ntpd comes in [Step 4](step-4-everyday-commands.md), the hardware clock in [Step 5](step-5-clock-and-power.md).
 - SSH logins get no security session of their own until [Step 6](step-6-securityd.md), where launchproxy's `SessionCreate()` starts to succeed.
 - The 60-second wait before `en0` is named remains until [Step 8](step-8-clean-boot.md) on the iMac, and in QEMU until an open driver for its PMU exists ([What's next](whats-next.md)).
 - The DHCP client has no Wi-Fi support ([D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69)).

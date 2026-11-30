@@ -19,3 +19,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+OpenSMU speaks the SMU protocol of NetBSD's macppc smu.c, Copyright (c) 2013 Phileas Fogg, and its fan zones work as those of smu.c and of fancontrol.c, Copyright (c) 2021 Michael Lorenz, both under the BSD licence. It holds no code of either.

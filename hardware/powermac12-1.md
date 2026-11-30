@@ -24,7 +24,7 @@ A driver's `CFBundleVersion` encodes its project version: `2.0.4d9` is project 2
 | `IOGraphicsFamily`, `IONDRVSupport` (screen through the firmware's display driver) | `IOGraphics` 305.14 | open; marked `Safe Boot` and absent from the reference system's `Extensions.mkext`, so a single-user shell keeps the firmware's framebuffer without them; Apple's `IONDRVSupport` also holds `IOATINDRV` and `IOATI128NDRV`, which are not published |
 | `IOUSBFamily` with `AppleUSBOHCI`, `AppleUSBEHCI`, `AppleUSBHub`, `IOUSBCompositeDriver`, `IOUSBHIDDriver`; `IOHIDFamily` (USB keyboard) | `IOUSBFamily` 349.4.3, `IOHIDFamily` 258.14 | open |
 | `AppleSMU` 1.2.1d1 (system management unit) | none; Tiger's 8S165 lists `AppleSMU` 106.0.3 | closed: the shell boots without it on the iMac, but the kernel then has no clock (`RTC did not show up`) and cannot restart or power off the iMac (`MACH Reboot`, then nothing); our `OpenSMU` ([D81](../DEVIATIONS.md#d81)) stands in for the clock, restart and power-off, not for its fan, sensor and I²C nubs, sleep or wake events |
-| `IOPlatformPluginFamily` with `PowerMac12_1_PlatformPlugin`, `SMU_Neo2_PlatformPlugin` (fans and temperatures) | none | closed: without them the SMU's firmware runs the fans on its own, noisily; our `OpenSMU` drives the fans instead, from the same sensors ([D81](../DEVIATIONS.md#d81)) |
+| `IOPlatformPluginFamily` with `PowerMac12_1_PlatformPlugin`, `SMU_Neo2_PlatformPlugin` (fans and temperatures) | none | closed: without them the SMU's firmware runs the fans on its own, noisily; our `OpenSMU` drives the fans instead, from the same sensors, on the 17-inch model only ([D81](../DEVIATIONS.md#d81)) |
 
 ### Not needed for a shell
 

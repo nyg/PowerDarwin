@@ -2,7 +2,7 @@
 
 Each term in a sentence or two, with the chapter that explains it.
 
-**16.16 fixed point**: an integer whose upper 16 bits are whole units and lower 16 bits fractions, so 65,536 stands for 1 °C. OpenSMU and Apple's drivers keep temperatures in it. See [OpenSMU](../synthesis/opensmu.md).
+**16.16 fixed point**: an integer whose upper 16 bits are whole units and lower 16 bits fractions, so 65,536 stands for 1 °C. OpenSMU and Apple's published plug-ins keep temperatures in it. See [OpenSMU](../synthesis/opensmu.md).
 
 **`9A581`, `9L30`**: Apple's build numbers for Mac OS X 10.5.0 and 10.5.8. The project builds the versions of `9L30`. See [Leopard 9L30](../method/sources-and-roots.md).
 
@@ -112,7 +112,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **CarbonHeaders**: the project of `AvailabilityMacros.h`, `TargetConditionals.h`, `MacTypes.h` and other headers that many others include. Its `9L30` version has no source ([D10](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d10)); version 18.1, of Mac OS X 10.6, is on GitHub, and the image gets its nine headers ([D111](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d111)). See [Step 10](../steps/step-10-working-unix.md).
 
-**cause**: why a deviation was needed, as against its kind, what sort of change it is. Chapter 25 sorts every row by both. See [Kinds of deviation](../synthesis/kinds-of-deviation.md).
+**cause**: why a deviation was needed, as against its kind, what sort of change it is. [Kinds of deviation](../synthesis/kinds-of-deviation.md) sorts every row by both.
 
 **cctools, ld64**: Apple's project of the assembler and binary tools (`as`, `ar`, `nm`, `otool`, `lipo`), and Apple's linker for Leopard, `ld`. See [Step 10](../steps/step-10-working-unix.md).
 
@@ -522,7 +522,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **property list**: Apple's format for structured data: nested dictionaries, lists, strings and numbers, written as XML, in NeXT's older text form, or in binary. `Info.plist` files, launchd jobs and darwinbuild's build lists are property lists. See [Leopard 9L30](../method/sources-and-roots.md).
 
-**PureDarwin**: a community project making usable systems from Darwin's sources: Nano (2008, Darwin 9.2 from Apple's prebuilt parts, Intel) and rafirafi's 1.3 beta (2012, Darwin 9.8, i386 only). See [Darwin's history](../background/history.md).
+**PureDarwin**: a community project making usable systems from Darwin's sources: Nano (2008, Darwin 9.2 from Apple's prebuilt parts, Intel) and rafirafi's [1.3 beta](https://github.com/PureDarwin/puredarwin.github.io/blob/HEAD/src/archive/news/New%20PureDarwin%201.3%20beta%20release.md) (2012, Darwin 9.8, i386 only). See [Darwin's history](../background/history.md).
 
 **QEMU**: the open-source emulator that runs the image as `mac99`. See [PowerPC Macs](../background/powerpc-macs.md).
 
@@ -564,7 +564,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **SDK**: Xcode's `MacOSX10.5.sdk`, the headers and link stubs of Leopard's frameworks, closed ones included, which the build may use and the image never holds. See [The rules](../method/rules.md).
 
-**SecurityFoundation**: a closed framework of Security's, left unbuilt as it needs Apple's closed DiskImages. See [What stays closed](../synthesis/what-stays-closed.md).
+**SecurityFoundation**: a closed framework of Apple's. One part of it is open, `libsecurity_filevault`, left unbuilt as it needs Apple's closed DiskImages. See [What stays closed](../synthesis/what-stays-closed.md).
 
 **security session**: securityd's state (keychains, authorisations, tokens) for one bootstrap namespace: a root session for the system, a dynamic session for each login. See [Step 6](../steps/step-6-securityd.md).
 
@@ -664,7 +664,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **vtable**: the table of function pointers through which C++ calls a class's virtual functions. A subclass built against one version of a family calls its functions at fixed slots, so the slots must match in the version it runs with. See [Step 9](../steps/step-9-disks-and-devices.md).
 
-**Wayback Machine**: the Internet Archive's copy of old web pages, the only remaining source of darwinbuild's Roots and of some of Apple's old tarballs. See [Leopard 9L30](../method/sources-and-roots.md).
+**Wayback Machine**: the Internet Archive's copy of old web pages, the source of darwinbuild's Roots and of some of Apple's old tarballs; [PowerDarwin-roots](https://github.com/nyg/PowerDarwin-roots) keeps copies of the Roots that are under an open-source licence. See [Leopard 9L30](../method/sources-and-roots.md).
 
 **work loop**: the thread on which an IOKit driver handles its interrupts and requests. See [Hardware and boot basics](../background/hardware-basics.md).
 

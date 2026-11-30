@@ -56,7 +56,7 @@ exec qemu-system-ppc \
 
 Before SSH worked, in Steps 1 and 2, tests were typed at the guest's console. [scripts/qemu-type](https://github.com/nyg/PowerDarwin/blob/master/scripts/qemu-type) `<monitor socket> <screenshot.png> <line>...` does it: it turns each character of each line into the monitor's `sendkey` command, `sendkey shift-4` for `$`, presses Return, waits four seconds, and at the end saves the screen with `screendump`, converted to PNG. The screenshots in [reference/qemu-userland-test/](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/) are such screen dumps, some cropped. Its `kextstat.txt`, the first list of drivers our kernel loaded, was written to the image by the guest and read back on the current Mac.
 
-What QEMU cannot prove is anything about the iMac. `mac99` is a G4 with a PMU, a UniNorth north bridge and ATA disks; the iMac has a G5, a U4, an SMU and SATA disks, and its drivers have nothing to match in QEMU. QEMU also lacks what no open driver gives it yet: its PMU's driver, ApplePMU, is closed, so the clock starts at 1970, and the processor driver waits for it without end, which keeps IOKit busy, so configd waits 60 seconds before naming `en0` at every boot ([Step 8](../steps/step-8-clean-boot.md)). And its models are not real hardware: its model of the OHCI USB controller stopped about 90 seconds after boot, where its EHCI controller worked ([Step 9](../steps/step-9-disks-and-devices.md)).
+What QEMU cannot prove is anything about the iMac. `mac99` is a G4 with a PMU, a UniNorth north bridge and ATA disks; the iMac has a G5, a U4, an SMU and SATA disks, and its drivers have nothing to match in QEMU. QEMU also lacks what no open driver gives it yet: its PMU's driver, ApplePMU, is closed, so the clock starts at 1970, and the processor driver waits for it without end, which keeps IOKit busy, so configd waits 60 seconds before naming `en0` at every boot ([Step 8](../steps/step-8-clean-boot.md)). And its models are not real hardware: its model of the OHCI USB controller stopped about 90 seconds after boot under our drivers, where its EHCI controller worked ([Step 9](../steps/step-9-disks-and-devices.md)).
 
 ### A real Mac: the iMac G5
 
@@ -98,7 +98,7 @@ sequenceDiagram
     M->>D: ssh-root: commands, ioreg, system.log
     M->>D: ping, and a look at the machine
     D->>L: reboot to the default startup disk
-    M->>M: note the result
+    M->>M: note the result, in a log not published
 ```
 
 ## Comparing with Leopard's binaries
@@ -150,7 +150,7 @@ Step 1's goal names both QEMU and the iMac, and Step 2's keeps them; from Step 3
 | 3, Ethernet and SSH | reached | reached |
 | 4, everyday commands | reached | reached |
 | 5, clock, restart, power-off | no SMU | reached |
-| 6, securityd | tested | reached |
+| 6, securityd | reached | reached |
 | 7, fan control | no SMU | reached |
 | 8, a clean boot | tested, the 60-second wait remains | reached |
 | 9, disks and devices | CDs and USB disks tested | reached, with CDs tested through a USB drive |
@@ -162,5 +162,5 @@ Step 1's goal names both QEMU and the iMac, and Step 2's keeps them; from Step 3
 - Scripts: [boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu), [qemu-type](https://github.com/nyg/PowerDarwin/blob/master/scripts/qemu-type), [ssh-root](https://github.com/nyg/PowerDarwin/blob/master/scripts/ssh-root), [cmp-binaries](https://github.com/nyg/PowerDarwin/blob/master/scripts/cmp-binaries), [cmp-disassembly](https://github.com/nyg/PowerDarwin/blob/master/scripts/cmp-disassembly), [check-family-imports](https://github.com/nyg/PowerDarwin/blob/master/scripts/check-family-imports).
 - [reference/qemu-userland-test/](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/): the screenshots of the first QEMU boots and `kextstat.txt`.
 - [Leopard's captures on the iMac](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/): what Leopard runs on the iMac.
-- [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md), the goals of Steps 1 to 10.
+- The step chapters, "The goal": each step's goal.
 - Deviations: [D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20), [D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), [D85](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d85).
