@@ -52,7 +52,7 @@ problem() { echo "  NOT FIT: $*"; problems=$((problems + 1)); }
 
 echo "checking every file of $image against the Roots of $folder"
 "$repo/scripts/check-image" "$image" "$folder" > "$work/check-image.txt"
-written='^/(Library/Preferences/SystemConfiguration/(com\.apple\.Boot|autodiskmount)\.plist|System/Library/Extensions\.mkext|System/Library/LaunchDaemons/(com\.apple\.getty|smbd)\.plist|System/Library/CoreServices/SystemVersion\.plist|private/etc/(ntp\.conf|rc\.common|hostconfig|smb\.conf)|private/var/db/dyld/shared_region_roots/Darwin\.paths|usr/bin/dsymutil|usr/libexec/first-boot|usr/include/(AssertMacros|Availability|AvailabilityInternal|AvailabilityMacros|ConditionalMacros|Endian|MacErrors|MacTypes|TargetConditionals)\.h|System/Library/Frameworks/CoreServices\.framework/Versions/A/Frameworks/CarbonCore\.framework/Versions/A/Headers/MacTypes\.h|usr/share/doc/PowerDarwin/.*)$'
+written='^/(Library/Preferences/SystemConfiguration/(com\.apple\.Boot|autodiskmount)\.plist|System/Library/Extensions\.mkext|System/Library/LaunchDaemons/(com\.apple\.getty|smbd)\.plist|System/Library/CoreServices/SystemVersion\.plist|private/etc/(ntp\.conf|rc\.common|hostconfig|smb\.conf)|private/var/db/dyld/shared_region_roots/Darwin\.paths|usr/bin/dsymutil|usr/libexec/(first-boot|set-root-password)|usr/include/(AssertMacros|Availability|AvailabilityInternal|AvailabilityMacros|ConditionalMacros|Endian|MacErrors|MacTypes|TargetConditionals)\.h|System/Library/Frameworks/CoreServices\.framework/Versions/A/Frameworks/CarbonCore\.framework/Versions/A/Headers/MacTypes\.h|usr/share/doc/PowerDarwin/.*)$'
 sed -n '1p' "$work/check-image.txt"
 sed '1d; s/^/  /' "$work/check-image.txt"
 sed '1d' "$work/check-image.txt" | grep -Ev "$written" > "$work/unexpected.txt" || true
@@ -83,6 +83,7 @@ ls "$mount"/private/etc/ssh_host_* > /dev/null 2>&1 && problem "it holds SSH hos
 grep -A1 '<key>Disabled</key>' "$mount/System/Library/LaunchDaemons/ssh.plist" | grep -q '<true/>' || problem "SSH is on before the first boot"
 grep -A1 '<key>Program</key>' "$mount/System/Library/LaunchDaemons/com.apple.getty.plist" | grep -q '/usr/libexec/first-boot' || problem "launchd does not run first-boot before getty"
 [[ -x $mount/usr/libexec/first-boot ]] || problem "it has no /usr/libexec/first-boot"
+[[ -x $mount/usr/libexec/set-root-password ]] || problem "it has no /usr/libexec/set-root-password"
 
 echo "checking that no file was left by a boot or by the build machine"
 find "$mount" \( -name .DS_Store -o -name '._*' -o -name .fseventsd -o -name .Spotlight-V100 -o -name .Trashes \

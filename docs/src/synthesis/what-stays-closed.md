@@ -29,14 +29,14 @@ block-beta
     space p3["afplay:<br/>openplay, ours"] p4["WindowServer, Finder:<br/>none"]
     space p5["Sharing pane:<br/>smb.conf, ours"] p6["dsymutil:<br/>a stub, ours"]
     f["Frameworks"] f1["full CoreFoundation:<br/>CF-Lite, backports"] f2["Foundation, Cocoa:<br/>features left out"]
-    space f3["OpenDirectory:<br/>passwd, chpass, PAM module,<br/>bootpd left out"] f4["CoreAudio:<br/>openplay, ours"]
+    space f3["CFBridgingPriv.h:<br/>a stand-in, ours"] f4["CoreAudio:<br/>openplay, ours"]
     space f5["Symbolication:<br/>dtrace probes compiled out"] f6["Carbon, ByteRangeLocking:<br/>Python's Mac modules,<br/>Samba's locks left out"]
     l["System library"] l1["sandbox, quarantine: stubs, ours"]:2
     k["Kernel"] k1["xnu: all open"]:2
     d["Drivers"] d1["AppleSMU, plug-ins:<br/>OpenSMU, ours"] d2["disk and SCSI drivers:<br/>Panther's"]
     space d3["AppleOnyxAudio:<br/>OpenOnyx, ours"] d4["ApplePMU:<br/>OpenPMU, ours"]
     space d5["ATI idle power:<br/>OpenRadeonPM, ours"] d6["AppleFWOHCI:<br/>OpenFWOHCI, ours"]
-    space d7["UDF, ATI acceleration,<br/>AirPort, Bluetooth: none"] space
+    space d7["UDF, ATI acceleration,<br/>AirPort, Bluetooth stack: none"] space
 ```
 
 ## Drivers
@@ -54,7 +54,8 @@ block-beta
 | `AppleFWOHCI` | the FireWire controller's driver, a plug-in of IOFireWireFamily that no published source holds | no FireWire device appears | OpenFWOHCI ([D119](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d119)), with no isochronous DMA; no FireWire device tested yet |
 | `IOFWSimplePhysicalAddressSpace`, in IOFireWireFamily 344.4.0 and later | the physical address space that SBP-2 keeps its commands in; the published source file holds only a copyright line | IOFireWireFamily does not load | ours, in a patch ([D120](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d120)) |
 | `ATIRadeon9700`, and the ATI display drivers in `IONDRVSupport` | the GPU's acceleration and power management | the screen comes from the firmware's display driver; our OpenRadeonPM sets the GPU's clock gating and its link's L0s state, which keeps the GPU and the north bridge cooler at idle than under Leopard ([Step 13](../steps/step-13-gpu-idle-heat.md)) | OpenRadeonPM ([D117](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d117)) |
-| `IO80211Family` with `AppleAirPortBrcm4311`; `IOBluetoothFamily` | AirPort and Bluetooth | no Wi-Fi, no Bluetooth: the network is Ethernet | none; [Wi-Fi: what it would take](wifi.md) looks at an open driver for the iMac's chip |
+| `IO80211Family` with `AppleAirPortBrcm4311` | AirPort | no Wi-Fi: the network is Ethernet | none; [Wi-Fi: what it would take](wifi.md) looks at an open driver for the iMac's chip |
+| `IOBluetoothFamily`, with its plug-ins and `IOBluetoothHIDDriver` | Bluetooth | no pairing, and no profile but HID: the module stays in its HID mode, in which it acts as a USB keyboard and mouse, so a keyboard paired under Leopard types at the console ([Bluetooth](bluetooth.md)) | none; our `IOUSBFamily` and `IOHIDFamily` drive the module in HID mode |
 | `IOHDIXController` | the driver of disk images | no disk-image driver | none |
 | `ALF`, `AppleXsanFilter`, `TMSafetyNet`, `seatbelt` | the application firewall, Xsan, Time Machine's protection, the sandbox's policy | no firewall, no sandbox | none |
 | `OSvKernDSPLib` | vector arithmetic in the kernel, which IOAudioFamily calls once | none | a loop ([D87](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d87)) |
@@ -67,9 +68,8 @@ block-beta
 
 | Component | What it does on Leopard | Cost on the image | Stand-in |
 |---|---|---|---|
-| The full CoreFoundation | the whole of CF, of which CF-Lite is the open part | no `CFNotificationCenter` between processes: no SystemStarter ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)), no AppleRAID updates by kextd ([D28](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d28)), no change notices from Samba's preference sync ([D109](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d109)); no private bridging header for CFOpenDirectory; managed preferences always off | CF-Lite with Apple's later fixes ([D54](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d54), [D56](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d56), [D62](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d62)); a thread in place of `CFFileDescriptor` ([D79](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d79)) |
-| Foundation, Cocoa | the Objective-C libraries of Mac OS X's programs | `arch`, USB Prober, Kerberos' login agent and ticket viewer and DirectoryService's Objective-C plug-in library are not built | a build helper rewritten on CF ([D55](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d55)) |
-| OpenDirectory, with CFOpenDirectory | changes accounts and passwords, checks password policies | no `passwd` or `chpass`, no `pam_securityserver`, no `bootpd` | `pam_unix` checks passwords; root's hash is written by `install-image`, by `first-boot` at the first boot, or, in a test image, by `make-test-image` ([D42](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d42), [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44), [D66](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d66), [D80](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d80), [D84](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d84), [D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)) |
+| The full CoreFoundation | the whole of CF, of which CF-Lite is the open part | no `CFNotificationCenter` between processes: no SystemStarter ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)), no AppleRAID updates by kextd ([D28](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d28)), no change notices from Samba's preference sync ([D109](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d109)); no private bridging header, which CFOpenDirectory includes; managed preferences always off | CF-Lite with Apple's later fixes ([D54](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d54), [D56](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d56), [D62](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d62)); a thread in place of `CFFileDescriptor` ([D79](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d79)); for CFOpenDirectory, a bridging header in which every object is a CF object ([D126](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d126)) |
+| Foundation, Cocoa | the Objective-C libraries of Mac OS X's programs | `arch`, USB Prober, Kerberos' login agent and ticket viewer, DirectoryService's Objective-C plug-in library and OpenDirectory's Objective-C classes are not built; `OpenDirectory.framework` holds its C interface only ([D127](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d127)) | a build helper rewritten on CF ([D55](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d55)) |
 | Symbolication, which `libdtrace.dylib` needs, and dtrace's tools on Foundation | tracing | no tracing: the dtrace probes of Libc, DirectoryService, Perl, Python and Ruby compile to nothing | empty probe macros ([D12](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d12), [D75](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d75), [D103](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d103)), and a `dtrace` in the build environment that writes them ([D97](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d97)) |
 | The sandbox library | applies sandbox profiles | no sandbox; `update` logs its `sandbox_init` failure | a stub that always fails ([D13](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d13)) |
 | The quarantine library | marks files that came from the network | no quarantine marks, so `tar` marks no file it extracts | stubs ([D8](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d8), [D15](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d15), [D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122)) |
@@ -94,7 +94,7 @@ block-beta
 | WindowServer, the Finder and the applications | the graphical system | none of it | none |
 | The Sharing preference pane | writes the SMB server's preferences file, from which Samba's `synchronize-preferences` turns file sharing on or off | without a stand-in, smbd is unloaded a minute after boot | `make-test-image` removes the preference job, enables `smbd.plist` and writes `smb.conf` ([D113](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d113)) |
 | `dsymutil`, Xcode's | collects a program's debugging information into a `.dSYM` bundle; gcc runs it after a one-step `-g` build | no `.dSYM` bundles; a two-step build keeps its debugging information in its object files | a script that exits 0 on the image ([D112](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d112)), a wrapper in the build environment ([D7](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d7)) |
-| Setup Assistant | asks at the first boot for the first account and its password | none, but no graphical setup | `first-boot`, on the console, asks for root's password, makes the SSH host keys, then turns SSH on ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)) |
+| Setup Assistant | asks at the first boot for the first account and its password | none, but no graphical setup | `first-boot`, on the console, asks for root's password, which `set-root-password` writes, makes the SSH host keys, then turns SSH on ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)) |
 | ReportCrash | writes crash reports | no crash reports; launchd and configd log its absence, and console logins log `bootstrap_look_up(com.apple.ReportCrash) failure: Unknown service name (1102)` | none |
 
 ## Binaries inside published sources
@@ -120,19 +120,18 @@ Rule 5 lets closed tools run the build, as long as nothing of theirs reaches the
 On the iMac G5, the image is a Unix system with no graphical system: it boots, mounts its disks and USB keys, keeps time, restarts, switches off, runs its fans as quietly as Leopard, plays and records sound through `openplay`, serves SSH logins over Ethernet, compiles programs with the release's own toolchain, runs Perl, Python and Ruby, and shares a folder over SMB1. What the closed parts take away:
 
 - the graphical system and everything built on Foundation and Cocoa;
-- Wi-Fi ([Wi-Fi: what it would take](wifi.md)) and Bluetooth, and FireWire's audio and video streams;
+- Wi-Fi ([Wi-Fi: what it would take](wifi.md)), Bluetooth beyond a keyboard paired under Leopard ([Bluetooth](bluetooth.md)), and FireWire's audio and video streams;
 - sleep, and graphics acceleration;
 - discs with only a UDF volume;
-- `passwd`, password policies and a DHCP server, through OpenDirectory;
 - crash reports, the sandbox and the firewall;
 - DTrace, Python's Mac modules, `.dSYM` bundles, and file sharing switched on from a preference pane;
 - on a PMU Mac, sleep, the ADB keyboard, the battery and the lid, through ApplePMU.
 
-Some of these could come back as open parts, on the model of OpenSMU, OpenOnyx, OpenPMU, OpenRadeonPM and OpenFWOHCI: OpenDirectory from a later open CoreFoundation, and a UDF file system from FreeBSD's. [What's next](../steps/whats-next.md) says what each would take. The graphical system is not part of Darwin at all ([What Darwin is](../background/what-darwin-is.md)).
+Some of these could come back as open parts, on the model of OpenSMU, OpenOnyx, OpenPMU, OpenRadeonPM and OpenFWOHCI, such as a UDF file system from FreeBSD's. [What's next](../steps/whats-next.md) says what each would take. The graphical system is not part of Darwin at all ([What Darwin is](../background/what-darwin-is.md)).
 
 ## Where to look
 
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): every driver of the iMac G5, open and closed.
-- [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md): the `closed-replacement` and `closed-dependency` rows, and the `deferred` rows around OpenDirectory.
+- [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md): the `closed-replacement` and `closed-dependency` rows.
 - [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md): rule 5, and "Hardware", whose machine pages in `hardware/` list the drivers with no published source.
 - [What Darwin is](../background/what-darwin-is.md), for the layers; [The rules](../method/rules.md), for rule 5; [Kinds of deviation](kinds-of-deviation.md), for the causes behind the rows; [What's next](../steps/whats-next.md), for what could be opened.

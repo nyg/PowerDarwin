@@ -23,16 +23,17 @@ The rules below give the details.
 
 ## Features
 
-- Boots to a `login:` prompt on the console, or to a single-user shell with `-v -s`, and takes SSH logins over Ethernet.
+- Boots to a `login:` prompt on the console, or to a single-user shell with `-v -s`, and takes SSH logins over Ethernet; `passwd` changes passwords.
 - Everyday Unix commands, among them `grep`, `ps`, `less`, `vi`, `nano`, `awk`, `diff`, `patch`, `man`, `tar`, `gzip`, `bzip2`, `zip`, `file`, `lsof`, `top`, `screen`, `curl`, `rsync`, `nc`, `telnet`, `dig` and `crontab`, with syslogd writing `/var/log/system.log`, ntpd keeping the clock and cron running jobs.
 - Its own compilers, built from source, which build and link C and C++ programs, with Perl, Python, Ruby and Samba.
 - Mounts internal partitions, USB disks and CDs as they appear, and `bless` sets the startup disk.
 - Starts the iMac G5 from a USB key that holds the image, with nothing taken from its internal disk.
 - Reads the clock from the hardware at boot, restarts and powers off, through open drivers for the iMac G5's SMU and QEMU's PMU.
 - On the iMac G5: plays sound through the built-in audio, drives the fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does.
+- On the iMac G5: takes keys from a Bluetooth keyboard paired under Leopard, through the module's HID mode, with no Bluetooth code.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` shows no errors.
 
-Not yet: Wi-Fi, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `od`, `bc`, `sudo` and `zsh`.
+Not yet: Wi-Fi, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `od`, `bc`, `sudo` and `zsh`.
 
 ## Credits
 
@@ -70,7 +71,7 @@ Each [release](https://github.com/nyg/PowerDarwin/releases) has the image, `Powe
 
 ### In QEMU
 
-With QEMU's `qemu-system-ppc` and a clone of this repo, run `scripts/boot-qemu PowerDarwin-<name>.img -v`. At the first boot, the console asks for root's password, of which only the first 8 characters count, then turns SSH on. The guest's SSH port is port 2222 of `127.0.0.1`:
+With QEMU's `qemu-system-ppc` and a clone of this repo, run `scripts/boot-qemu PowerDarwin-<name>.img -v`. At the first boot, the console asks for root's password, then turns SSH on; `passwd` changes it later. The guest's SSH port is port 2222 of `127.0.0.1`:
 
 ```sh
 ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 root@127.0.0.1
@@ -107,7 +108,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 - `env/`: build-environment workarounds, each with the error it fixes.
 - `replacements/`: new code that stands in for a closed Apple library or driver.
 - `LICENSES/`: the texts of the licences that the patches and the copied files are under.
-- `overlay/`: files that `make-test-image` puts onto the image at the same path, such as `usr/libexec/first-boot`, which sets root's password and makes the SSH host keys at the first boot.
+- `overlay/`: files that `make-test-image` puts onto the image at the same path, `usr/libexec/first-boot`, which asks for root's password and makes the SSH host keys at the first boot, and `usr/libexec/set-root-password`, which writes the password there and for `install-image`.
 - `scripts/`: the three that build and install PowerDarwin (`download-kit`, `build-image`, `install-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `run-darwinbuild`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`), and the book's indexes (`make-book-indexes`). The book's Method chapters explain each one.
 - `hardware/`: one page per machine, with the drivers it needs.
 - `reference/`: listings and logs from Leopard, against which the image is compared, and a description of Andrew-R's darwinbuild patch.

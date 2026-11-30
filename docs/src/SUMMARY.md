@@ -44,6 +44,7 @@
 - [OpenSMU](synthesis/opensmu.md)
 - [What stays closed, and why](synthesis/what-stays-closed.md)
 - [Wi-Fi: what it would take](synthesis/wifi.md)
+- [Bluetooth: what works and what more would take](synthesis/bluetooth.md)
 
 # Reference
 

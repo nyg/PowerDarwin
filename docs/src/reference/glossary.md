@@ -66,6 +66,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **blessed folder**: the folder of an HFS+ volume that holds its boot loader, named by its ID in the volume header's Finder information. On Mac OS X it is `/System/Library/CoreServices`. See [the boot chain](../background/boot-chain.md).
 
+**Bluetooth**: a short-range radio standard for keyboards, mice, serial links and others. The iMac G5's module is on USB. See [Bluetooth](../synthesis/bluetooth.md).
+
 **`boot-args`**: the NVRAM variable holding the kernel's arguments, such as `-v -s`. See [the boot chain](../background/boot-chain.md).
 
 **BootCache**: a kext and a tool, `BootCacheControl`, that record which disk blocks a boot reads, in the playlist `/var/db/BootCache.playlist`, and read them ahead at the next boot. See [Step 8](../steps/step-8-clean-boot.md).
@@ -142,7 +144,9 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **CFNotificationCenter**: CoreFoundation's notifications between processes. Only Apple's closed CoreFoundation has it, so every caller is cut out or left unbuilt. See [Step 3, part 1](../steps/step-3-security-and-daemons.md).
 
-**CFOpenDirectory, OpenDirectory**: Leopard's interface to directory services (accounts, groups, passwords). Its C part, CFOpenDirectory, includes a private header of the closed CoreFoundation, so nothing built on it can be built here, such as `passwd`, `chpass` and `pam_securityserver`. See [Step 2](../steps/step-2-console-login.md).
+**CFBridgingPriv.h**: a private header of Apple's closed CoreFoundation, whose macros hand a call to Foundation's object when a CF object is one. CFOpenDirectory includes it, and the build environment holds a stand-in in which every object is a CF object ([D126](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d126)). See [Step 2](../steps/step-2-console-login.md).
+
+**CFOpenDirectory, OpenDirectory**: Leopard's interface to directory services (accounts, groups, passwords), through which `passwd`, `chpass` and `pam_securityserver` work. Its C part, CFOpenDirectory, is built with a stand-in for a private header of the closed CoreFoundation, and the outer `OpenDirectory.framework` without its Objective-C classes, which need Foundation ([D126](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d126), [D127](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d127)). See [Step 2](../steps/step-2-console-login.md).
 
 **chroot**: a folder entered with `chroot`, so that programs inside see it as `/` and can load nothing outside it. The first userland was tried this way before it was booted. See [Step 1, part 1](../steps/step-1-kernel-and-userland.md).
 
@@ -288,6 +292,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **GUID partition map**: the partition table of current Macs. Open Firmware reads the Apple Partition Map instead. See [Step 14](../steps/step-14-usb-boot.md).
 
+**HCI, HCI mode**: the host controller interface, the commands and events between a computer and a Bluetooth module, and the mode in which a module offers it. See [Bluetooth](../synthesis/bluetooth.md).
+
 **`hdiutil`**: Mac OS X's tool that creates, attaches and converts disk images. See [Making the image](../method/making-the-image.md).
 
 **headers Root**: a Root holding only the headers a project installs, made with `darwinbuild -headers` or downloaded as `<project>.hdrs.tar.gz`. See [darwinbuild and the build machine](../method/darwinbuild.md).
@@ -299,6 +305,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **`hfs.util`**: the helper in `hfs.fs` that DiskArbitration runs to read an HFS+ volume's name and UUID. See [Step 8](../steps/step-8-clean-boot.md).
 
 **HID**: human interface device, the USB class of keyboards and mice, handled by IOHIDFamily. See [Step 1, part 2](../steps/step-1-drivers-and-bootx.md).
+
+**HID mode, HID proxy mode**: the mode in which a Bluetooth module runs the keyboard and mouse profile itself and shows the host a USB keyboard and mouse. See [Bluetooth](../synthesis/bluetooth.md).
 
 **HyperTransport**: a fast point-to-point link between chips that software sees as PCI. On the iMac G5 it joins the U4 to the K2. See [Hardware and boot basics](../background/hardware-basics.md).
 
@@ -370,6 +378,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **kqueue**: the BSD kernel's event queue, through which a program waits for events such as a file becoming readable. See [Step 3, part 2](../steps/step-3-network-and-ssh.md).
 
+**L2CAP**: Bluetooth's layer of data channels over a connection, above HCI. See [Bluetooth](../synthesis/bluetooth.md).
+
 **launchd**: process 1 of Mac OS X since 10.4, which starts and watches every daemon. See [Step 2](../steps/step-2-console-login.md).
 
 **LaunchDaemon, job**: a property list in `/System/Library/LaunchDaemons` or `/Library/LaunchDaemons` describing a program launchd starts, with keys such as `KeepAlive`, `Sockets` and `SessionCreate`. See [Step 2](../steps/step-2-console-login.md).
@@ -389,6 +399,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **`libSystem`**: Darwin's C library and system interface, made of Libc, Libm, Libinfo and others linked into one library. See [Step 1, part 1](../steps/step-1-kernel-and-userland.md).
 
 **libtelnet**: a static library of the telnet protocol's authentication and encryption, in a project of its own, which remote_cmds' `telnet` links; it is built from source so that no code of Apple's archived Root ends up in `telnet`. See [Step 10](../steps/step-10-working-unix.md#more-everyday-commands).
+
+**link key**: the secret that two paired Bluetooth devices share, and with which they recognise each other. See [Bluetooth](../synthesis/bluetooth.md).
 
 **`lipo`**: the tool that lists and splits the slices of a fat binary. See [How testing is done](../method/testing.md).
 
@@ -478,9 +490,13 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **page**: the unit of virtual memory, 4 KB on PowerPC. See [Hardware and boot basics](../background/hardware-basics.md).
 
-**PAM**: pluggable authentication modules, the library through which `login` and `sshd` check passwords (`pam_unix`), accounts and sessions (`pam_launchd`), with one policy file per service in `/etc/pam.d`. See [Step 2](../steps/step-2-console-login.md).
+**PAM**: pluggable authentication modules, the library through which `login` and `sshd` check passwords (`pam_securityserver`, `pam_unix`), accounts and sessions (`pam_launchd`), with one policy file per service in `/etc/pam.d`. See [Step 2](../steps/step-2-console-login.md).
 
 **`pam_launchd`**: the PAM session module that makes a login's namespace a launchd session of the user, a `StandardIO` session for root's logins. See [Step 6](../steps/step-6-securityd.md).
+
+**`pam_securityserver`**: the PAM module that checks a password through Security's authorization API, which securityd answers by asking DirectoryService, the only module that checks a shadow hash; for sshd it also refuses disabled accounts and the shell `/usr/bin/false`. See [Step 2](../steps/step-2-console-login.md).
+
+**`pam_unix`**: the PAM module that compares a password with the account's `crypt()` hash, which Libinfo reads from DirectoryService or `/etc/master.passwd`. See [Step 2](../steps/step-2-console-login.md).
 
 **Panther**: Mac OS X 10.3 (Darwin 7), whose IOATABlockStorage and SCSI family, the last that Apple published, the image builds in place of Leopard's unpublished ones. See [Darwin's history](../background/history.md).
 
@@ -585,6 +601,10 @@ Each term in a sentence or two, with the chapter that explains it.
 **service access list**: DirectoryService's list of users allowed to use a service such as SSH, which Apple's sshd checks through `mbr_user_name_to_uuid`. See [Step 3, part 2](../steps/step-3-network-and-ssh.md).
 
 **`SessionCreate`**: Security's call that makes a bootstrap subset, moves the process into it and asks securityd for a security session. See [Step 6](../steps/step-6-securityd.md).
+
+**`set-root-password`**: the script that writes root's password as a shadow hash into the local directory, of the running system for first-boot and of a restored volume for `install-image` ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)). See [Making the image](../method/making-the-image.md#the-first-boot).
+
+**shadow hash**: the form in which DirectoryService keeps a password that `passwd` or `set-root-password` sets: hashes in `/var/db/shadow/hash/<GUID>`, with `********` in the account's `passwd` attribute. See [Step 2](../steps/step-2-console-login.md).
 
 **shared cache (dyld)**: one file holding the common libraries, already bound together, mapped into every process. `update_dyld_shared_cache` builds it from the lists in `/var/db/dyld/shared_region_roots/`. See [Step 4](../steps/step-4-everyday-commands.md).
 
