@@ -11,8 +11,10 @@ install:
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/OpenBCM43.o $(SRCROOT)/OpenBCM43.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Backplane.o $(SRCROOT)/Backplane.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/MAC.o $(SRCROOT)/MAC.cpp
+	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Receive.o $(SRCROOT)/Receive.cpp
+	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/PHY.o $(SRCROOT)/PHY.cpp
 	gcc-4.0 -c $(CFLAGS) -o $(OBJROOT)/OpenBCM43_info.o $(SRCROOT)/OpenBCM43_info.c
-	g++-4.0 -arch ppc -static -nostdlib -r -o $(SYMROOT)/OpenBCM43 $(OBJROOT)/OpenBCM43.o $(OBJROOT)/Backplane.o $(OBJROOT)/MAC.o $(OBJROOT)/OpenBCM43_info.o -lkmodc++ -lkmod
+	g++-4.0 -arch ppc -static -nostdlib -r -o $(SYMROOT)/OpenBCM43 $(OBJROOT)/OpenBCM43.o $(OBJROOT)/Backplane.o $(OBJROOT)/MAC.o $(OBJROOT)/PHY.o $(OBJROOT)/Receive.o $(OBJROOT)/OpenBCM43_info.o -lkmodc++ -lkmod
 	install -m 644 $(SRCROOT)/Info.plist $(KEXT)/Contents/Info.plist
 	install -m 755 $(SYMROOT)/OpenBCM43 $(KEXT)/Contents/MacOS/OpenBCM43
 	strip -S $(KEXT)/Contents/MacOS/OpenBCM43

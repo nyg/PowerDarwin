@@ -10,12 +10,37 @@ enum {
    kOldestMicrocode = 0x128
 };
 
+static const UInt8 sNoAddress[6] = { 0, 0, 0, 0, 0, 0 };
+
 bool OpenBCM43::initClocks(void)
 {
    if (!selectCore(0))
       return false;
    write32(kChipCommonSystemClock, (read32(kChipCommonSystemClock) & 0xFFFF) | kSystemClockILP1MHz);
    return true;
+}
+
+bool OpenBCM43::preparePCICore(void)
+{
+   for (UInt32 i = 0; i < fCoreCount; i++) {
+      if (fCores[i].code != kCorePCI)
+         continue;
+      if (!selectCore(i))
+         return false;
+      write32(kPCICoreTranslation2, read32(kPCICoreTranslation2) |
+         kPCICorePrefetch | kPCICoreBurst | kPCICoreReadMultiple);
+      write32(kPCICoreClockRun, read32(kPCICoreClockRun) | kPCICoreClockRunDisable);
+      return true;
+   }
+   IOLog("OpenBCM43: no PCI core\n");
+   return false;
+}
+
+void OpenBCM43::setAddressFilter(UInt32 index, const UInt8 *address)
+{
+   write16(kMACFilterControl, index | kMACFilterSelect);
+   for (UInt32 i = 0; i < 6; i += 2)
+      write16(kMACFilterData, address[i] | (address[i + 1] << 8));
 }
 
 bool OpenBCM43::resetWireless(void)
@@ -137,16 +162,22 @@ bool OpenBCM43::writeInitialValues(OSData *values)
 
 bool OpenBCM43::bringUp(OSData *microcode, OSData *values, OSData *bandValues)
 {
-   if (!initClocks() || !selectCore(kWirelessCore))
+   if (!initClocks() || !preparePCICore() || !selectCore(kWirelessCore))
       return false;
    fWirelessOn = true;
    if (!resetWireless())
       return false;
-   IOLog("OpenBCM43: PHY version 0x%04x\n", read16(kPHYVersion));
+   UInt16 phy = read16(kPHYVersion);
+   IOLog("OpenBCM43: PHY version 0x%04x\n", phy);
    write16(kRadioControl, kRadioControlID);
    UInt16 low = read16(kRadioDataLow);
    write16(kRadioControl, kRadioControlID);
-   IOLog("OpenBCM43: radio 0x%08x\n", (unsigned)(low | ((UInt32)read16(kRadioDataHigh) << 16)));
+   UInt32 radio = low | ((UInt32)read16(kRadioDataHigh) << 16);
+   IOLog("OpenBCM43: radio 0x%08x\n", (unsigned)radio);
+   if (phy != kPHYVersionKnown || radio != kRadioKnown) {
+      IOLog("OpenBCM43: this PHY or radio is not handled\n");
+      return false;
+   }
    write32(kMACControl, kMACIHROn | kMACSharedMemoryOn | kMACStation | kMACGMode);
    if (!loadMicrocode(microcode))
       return false;
@@ -156,8 +187,34 @@ bool OpenBCM43::bringUp(OSData *microcode, OSData *values, OSData *bandValues)
       IOLog("OpenBCM43: initial values refused\n");
       return false;
    }
-   IOLog("OpenBCM43: initial values written\n");
+   initPHY(1);
+   initMAC();
+   if (!startReceive())
+      return false;
+   write32(kMACControl, read32(kMACControl) | kMACOn);
+   write32(kInterruptReason, kInterruptMACSuspended);
+   read32(kMACControl);
    return true;
+}
+
+void OpenBCM43::initMAC(void)
+{
+   writeMemory16(kMemoryShared, kSharedCoreRevision, fCores[kWirelessCore].revision);
+   write32(kMACTransmitFIFOTime, 0x01000000);
+   write32(kMACControl, read32(kMACControl) & ~kMACStation);
+   write32(kMACControl, read32(kMACControl) | kMACStation);
+   writeMemory16(kMemoryShared, 0x74, 0);
+   write32(kMACControl, (read32(kMACControl) & ~(kMACAccessPoint | kMACPassControl | kMACPassBadPLCP | kMACPassBadFCS)) |
+      kMACBeaconPromiscuous | kMACPromiscuous);
+   write16(kMACCFPPreTBTT, 50);
+   write32(kMACTimeHigh, 0x80000000);
+   write32(kMACTimeConfigStart, 0x02000000);
+   writeHostFlags(readHostFlags() | kHostFlagSymbolWorkaround);
+   writeMemory16(kMemoryShared, kSharedShortRetryFallback, 3);
+   writeMemory16(kMemoryShared, kSharedLongRetryFallback, 2);
+   writeMemory16(kMemoryShared, kSharedProbeResponseTime, 1);
+   setAddressFilter(kMACFilterSelf, sNoAddress);
+   setAddressFilter(kMACFilterBSSID, sNoAddress);
 }
 
 void OpenBCM43::tearDown(void)
@@ -166,6 +223,7 @@ void OpenBCM43::tearDown(void)
       return;
    if (selectCore(kWirelessCore)) {
       write32(kMACControl, (read32(kMACControl) & ~(kMACMicrocodeRun | kMACOn)) | kMACMicrocodeJump0);
+      stopReceive();
       suspendCore(0);
    }
    fWirelessOn = false;
@@ -185,9 +243,16 @@ IOReturn OpenBCM43::setProperties(OSObject *properties)
    OSData *bandValues = OSDynamicCast(OSData, firmware->getObject("b0g0bsinitvals5"));
    if (!microcode || !values)
       return kIOReturnBadArgument;
-   if (fWirelessOn)
+   if (fWirelessOn || fBusy)
       return kIOReturnBusy;
-   IOReturn status = bringUp(microcode, values, bandValues) ? kIOReturnSuccess : kIOReturnDeviceError;
+   fBusy = true;
+   fReceived = fReceiveErrors = 0;
+   IOReturn status = kIOReturnDeviceError;
+   if (bringUp(microcode, values, bandValues)) {
+      status = kIOReturnSuccess;
+      passiveScan();
+   }
    tearDown();
+   fBusy = false;
    return status;
 }

@@ -98,6 +98,8 @@ bool OpenBCM43::start(IOService *provider)
 
 void OpenBCM43::stop(IOService *provider)
 {
+   for (UInt32 i = 0; fBusy && i < 200; i++)
+      IOSleep(50);
    tearDown();
    restoreConfig();
    unmapRegisters();

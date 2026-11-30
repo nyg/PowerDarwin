@@ -63,6 +63,15 @@ enum {
 };
 
 enum {
+   kPCICoreClockRun = 0x14,
+   kPCICoreClockRunDisable = 0x8000,
+   kPCICoreTranslation2 = 0x108,
+   kPCICorePrefetch = 0x4,
+   kPCICoreBurst = 0x8,
+   kPCICoreReadMultiple = 0x20
+};
+
+enum {
    kVendorBroadcom = 0x4243,
    kIDHighRevision = 0x000F,
    kIDHighDevice = 0x8FF0,

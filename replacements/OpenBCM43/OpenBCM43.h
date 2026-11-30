@@ -4,9 +4,37 @@
 #define _OPENBCM43_H
 
 #include <IOKit/IOService.h>
+#include <IOKit/IOBufferMemoryDescriptor.h>
+#include <IOKit/IODMACommand.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include "Backplane.h"
 #include "MAC.h"
+#include "PHY.h"
+#include "DMA.h"
+
+enum {
+   kRecordedBeacons = 64,
+   kLastPassiveChannel = 11
+};
+
+struct OpenBCM43Buffer {
+   IOBufferMemoryDescriptor *memory;
+   IODMACommand *dma;
+   UInt8 *bytes;
+   UInt32 address;
+   UInt32 size;
+};
+
+struct OpenBCM43Beacon {
+   bool used;
+   UInt8 bssid[6];
+   UInt8 channel;
+   UInt8 nameLength;
+   UInt8 signal;
+   UInt16 interval;
+   UInt16 capabilities;
+   UInt32 beacons;
+};
 
 struct OpenBCM43Core {
    UInt16 code;
@@ -45,6 +73,18 @@ private:
    UInt32 fSavedGPIOOut;
    UInt32 fSavedGPIOOutEnable;
    UInt32 fSavedInterruptMask;
+   UInt32 fChannel;
+   OpenBCM43Buffer fReceiveRing;
+   OpenBCM43Buffer fReceiveBuffers;
+   UInt32 fReceiveSlot;
+   UInt32 fReceived;
+   UInt32 fReceiveErrors;
+   UInt32 fBeacons;
+   UInt32 fNetworks;
+   UInt32 fMalformed;
+   UInt32 fOtherFrames;
+   OpenBCM43Beacon fRecorded[kRecordedBeacons];
+   volatile bool fBusy;
    bool fWirelessOn;
    UInt16 fMicrocodeRevision;
    UInt16 fMicrocodePatch;
@@ -68,6 +108,8 @@ private:
    bool suspendCore(UInt32 flags);
    bool resetCore(UInt32 flags, UInt32 resetFlags);
    bool initClocks(void);
+   bool preparePCICore(void);
+   void setAddressFilter(UInt32 index, const UInt8 *address);
    bool resetWireless(void);
    void selectMemory(UInt32 space, UInt32 offset);
    UInt16 readMemory16(UInt32 space, UInt32 offset);
@@ -76,6 +118,38 @@ private:
    bool writeInitialValues(OSData *values);
    bool bringUp(OSData *microcode, OSData *values, OSData *bandValues);
    void tearDown(void);
+
+   UInt16 readPHY(UInt32 reg);
+   void writePHY(UInt32 reg, UInt16 value);
+   void setPHY(UInt32 reg, UInt16 set);
+   void maskPHY(UInt32 reg, UInt16 mask);
+   void setMaskPHY(UInt32 reg, UInt16 mask, UInt16 set);
+   UInt16 readRadio(UInt32 reg);
+   void writeRadio(UInt32 reg, UInt16 value);
+   void setRadio(UInt32 reg, UInt16 set);
+   void setMaskRadio(UInt32 reg, UInt16 mask, UInt16 set);
+   void writeOFDMTable(UInt32 address, UInt16 value);
+   void writeGTable(UInt32 address, UInt16 value);
+   void switchChannel(UInt32 channel);
+   UInt64 readHostFlags(void);
+   void writeHostFlags(UInt64 flags);
+   void setAntenna(void);
+   void initRadioRegisters(void);
+   void initAGC(void);
+   void initPHY(UInt32 channel);
+   void initMAC(void);
+
+   bool allocateBuffer(OpenBCM43Buffer *buffer, UInt32 size);
+   void freeBuffer(OpenBCM43Buffer *buffer);
+   void writeReceiveDescriptor(UInt32 slot);
+   bool resetReceiveEngine(void);
+   bool startReceive(void);
+   void stopReceive(void);
+   UInt32 receivePending(void);
+   void drainReceive(void);
+   void receiveFrame(const UInt8 *buffer);
+   void handleFrame(const UInt8 *frame, UInt32 length, UInt8 rssi);
+   bool passiveScan(void);
 
    bool checkConfig(void);
    bool mapRegisters(void);
