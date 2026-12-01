@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets it as: "In QEMU `mac99`, an open driver for the PMU reads the clock from the hardware at boot, `reboot` restarts the machine, `shutdown -h now` switches it off, and the network comes up without a 60-second wait."
+Step 11's goal is: "In QEMU `mac99`, an open driver for the PMU reads the clock from the hardware at boot, `reboot` restarts the machine, `shutdown -h now` switches it off, and the network comes up without a 60-second wait."
 
 It is Step 5 and part of Step 8 again, for the other kind of power controller. [Step 5](step-5-clock-and-power.md) wrote OpenSMU for the iMac G5's SMU; QEMU's `mac99`, like the G4 Macs and the first G5s, has a PMU instead ([PowerPC Macs](../background/powerpc-macs.md)), whose driver, ApplePMU, is closed. QEMU is the machine anyone can run, so this step also lets anyone check Steps 5 and 8 without an iMac.
 

@@ -9,7 +9,7 @@
 
 ## The goal
 
-README.md sets it as: "A USB key holding the image boots the iMac G5 to the same system, with no internal disk involved."
+Step 14's goal is: "A USB key holding the image boots the iMac G5 to the same system, with no internal disk involved."
 
 Until this step, an iMac G5 (`PowerMac12,1`) started the image only from a partition of its internal disk, restored there with `asr` from Leopard on another partition ([How testing is done](../method/testing.md)). A key carries the whole system on its own: BootX, the kernel, the driver cache and the root volume.
 

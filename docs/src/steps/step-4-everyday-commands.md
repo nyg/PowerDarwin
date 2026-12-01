@@ -9,7 +9,7 @@
 
 ## The goal
 
-README.md sets it as: "Over SSH, everyday commands work: `grep`, `ps`, `less` and `vi` run, syslogd writes `/var/log/system.log`, and ntpd sets the clock from the network."
+Step 4's goal is: "Over SSH, everyday commands work: `grep`, `ps`, `less` and `vi` run, syslogd writes `/var/log/system.log`, and ntpd sets the clock from the network."
 
 By Step 3 an iMac G5 (`PowerMac12,1`) took SSH logins from another Mac, but the image held little beyond a shell, the core file and text tools, and the daemons that bring up the network. Step 4 adds what a user expects to find after logging in, and the first log file, which turned out to show what the earlier steps could not see.
 

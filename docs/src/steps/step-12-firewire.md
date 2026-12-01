@@ -11,7 +11,7 @@
 
 ## The goal
 
-README.md sets it as: "On the iMac G5, a FireWire disk mounts as it is plugged in, through an open driver for the FireWire controller."
+Step 12's goal is: "On the iMac G5, a FireWire disk mounts as it is plugged in, through an open driver for the FireWire controller."
 
 [Step 9](step-9-disks-and-devices.md) built IOFireWireFamily, IOFireWireSBP2 and IOFireWireSerialBusProtocolTransport, but left FireWire disks out: the iMac's controller needs `AppleFWOHCI`, a closed driver. "Mounts as it is plugged in" asks for the whole chain, from the controller to a mounted volume, with no command typed.
 

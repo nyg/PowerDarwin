@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets it as: "OpenSMU drives the fans from the SMU's temperature sensors, and the machine is as quiet at idle as under Leopard."
+Step 7's goal is: "OpenSMU drives the fans from the SMU's temperature sensors, and the machine is as quiet at idle as under Leopard."
 
 Of the five sensors, one is read through the SMU and four over I²C. "As quiet" was checked in two ways: by ear at the machine, and by the fans' speeds against Leopard's, read on the same iMac on the same day.
 

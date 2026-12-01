@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets Step 3 as: "On the iMac G5, the image brings up its Ethernet port and accepts SSH logins."
+Step 3's goal is: "On the iMac G5, the image brings up its Ethernet port and accepts SSH logins."
 
 Neither half of that is a single program. The network is configured by configd and its plug-ins, through SystemConfiguration.framework, which uses Security.framework and CoreFoundation; DiskArbitration, which kextd needs, uses them too. This part builds that foundation: Security, the missing pieces of CF, configd, notifyd and DiskArbitration. Part 2 adds the Ethernet driver, DHCP, DirectoryService and SSH, and proves the step.
 

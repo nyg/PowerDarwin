@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets Step 1 as: "A disk image whose files all come from this repo's builds boots to a single-user root shell (`-v -s`) in QEMU `mac99` and on an iMac G5."
+Step 1's goal is: "A disk image whose files all come from this repo's builds boots to a single-user root shell (`-v -s`) in QEMU `mac99` and on an iMac G5."
 
 `-v` and `-s` are boot arguments, words that Open Firmware hands the kernel at boot ([the boot chain](../background/boot-chain.md)). `-v` makes the boot verbose, printing the kernel's messages instead of a grey screen. `-s` asks for single-user mode: the kernel starts launchd, and launchd's `launchctl` starts a root shell on the console and nothing else, and the root volume stays read-only until someone mounts it for writing. It is the smallest useful Unix system.
 

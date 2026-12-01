@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets it as: "`reboot` restarts the machine, `shutdown -h now` switches it off, and the clock is read from the hardware at boot."
+Step 5's goal is: "`reboot` restarts the machine, `shutdown -h now` switches it off, and the clock is read from the hardware at boot."
 
 By Step 4 the image did everything else a small Unix system does, but it could do none of these three things, on the iMac or in QEMU. They have one cause: the chip that does all three has no open driver.
 

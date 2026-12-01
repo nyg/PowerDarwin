@@ -32,7 +32,7 @@ xychart-beta horizontal
     bar [37, 30, 25, 24, 4, 3, 5]
 ```
 
-A quarter of the rows are `bug`, but few of them fix Apple's code. Of the 30, 16 change only the build list, 4 put back what the source export removed, 3 fill gaps in CF-Lite, and 2 follow the public tools, Xcode's layout and darwinxref's order of flags; only 5 fix a fault in the code itself. The largest kind, `build-env`, changes no source at all. Most of the work of building Darwin 9 is not fixing Apple's code but supplying what the build around that code needs.
+A quarter of the rows are `bug`, but few of them fix Apple's code. Of the 30, 16 change only the build list, 3 put back what the source export removed, 3 fill gaps in CF-Lite, 2 follow the public tools, Xcode's layout and darwinxref's order of flags, and 1 adds what the published source lacks; only 5 fix a fault in the code itself. The largest kind, `build-env`, changes no source at all. Most of the work of building Darwin 9 is not fixing Apple's code but supplying what the build around that code needs.
 
 ### Kind and cause
 
@@ -45,13 +45,14 @@ So the rest of this chapter sorts the rows a second way, by cause. Every row has
 | The build list's gaps | D4, D5, D9, D14, D18, D19, D59, D60, D64, D98, D104, D110 | | D29, D31, D38, D47, D48, D63, D65, D71, D74, D88, D92, D96, D101, D106, D114 | | | | |
 | CF-Lite against Apple's CoreFoundation | D11 | | D54, D57, D62 | D16, D56, D79 | D21, D28, D50, D52, D109 | | |
 | Closed Foundation and dtrace | D24, D49, D97 | | | | D12, D34, D43, D55, D68, D75, D76, D77, D103 | | |
-| What the source export removed | | | D35, D39, D90, D93 | D120 | D22, D32 | | |
+| What the source export removed | | | D35, D90, D93 | D120 | D22, D32 | | |
 | Apple's Xcode against the public one | D7, D70, D82, D99 | D23, D25, D78 | D53, D105 | | | | |
 | Leopard's versions never published | D10, D30, D36, D73 | | D58 | D37, D40, D85, D86, D111, D121 | | | |
 | Closed parts the system needs | | | | D8, D13, D15, D67, D81, D94, D95, D112, D117, D118, D119, D122, D124 | | | |
 | Other closed frameworks and libraries | D51, D69, D89, D107 | | | | D27, D41, D61, D87, D91, D102, D108, D113 | | |
 | OpenDirectory | D128 | | | D126 | D127 | D42, D44 | D66, D80, D84 |
 | The archive: tarballs, lists, Roots | D1, D3, D6, D20, D123 | D2 | | | | | |
+| What the published source lacks | | | D39 | | | | |
 | Faults in Apple's code | | | D17, D33, D46, D83, D116 | | | | |
 | Waiting for an open project | | | | | | D72 | D26, D45 |
 | A choice: PowerPC only | D100, D115 | | | | | | |
@@ -135,10 +136,9 @@ Closed code reaches a build through the tools it runs, not only the libraries it
 
 ### What happens
 
-Apple's published sources are an export of its internal ones. The export removes blocks marked `#ifndef __OPEN_SOURCE__`, and sometimes leaves behind code that uses what it removed. Some sources come out as stubs or empty files. Seven rows: [D22](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d22), [D32](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d32), [D35](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d35), [D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), [D90](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d90), [D93](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d93) and [D120](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d120).
+Apple's published sources are an export of its internal ones. The export removes blocks marked `#ifndef __OPEN_SOURCE__`, and sometimes leaves behind code that uses what it removed. Some sources come out as stubs or empty files. Six rows: [D22](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d22), [D32](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d32), [D35](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d35), [D90](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d90), [D93](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d93) and [D120](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d120).
 
 - A declaration: `fLockGroup` in IOUSBFamily's `IOUSBWorkLoop.h` sits inside `#ifndef __OPEN_SOURCE__`, as Leopard's `Kernel.framework`, the headers that kexts compile against, shows (D35, told in [Step 1, part 2](../steps/step-1-drivers-and-bootx.md)).
-- Values: 66 register offsets, masks and version tests of the U3 and U4 north bridges, which AppleMacRISC4PE's code uses and no header of its release defines; Linux's `cpc925_edac.c` and `dart.h` were read for the facts (D39, the same chapter).
 - Names: AppleOnboardAudio uses `kCodec_PCM3052` and `kCodec_NumberOfTypes` and defines neither, in every release on Apple's GitHub (D90).
 - A function: `convertNanosToPercent`, declared and called, defined nowhere (D93).
 - Empty files: IOKitUser was published with 24 empty files, its HID event system among them, and MIG rejects the empty interface file (D22), so IOHIDFamily's `hidd`, which runs that system, is left out (D32). AppleOnyxAudio comes as a 15-line stub, for which OpenOnyx stands in ([D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94)), and AppleDBDMAAudio's DSP as empty sources, so the DSP does not run ([Step 9](../steps/step-9-disks-and-devices.md)). IOFireWireFamily publishes `IOFWSimplePhysicalAddressSpace`'s source file with only a copyright line from 344.4.0 on, and 338.4.0 has it inside `#ifndef _OPEN_SOURCE_`, so the family built without the class; D120 writes it from its published header and its subclass's source ([Step 12](../steps/step-12-firewire.md)).
@@ -235,6 +235,10 @@ D42 and D44 were `closed-dependency` while the gap seemed closed for good; once 
 ### The archive
 
 Six rows come from the passage of time between Leopard and now. The build lists' web site is gone, so they are copied by hand ([D2](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d2)); some Roots survive only at an earlier build ([D3](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d3)); GitHub's tarballs name their top folder differently from what darwinbuild expects ([D1](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d1)) and give every file the same time ([D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20), [D123](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d123)); and system_cmds' archived Root has an `arch` that breaks `mig` ([D6](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d6)). D20 is the subtlest: bash's patched grammar was no newer than the parser generated from it, so `make` compiled the old parser, and our `/bin/sh` read `#` inside quotes inside backquotes as a comment ([Step 1, part 1](../steps/step-1-kernel-and-userland.md)). D123 is the same in curl, whose built-in manual was compiled from the page without Apple's patch. A published tarball keeps a file's content, not its history.
+
+### What the published source lacks
+
+One row: AppleMacRISC4PE's code uses 66 register offsets, masks and version tests of the U3 and U4 north bridges that no header of its release defines, and `U3.cpp` assigns three local variables that it never declares. [D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39) adds them ([Step 1, part 2](../steps/step-1-drivers-and-bootx.md)).
 
 ### Faults in Apple's code
 

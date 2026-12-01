@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets it as: "securityd runs: SSH and console logins get their own security session, and launchctl and login use Security as Apple built them."
+Step 6's goal is: "securityd runs: SSH and console logins get their own security session, and launchctl and login use Security as Apple built them."
 
 Security, the framework of Apple's security calls, was built in [Step 3](step-3-security-and-daemons.md), but securityd, the daemon it talks to, was not. Two workarounds stood in the way of using Security as Apple built it: `launchctl` was built without it ([D26](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d26)), and the console login made `pam_launchd` optional ([D45](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d45)). Logins on an iMac G5 (`PowerMac12,1`) worked, but each SSH connection logged:
 

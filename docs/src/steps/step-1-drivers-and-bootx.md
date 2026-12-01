@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets Step 1 as: "A disk image whose files all come from this repo's builds boots to a single-user root shell (`-v -s`) in QEMU `mac99` and on an iMac G5."
+Step 1's goal is: "A disk image whose files all come from this repo's builds boots to a single-user root shell (`-v -s`) in QEMU `mac99` and on an iMac G5."
 
 At the end of [part 1](step-1-kernel-and-userland.md), the kernel and every program on the image were ours, and QEMU booted it to a root shell. BootX and all 38 drivers that QEMU loaded were still Leopard's. This part replaces them, then proves the step on the iMac.
 

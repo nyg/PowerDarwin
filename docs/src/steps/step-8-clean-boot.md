@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets it as: "The image boots cleanly: the network comes up without a 60-second wait, `ntpdate` sets the clock at boot, the local time zone applies, BootCache runs, and `/var/log/system.log` shows no errors."
+Step 8's goal is: "The image boots cleanly: the network comes up without a 60-second wait, `ntpdate` sets the clock at boot, the local time zone applies, BootCache runs, and `/var/log/system.log` shows no errors."
 
 "No errors" needs a definition, since some of the lines a boot logs come from Apple's own files and would appear on Leopard too, and some from closed parts that the image will never have. Here a boot is clean when every line left in `system.log` comes from Apple's own files, from a closed part the image lacks, or from the stand-in the project uses for a closed or unpublished part (the sandbox stub, Panther's IOATABlockStorage), and from nothing else the project built or wrote. The chapter's last sections list those lines.
 
