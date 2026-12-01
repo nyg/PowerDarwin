@@ -84,6 +84,12 @@ ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group
 
 From Leopard, with a clone of this repo, run `sudo scripts/install-image --image=PowerDarwin-<name>.img`. It puts PowerDarwin on a new partition taken from a Journaled HFS+ volume, Leopard's own included, on an existing partition or on a whole disk; asks for the time zone, the NTP server and root's password; and shows what it will do before it changes anything. Hold Option at power-on to start PowerDarwin; `bless --mount /Volumes/<Leopard volume> --setOF` and `reboot` go back to Leopard. SSH takes root's password: keep the Mac on a network you trust.
 
+### Wi-Fi on the iMac G5
+
+Nothing is transmitted until a network is joined. As root, `wifi scan` lists the networks, `wifi join` joins one and `wifi save` writes it to `/etc/wifi.conf`, from which it is joined at every boot; remove the file to stop that.
+
+**Warning:** the Wi-Fi chip runs OpenFWWF, which was tested on 802.11 cores of revision 5. Its notes warn that on other revisions it could damage the hardware or break the radio rules. The iMac G5's core is revision 9, and the transmit power that the driver keeps low is an estimate that no instrument has checked. Use it at your own risk, and only where channels 1 to 11 of the 2.4 GHz band are allowed.
+
 ### On a USB key
 
 The same image, written whole onto a USB key of at least 2 GB, starts an iMac G5 with nothing taken from its internal disk. Writing it erases everything on the key.
