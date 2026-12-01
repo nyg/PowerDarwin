@@ -56,9 +56,11 @@ sequenceDiagram
     X->>X: accepts the connection
     X->>S: sshd-keygen-wrapper runs sshd -i
     S->>DS: may root use SSH? mbr_user_name_to_uuid
-    S->>P: auth phase: pam_unix
-    P->>DS: getpwnam("root"), through Libinfo
-    S->>P: account phase: pam_unix, D80
+    S->>P: auth phase: pam_securityserver
+    P->>DS: checks root's password, through securityd
+    P->>DS: if that fails, pam_unix: getpwnam("root"), through Libinfo
+    S->>P: account phase: pam_securityserver
+    P->>DS: is root's account disabled, or its shell /usr/bin/false?
     S->>P: session phase: pam_launchd
     S->>C: root's shell
 ```
@@ -71,7 +73,7 @@ On 21 November 2026, after part 1:
 
 - IONetworkingFamily 47.3 and AppleGMACEthernet 159.3.1: each exports and imports the same symbols as Apple's 10.5.8 kext.
 - network_cmds (`ifconfig`, `ping`, `netstat`, `route` and 20 more, each importing exactly what Apple's does), OpenSSL 0.9.7, ipsec's `libipsec`, libresolv and tcp_wrappers.
-- bootp 170.1: `IPConfiguration.bundle`, `ipconfig` and the BSDP client, which looks for NetBoot servers, without the DHCP server.
+- bootp 170.1: `IPConfiguration.bundle`, `ipconfig` and the BSDP client, which looks for NetBoot servers. `bootpd`, the DHCP and NetBoot server, is built too, after OpenDirectory ([D66](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d66)).
 - The directory stack: Kerberos, tcl, SQLite, Cyrus SASL from passwordserver_sasl and passwordserver_saslkerberos, PasswordServer.framework from DSPasswordServerFramework, LDAP.framework from LDAPFramework, then DirectoryService and its daemon. `/usr/sbin/DirectoryService` imports 857 of the 864 symbols of Leopard's, also 514.25, and none other.
 - OpenSSH 95.1.5, which is OpenSSH 5.1p1: its tools import and export exactly Apple's symbols; its `sshd_config` sets the same options as Leopard's, which is 10.5.0's file, left in place by later updates, and differs from ours only in comments.
 
