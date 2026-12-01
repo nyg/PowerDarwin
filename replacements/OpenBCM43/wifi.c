@@ -164,7 +164,7 @@ static int bringUp(void)
    CFRelease(name);
    descriptor = socket(AF_INET, SOCK_DGRAM, 0);
    status = descriptor < 0 || ioctl(descriptor, SIOCGIFFLAGS, &request);
-   if (!status && !(request.ifr_flags & IFF_UP)) {
+   if (!status && (request.ifr_flags & (IFF_UP | IFF_RUNNING)) != (IFF_UP | IFF_RUNNING)) {
       request.ifr_flags |= IFF_UP;
       status = ioctl(descriptor, SIOCSIFFLAGS, &request);
    }
@@ -429,7 +429,7 @@ static int printStatus(int verbose)
    static const char *names[] = { "Joins", "Losses", "Seconds", "Beacons", "Frames Queued", "Frames Reported", "Frames Acknowledged",
       "Frame Tries", "Frames Refused", "Transmit Errors", "Packets Dropped", "Data Sent", "Data Received", "Receive Errors",
       "Decryption Errors", "Replays", "Duplicates", "Duplicates With Retry", "Out Of Order", "Group Replays", "Missing",
-      "Plaintext Dropped", "Group Rekeys", "Power Samples", "Power Estimate", "OFDM Frames", "OFDM Power Samples",
+      "Plaintext Dropped", "Fragments Dropped", "Group Rekeys", "Power Samples", "Power Estimate", "OFDM Frames", "OFDM Power Samples",
       "OFDM Power Estimate", "Power Limit" };
    io_object_t service = findDriver();
    CFDictionaryRef statistics;
@@ -473,7 +473,7 @@ static void printName(CFDictionaryRef network)
    }
    for (i = 0; i < bytes; i++) {
       UInt8 byte = CFDataGetBytePtr(data)[i];
-      if (byte < 0x20 || byte == 0x7F || byte == '\\')
+      if (byte < 0x20 || byte >= 0x7F || byte == '\\')
          printf("\\x%02x", byte);
       else
          putchar(byte);
