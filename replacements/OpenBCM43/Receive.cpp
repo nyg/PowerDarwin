@@ -6,7 +6,7 @@
 
 enum {
    kResetTries = 10,
-   kScanDwellMilliseconds = 130
+   kLengthTries = 5
 };
 
 bool OpenBCM43::allocateBuffer(OpenBCM43Buffer *buffer, UInt32 size)
@@ -133,133 +133,26 @@ void OpenBCM43::receiveFrame(const UInt8 *buffer)
 {
    UInt32 length = OSReadLittleInt16(buffer, 0);
 
+   for (UInt32 i = 0; i < kLengthTries && !length; i++) {
+      IODelay(2);
+      OSSynchronizeIO();
+      length = OSReadLittleInt16(buffer, 0);
+   }
    fReceived++;
    if (length < 20 || length > kReceiveDataBytes - kReceiveHeaderOffset) {
       fReceiveErrors++;
+      fNetworkStats->inputErrors++;
       return;
    }
    UInt32 status = OSReadLittleInt32(buffer, 12);
    if (status & kReceiveFCSError) {
       fReceiveErrors++;
+      fNetworkStats->inputErrors++;
       return;
    }
    const UInt8 *frame = buffer + kReceiveHeaderOffset + kPLCPBytes + (status & kReceivePadding ? 2 : 0);
    UInt32 headerBytes = kPLCPBytes + (status & kReceivePadding ? 2 : 0);
    if (length < headerBytes + 24 + 4)
       return;
-   UInt8 rssi = buffer[6];
-   handleFrame(frame, length - headerBytes - 4, rssi);
-}
-
-void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, UInt8 rssi)
-{
-   UInt8 channel = 0, nameLength = 0xFF;
-
-   if (frame[0] != kFrameBeacon) {
-      fOtherFrames++;
-      stationFrame(frame, length);
-      return;
-   }
-   const UInt8 *name = 0, *rsn = 0;
-   UInt32 rsnLength = 0;
-   UInt32 offset = kBeaconElementsOffset;
-   while (offset + 2 <= length && offset + 2 + frame[offset + 1] <= length) {
-      if (frame[offset] == kElementName && frame[offset + 1] <= 32) {
-         nameLength = frame[offset + 1];
-         name = frame + offset + 2;
-      }
-      if (frame[offset] == kElementRSN) {
-         rsn = frame + offset + 2;
-         rsnLength = frame[offset + 1];
-      }
-      if (frame[offset] == kElementChannel && frame[offset + 1] == 1)
-         channel = frame[offset + 2];
-      offset += 2 + frame[offset + 1];
-   }
-   if (length < kBeaconElementsOffset || offset != length || nameLength == 0xFF || channel < 1 || channel > 14) {
-      fMalformed++;
-      return;
-   }
-   fBeacons++;
-   for (UInt32 i = 0; i < kRecordedBeacons; i++) {
-      OpenBCM43Beacon *beacon = &fRecorded[i];
-      if (beacon->used && memcmp(beacon->bssid, frame + 16, 6))
-         continue;
-      if (!beacon->used) {
-         beacon->used = true;
-         bcopy(frame + 16, beacon->bssid, 6);
-         beacon->channel = channel;
-         beacon->nameLength = nameLength;
-         bcopy(name, beacon->name, nameLength);
-         if (rsn)
-            parseRSN(rsn, rsnLength, beacon);
-         beacon->interval = OSReadLittleInt16(frame, 32);
-         beacon->capabilities = OSReadLittleInt16(frame, 34);
-         fNetworks++;
-      }
-      beacon->beacons++;
-      if (rssi > beacon->signal)
-         beacon->signal = rssi;
-      return;
-   }
-}
-
-IOReturn OpenBCM43::startScan(void)
-{
-   if (fScanChannel)
-      return kIOReturnBusy;
-   if (!fWirelessOn && !(fEnabled && powerUp()))
-      return kIOReturnNotReady;
-   bzero(fRecorded, sizeof(fRecorded));
-   fBeacons = fNetworks = fMalformed = fOtherFrames = 0;
-   fReceived = fReceiveErrors = 0;
-   removeProperty("Scan Networks");
-   fScanChannel = 1;
-   suspendMAC();
-   switchChannel(fScanChannel);
-   resumeMAC();
-   fScanTimer->setTimeoutMS(kScanDwellMilliseconds);
-   return kIOReturnSuccess;
-}
-
-void OpenBCM43::scanAction(OSObject *owner, IOTimerEventSource *timer)
-{
-   OpenBCM43 *self = OSDynamicCast(OpenBCM43, owner);
-
-   if (self)
-      self->scanStep();
-}
-
-void OpenBCM43::scanStep(void)
-{
-   if (!fWirelessOn || !fScanChannel)
-      return;
-   if (fScanChannel == kLastPassiveChannel) {
-      fScanChannel = 0;
-      reportScan();
-      if (fStation == kStationScanning)
-         chooseTarget();
-      return;
-   }
-   fScanChannel++;
-   suspendMAC();
-   switchChannel(fScanChannel);
-   resumeMAC();
-   fScanTimer->setTimeoutMS(kScanDwellMilliseconds);
-}
-
-void OpenBCM43::reportScan(void)
-{
-   setProperty("Scan Frames", fReceived, 32);
-   setProperty("Scan Beacons", fBeacons, 32);
-   setProperty("Scan Networks", fNetworks, 32);
-   IOLog("OpenBCM43: passive scan: %u frames, %u bad, %u beacons, %u malformed beacons, %u other, %u networks\n",
-      (unsigned)fReceived, (unsigned)fReceiveErrors, (unsigned)fBeacons, (unsigned)fMalformed,
-      (unsigned)fOtherFrames, (unsigned)fNetworks);
-   for (UInt32 i = 0; i < kRecordedBeacons && fRecorded[i].used; i++)
-      IOLog("OpenBCM43: network %u: channel %u, interval %u, capabilities 0x%04x, name of %u bytes, %u beacons, signal %u\n",
-         (unsigned)i, fRecorded[i].channel, fRecorded[i].interval, fRecorded[i].capabilities,
-         fRecorded[i].nameLength, (unsigned)fRecorded[i].beacons, fRecorded[i].signal);
-   IOLog("OpenBCM43: %u interrupts, %u stray, %u transmit reports, %u packets dropped\n",
-      (unsigned)fInterrupts, (unsigned)fStrayInterrupts, (unsigned)fTransmitReports, (unsigned)fOutputDropped);
+   handleFrame(frame, length - headerBytes - 4, signalOf(buffer));
 }

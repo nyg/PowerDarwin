@@ -45,7 +45,8 @@ enum {
    kTransmitMACSequence = 0x10,
    kTransmitPHYOFDM = 0x1,
    kTransmitPHYAntennaAuto = 0xC0,
-   kTransmitStatusAcked = 0x2
+   kTransmitStatusAcked = 0x2,
+   kPowerTargetQuarterDBm = 40
 };
 
 enum {

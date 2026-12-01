@@ -10,6 +10,7 @@
 #include <IOKit/network/IOEthernetController.h>
 #include <IOKit/network/IOEthernetInterface.h>
 #include <IOKit/network/IONetworkMedium.h>
+#include <IOKit/network/IONetworkStats.h>
 #include <IOKit/network/IOGatedOutputQueue.h>
 #include <IOKit/pci/IOPCIDevice.h>
 #include "Backplane.h"
@@ -46,7 +47,10 @@ struct OpenBCM43Beacon {
    UInt8 rsnBytes;
    bool ccmp;
    bool psk;
-   UInt8 signal;
+   bool country;
+   bool allowed;
+   SInt32 powerLimit;
+   SInt32 signal;
    UInt16 interval;
    UInt16 capabilities;
    UInt32 beacons;
@@ -84,6 +88,7 @@ public:
 
    virtual bool createWorkLoop(void);
    virtual IOWorkLoop *getWorkLoop(void) const;
+   virtual bool configureInterface(IONetworkInterface *interface);
    virtual IOReturn enable(IONetworkInterface *interface);
    virtual IOReturn disable(IONetworkInterface *interface);
    virtual UInt32 outputPacket(mbuf_t packet, void *param);
@@ -101,6 +106,7 @@ private:
    IOInterruptEventSource *fInterruptSource;
    IOTimerEventSource *fScanTimer;
    IOEthernetInterface *fInterface;
+   IONetworkStats *fNetworkStats;
    OSDictionary *fMediumDictionary;
    OSData *fMicrocode;
    OSData *fValues;
@@ -132,11 +138,14 @@ private:
    bool fPowerTableValid;
    bool fTransmitWanted;
    bool fTransmitReady;
+   bool fTransmitBarred;
+   SInt32 fPowerLimit;
    UInt32 fStartChannel;
    OpenBCM43Buffer fTransmitRing;
    OpenBCM43Buffer fTransmitBuffers;
    UInt32 fTransmitNext;
    bool fTransmitBusy[kTransmitFrames];
+   bool fTransmitUnicast[kTransmitFrames];
    UInt32 fTransmitQueued;
    UInt32 fTransmitAcked;
    UInt32 fTransmitTries;
@@ -148,6 +157,15 @@ private:
    UInt32 fStation;
    UInt32 fTries;
    UInt32 fMessages;
+   bool fKeep;
+   UInt32 fWaitSeconds;
+   UInt32 fJoinedSeconds;
+   UInt32 fSilentSeconds;
+   UInt32 fTargetBeacons;
+   UInt32 fTargetBeaconsSeen;
+   SInt32 fSignal;
+   UInt32 fJoins;
+   UInt32 fLosses;
    UInt8 fName[32];
    UInt32 fNameLength;
    OpenBCM43Beacon fTarget;
@@ -178,6 +196,12 @@ private:
    UInt32 fDataReceived;
    UInt32 fDecryptErrors;
    UInt32 fReplays;
+   UInt32 fDuplicates;
+   UInt32 fRetryDuplicates;
+   UInt32 fOutOfOrder;
+   UInt32 fGroupReplays;
+   UInt32 fMissing;
+   UInt64 fReceiveWindow;
    UInt32 fPlaintextDropped;
    UInt32 fRateStep;
    UInt32 fRateGood;
@@ -190,6 +214,8 @@ private:
    UInt32 fReceiveSlot;
    UInt32 fReceived;
    UInt32 fReceiveErrors;
+   UInt32 fErrorsBefore;
+   UInt32 fReportsBefore;
    UInt32 fBeacons;
    UInt32 fNetworks;
    UInt32 fMalformed;
@@ -256,7 +282,8 @@ private:
    UInt32 receivePending(void);
    void drainReceive(void);
    void receiveFrame(const UInt8 *buffer);
-   void handleFrame(const UInt8 *frame, UInt32 length, UInt8 rssi);
+   static SInt32 signalOf(const UInt8 *buffer);
+   void handleFrame(const UInt8 *frame, UInt32 length, SInt32 signal);
    static void interruptAction(OSObject *owner, IOInterruptEventSource *source, int count);
    static void scanAction(OSObject *owner, IOTimerEventSource *timer);
    static IOReturn propertiesAction(OSObject *owner, void *arg0, void *arg1, void *arg2, void *arg3);
@@ -281,8 +308,14 @@ private:
    void checkPower(void);
    void setState(UInt32 state);
    static void parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon);
-   IOReturn join(const UInt8 *name, UInt32 length, const UInt8 *key);
+   static void parseCountry(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon);
+   IOReturn join(const UInt8 *name, UInt32 length, const UInt8 *key, bool keep);
+   bool startJoin(void);
+   void forgetSession(void);
    void forgetKeys(void);
+   void clearCounters(void);
+   bool waitsLong(void);
+   void countReplay(const UInt8 *frame, bool unicast, UInt64 number);
    bool sendKeyFrame(UInt16 info, UInt64 replay, const UInt8 *nonce, const UInt8 *data, UInt32 dataBytes, bool protect);
    bool keyFrameValid(const UInt8 *eapol, UInt32 bytes);
    void installGroupKey(const UInt8 *gtk, UInt8 index, UInt64 packetNumber);
@@ -296,6 +329,12 @@ private:
    void takeData(UInt8 *frame, UInt32 length);
    void flushInput(void);
    void leave(const char *why);
+   void lose(const char *why);
+   void endAssociation(const char *why);
+   void waitToJoin(void);
+   void monitor(void);
+   void publishStatistics(void);
+   void publishNetworks(void);
    IOReturn burst(UInt32 channel);
    void buildHeader(UInt8 *frame, UInt8 type);
    void chooseTarget(void);

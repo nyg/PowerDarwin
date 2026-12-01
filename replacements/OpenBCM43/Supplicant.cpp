@@ -18,16 +18,22 @@ static bool sameBytes(const UInt8 *a, const UInt8 *b, UInt32 bytes)
 
 void OpenBCM43::forgetKeys(void)
 {
-   bzero(fPTK, sizeof(fPTK));
+   forgetSession();
    bzero(fPMK, sizeof(fPMK));
+   fHasPMK = false;
+}
+
+void OpenBCM43::forgetSession(void)
+{
+   bzero(fPTK, sizeof(fPTK));
    bzero(fANonce, sizeof(fANonce));
    bzero(fSNonce, sizeof(fSNonce));
    bzero(&fPairwise, sizeof(fPairwise));
    bzero(fGroup, sizeof(fGroup));
    bzero(fGroupBytes, sizeof(fGroupBytes));
    bzero(fGroupValid, sizeof(fGroupValid));
-   fHasPMK = fPTKReady = fPairwiseInstalled = false;
-   fTransmitPN = fReceivePN = fReplay = 0;
+   fPTKReady = fPairwiseInstalled = false;
+   fTransmitPN = fReceivePN = fReceiveWindow = fReplay = 0;
    fReplayValid = false;
    bzero(fGroupPN, sizeof(fGroupPN));
    fEAPOLVersion = 1;
@@ -164,11 +170,13 @@ void OpenBCM43::takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted)
          return;
       }
       if (fPairwiseInstalled) {
-         leave("the access point starts a new handshake");
+         lose("the access point starts a new handshake");
          return;
       }
-      bcopy(key + kKeyNonceOffset, fANonce, 32);
-      read_random(fSNonce, sizeof(fSNonce));
+      if (!fPTKReady || !sameBytes(key + kKeyNonceOffset, fANonce, 32)) {
+         bcopy(key + kKeyNonceOffset, fANonce, 32);
+         read_random(fSNonce, sizeof(fSNonce));
+      }
       cryptoPTK(fPMK, fTarget.bssid, fSPROM.address, fANonce, fSNonce, fPTK);
       fPTKReady = true;
       fReplay = replay;
@@ -200,7 +208,7 @@ void OpenBCM43::takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted)
          return;
       }
       if (!fPairwiseInstalled && !takeKeyData(key + kKeyDataOffset, dataBytes, true, packetNumber)) {
-         leave("message 3 was refused");
+         lose("message 3 was refused");
          return;
       }
       fReplay = replay;
@@ -209,10 +217,13 @@ void OpenBCM43::takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted)
          return;
       if (!fPairwiseInstalled) {
          cryptoAESKey(&fPairwise, fPTK + 32);
-         fTransmitPN = fReceivePN = 0;
+         fTransmitPN = fReceivePN = fReceiveWindow = 0;
          fPairwiseInstalled = true;
-         fStationTimer->cancelTimeout();
+         fJoins++;
+         fKeep = true;
+         fStationTimer->setTimeoutMS(kMonitorMilliseconds);
          setState(kStationJoined);
+         publishStatistics();
          IOLog("OpenBCM43: joined, group key %u\n", fPendingGTKIndex);
          setLinkStatus(kIONetworkLinkValid | kIONetworkLinkActive,
             IONetworkMedium::getMediumWithType(fMediumDictionary, kIOMediumEthernetAuto), 11000000ULL);

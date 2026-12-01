@@ -98,6 +98,7 @@ UInt32 OpenBCM43::outputPacket(mbuf_t packet, void *param)
 
    if (fStation != kStationJoined || !fPairwiseInstalled || bytes < kEthernetBytes || bytes > kMaxEthernet || !mayTransmit()) {
       fOutputDropped++;
+      fNetworkStats->outputErrors++;
       freePacket(packet);
       return kIOReturnOutputDropped;
    }
@@ -112,10 +113,29 @@ UInt32 OpenBCM43::outputPacket(mbuf_t packet, void *param)
    freePacket(packet);
    if (!sent) {
       fOutputDropped++;
+      fNetworkStats->outputErrors++;
       return kIOReturnOutputDropped;
    }
    fDataSent++;
+   fNetworkStats->outputPackets++;
    return kIOReturnOutputSuccess;
+}
+
+void OpenBCM43::countReplay(const UInt8 *frame, bool unicast, UInt64 number)
+{
+   fReplays++;
+   if (!unicast) {
+      fGroupReplays++;
+      return;
+   }
+   UInt64 age = fReceivePN - number;
+   if (age < 64 && !((fReceiveWindow >> age) & 1)) {
+      fOutOfOrder++;
+      return;
+   }
+   fDuplicates++;
+   if (frame[1] & kFrameRetry)
+      fRetryDuplicates++;
 }
 
 void OpenBCM43::takeData(UInt8 *frame, UInt32 length)
@@ -133,6 +153,7 @@ void OpenBCM43::takeData(UInt8 *frame, UInt32 length)
       UInt8 aad[32], nonce[13];
       if (!fPairwiseInstalled || bytes < kCCMPBytes + kSNAPBytes + kMICBytes || !(payload[3] & 0x20)) {
          fDecryptErrors++;
+         fNetworkStats->inputErrors++;
          return;
       }
       UInt8 index = payload[3] >> 6;
@@ -149,17 +170,24 @@ void OpenBCM43::takeData(UInt8 *frame, UInt32 length)
       }
       if (!key) {
          fDecryptErrors++;
+         fNetworkStats->inputErrors++;
          return;
       }
       if (number <= *last) {
-         fReplays++;
+         countReplay(frame, unicast, number);
          return;
       }
       UInt32 textBytes = bytes - kCCMPBytes - kMICBytes;
       UInt32 aadBytes = cryptoCCMPAAD(frame, headerBytes, aad, nonce, number);
       if (!cryptoCCMDecrypt(key, nonce, aad, aadBytes, payload + kCCMPBytes, textBytes, payload + kCCMPBytes + textBytes)) {
          fDecryptErrors++;
+         fNetworkStats->inputErrors++;
          return;
+      }
+      if (unicast) {
+         UInt64 step = number - *last;
+         fMissing += step - 1;
+         fReceiveWindow = step < 64 ? (fReceiveWindow << step) | 1 : 1;
       }
       *last = number;
       payload += kCCMPBytes;
@@ -192,6 +220,7 @@ void OpenBCM43::takeData(UInt8 *frame, UInt32 length)
       return;
    }
    fDataReceived++;
+   fNetworkStats->inputPackets++;
    fInterface->inputPacket(packet, total, IONetworkInterface::kInputOptionQueuePacket);
    fInputQueued = true;
 }

@@ -26,7 +26,8 @@ From sys/dev/bhnd: siba/siba.c, siba/siba_subr.c, siba/siba_erom.c,
 bhndb/bhndb_pci.c, nvram/bhnd_nvram_data_sprom.c and cores/pci/bhnd_pci_hostb.c
 (Backplane.cpp, MAC.cpp). From sys/dev/bwn: if_bwn.c, if_bwn_phy_g.c,
 if_bwnreg.h and if_bwnvar.h (MAC.cpp, MAC.h, PHY.cpp, PHY.h, PHYTables.h,
-DMA.h, Receive.cpp, Calibration.cpp, Transmit.cpp and Transmit.h). They are under this licence:
+DMA.h, Receive.cpp, Scan.cpp, Calibration.cpp, Transmit.cpp and Transmit.h). They are
+under this licence:
 
 Copyright (c) 2009-2010 Weongyo Jeong <weongyo@freebsd.org>
 Copyright (c) 2015-2016 Landon Fuller <landon@landonf.org>

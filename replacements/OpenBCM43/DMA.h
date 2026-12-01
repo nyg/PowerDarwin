@@ -30,7 +30,8 @@ enum {
    kPLCPBytes = 6,
    kReceiveFCSError = 0x1,
    kReceivePadding = 0x4,
-   kReceiveOFDM = 0x1
+   kReceiveOFDM = 0x1,
+   kReceiveGained = 0x400
 };
 
 enum {

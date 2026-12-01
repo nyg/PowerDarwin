@@ -211,9 +211,18 @@ bool OpenBCM43::powerUp(void)
       tearDown();
       return false;
    }
-   fInterrupts = fStrayInterrupts = fTransmitReports = fTransmitErrors = 0;
+   fInterrupts = fStrayInterrupts = fTransmitErrors = 0;
    enableInterrupts();
    return true;
+}
+
+bool OpenBCM43::configureInterface(IONetworkInterface *interface)
+{
+   if (!super::configureInterface(interface))
+      return false;
+   IONetworkData *data = interface->getParameter(kIONetworkStatsKey);
+   fNetworkStats = data ? (IONetworkStats *)data->getBuffer() : 0;
+   return fNetworkStats != 0;
 }
 
 IOReturn OpenBCM43::enable(IONetworkInterface *interface)
@@ -223,17 +232,21 @@ IOReturn OpenBCM43::enable(IONetworkInterface *interface)
    fQueue->start();
    if (fMicrocode && !powerUp())
       return kIOReturnIOError;
+   if (fStation == kStationWaiting) {
+      fWaitSeconds = kFirstWaitSeconds;
+      waitToJoin();
+   }
    return kIOReturnSuccess;
 }
 
 IOReturn OpenBCM43::disable(IONetworkInterface *interface)
 {
-   leave("interface down");
+   fEnabled = false;
+   lose("interface down");
    fQueue->stop();
    fQueue->flush();
    fQueue->setCapacity(0);
    fOutputStalled = false;
-   fEnabled = false;
    fTransmitWanted = false;
    tearDown();
    return kIOReturnSuccess;
@@ -299,6 +312,7 @@ IOReturn OpenBCM43::takeProperties(OSDictionary *properties)
       fBandValues = OSData::withData(bandValues);
       if (!fMicrocode || !fValues || !fBandValues)
          return kIOReturnNoMemory;
+      setProperty("Firmware Loaded", kOSBooleanTrue);
       if (fEnabled && !powerUp())
          return kIOReturnIOError;
    }
@@ -307,7 +321,8 @@ IOReturn OpenBCM43::takeProperties(OSDictionary *properties)
    if (name) {
       if (key && key->getLength() != sizeof(fPMK))
          return kIOReturnBadArgument;
-      return join((const UInt8 *)name->getBytesNoCopy(), name->getLength(), key ? (const UInt8 *)key->getBytesNoCopy() : 0);
+      return join((const UInt8 *)name->getBytesNoCopy(), name->getLength(), key ? (const UInt8 *)key->getBytesNoCopy() : 0,
+         properties->getObject("Keep") == kOSBooleanTrue);
    }
    OSNumber *channel = OSDynamicCast(OSNumber, properties->getObject("Burst"));
    if (channel)

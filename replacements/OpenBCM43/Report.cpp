@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: MIT
+
+#include "OpenBCM43.h"
+#include <IOKit/IOLib.h>
+
+static void putNumber(OSDictionary *dictionary, const char *key, UInt32 value)
+{
+   OSNumber *number = OSNumber::withNumber((UInt64)value, 32);
+
+   if (!number)
+      return;
+   dictionary->setObject(key, number);
+   number->release();
+}
+
+void OpenBCM43::publishStatistics(void)
+{
+   static const UInt8 sRates[4] = { 2, 4, 11, 22 };
+   OSDictionary *dictionary = OSDictionary::withCapacity(32);
+
+   if (!dictionary)
+      return;
+   putNumber(dictionary, "Channel", fTarget.channel);
+   putNumber(dictionary, "Signal", (UInt32)(fSignal / 16));
+   putNumber(dictionary, "Rate", sRates[fRateStep & 3]);
+   putNumber(dictionary, "Power Estimate", (UInt32)fLastPower);
+   putNumber(dictionary, "Power Limit", (UInt32)fPowerLimit);
+   putNumber(dictionary, "Power Samples", fPowerSamples);
+   putNumber(dictionary, "Joins", fJoins);
+   putNumber(dictionary, "Losses", fLosses);
+   putNumber(dictionary, "Seconds", fJoinedSeconds);
+   putNumber(dictionary, "Beacons", fTargetBeacons);
+   putNumber(dictionary, "Frames Queued", fTransmitQueued);
+   putNumber(dictionary, "Frames Reported", fTransmitReports);
+   putNumber(dictionary, "Frames Acknowledged", fTransmitAcked);
+   putNumber(dictionary, "Frame Tries", fTransmitTries);
+   putNumber(dictionary, "Frames Refused", fTransmitRefused);
+   putNumber(dictionary, "Transmit Errors", fTransmitErrors);
+   putNumber(dictionary, "Packets Dropped", fOutputDropped);
+   putNumber(dictionary, "Data Sent", fDataSent);
+   putNumber(dictionary, "Data Received", fDataReceived);
+   putNumber(dictionary, "Receive Errors", fReceiveErrors);
+   putNumber(dictionary, "Decryption Errors", fDecryptErrors);
+   putNumber(dictionary, "Replays", fReplays);
+   putNumber(dictionary, "Duplicates", fDuplicates);
+   putNumber(dictionary, "Duplicates With Retry", fRetryDuplicates);
+   putNumber(dictionary, "Out Of Order", fOutOfOrder);
+   putNumber(dictionary, "Group Replays", fGroupReplays);
+   putNumber(dictionary, "Missing", fMissing);
+   putNumber(dictionary, "Plaintext Dropped", fPlaintextDropped);
+   putNumber(dictionary, "Group Rekeys", fRekeys);
+   setProperty("Statistics", dictionary);
+   dictionary->release();
+}
+
+void OpenBCM43::publishNetworks(void)
+{
+   OSArray *networks = OSArray::withCapacity(kRecordedBeacons);
+
+   if (!networks)
+      return;
+   for (UInt32 i = 0; i < kRecordedBeacons && fRecorded[i].used; i++) {
+      OpenBCM43Beacon *beacon = &fRecorded[i];
+      OSDictionary *dictionary = OSDictionary::withCapacity(8);
+      OSData *name = OSData::withBytes(beacon->name, beacon->nameLength);
+      if (dictionary && name) {
+         dictionary->setObject("Name", name);
+         putNumber(dictionary, "Channel", beacon->channel);
+         putNumber(dictionary, "Signal", (UInt32)beacon->signal);
+         putNumber(dictionary, "Beacons", beacon->beacons);
+         putNumber(dictionary, "Privacy", (beacon->capabilities & kCapabilityPrivacy) != 0);
+         putNumber(dictionary, "CCMP", beacon->ccmp && beacon->psk && beacon->group == 4);
+         putNumber(dictionary, "Power Limit", beacon->country ? (beacon->allowed ? (UInt32)beacon->powerLimit : 0) : 0xFFFFFFFF);
+         networks->setObject(dictionary);
+      }
+      if (name)
+         name->release();
+      if (dictionary)
+         dictionary->release();
+   }
+   setProperty("Networks", networks);
+   networks->release();
+}

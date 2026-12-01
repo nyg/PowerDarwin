@@ -3,6 +3,7 @@
 #include "OpenBCM43.h"
 #include <stdlib.h>
 
+unsigned gLogLines;
 static int sFailures, sChecks;
 
 static void expect(const char *name, bool condition)
@@ -143,304 +144,910 @@ static UInt32 ccmpFrame(UInt8 *frame, const UInt8 *key, UInt64 pn, UInt8 index, 
    return 24 + 8 + bytes + 8;
 }
 
-static void setup(OpenBCM43 &driver, AccessPoint &ap)
+static const UInt8 sRSN[20] = { 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0, 0x00, 0x0F, 0xAC, 2, 0, 0 };
+
+static void attach(OpenBCM43 &driver)
 {
    memcpy(driver.fSPROM.address, sSelf, 6);
-   memcpy(driver.fTarget.bssid, sAP, 6);
-   static const UInt8 rsn[20] = { 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0, 0x00, 0x0F, 0xAC, 2, 0, 0 };
-   memcpy(driver.fTarget.rsn, rsn, 20);
-   driver.fTarget.rsnBytes = 20;
+   driver.fSPROM.maxPower = 72;
    driver.fStationTimer = &driver.stubTimer;
+   driver.fScanTimer = &driver.stubScanTimer;
    driver.fInterface = &driver.stubInterface;
+   driver.fNetworkStats = &driver.stubStats;
+   driver.fEnabled = true;
+   driver.fMicrocode = &driver;
+   driver.forgetKeys();
+}
+
+static void setup(OpenBCM43 &driver, AccessPoint &ap)
+{
+   attach(driver);
+   memcpy(driver.fTarget.bssid, sAP, 6);
+   memcpy(driver.fTarget.rsn, sRSN, 20);
+   driver.fTarget.rsnBytes = 20;
+   driver.fTarget.channel = 2;
+   driver.fChannel = 2;
+   driver.fWirelessOn = driver.fTransmitReady = true;
    driver.fHasPMK = true;
    memcpy(driver.fPMK, ap.pmk, 32);
+   driver.fWaitSeconds = kFirstWaitSeconds;
    driver.fStation = kStationHandshake;
-   driver.fTransmitNext = 0;
    cryptoPTK(ap.pmk, sAP, sSelf, ap.aNonce, driver.fSNonce, ap.ptk);
 }
 
-static bool handshake(OpenBCM43 &driver, AccessPoint &ap)
+static void sendMessage1(OpenBCM43 &driver, AccessPoint &ap, UInt64 replay, bool encrypted = false)
+{
+   UInt8 eapol[1024];
+   ap.replay = replay;
+   UInt32 bytes = keyFrame(ap, eapol, 0x008A, ap.aNonce, 0, 0, 0, false);
+   driver.takeEAPOL(eapol, bytes, encrypted);
+   cryptoPTK(ap.pmk, sAP, sSelf, ap.aNonce, driver.fSNonce, ap.ptk);
+}
+
+static void sendMessage3(OpenBCM43 &driver, AccessPoint &ap, UInt64 replay, const UInt8 *rsn = sRSN, bool gtk = true, UInt16 info = 0x13CA, const UInt8 *nonce = 0)
 {
    UInt8 eapol[1024], wrapped[512];
+   ap.replay = replay;
+   UInt32 bytes = keyData(ap, wrapped, rsn, 20, gtk);
+   bytes = keyFrame(ap, eapol, info, nonce ? nonce : ap.aNonce, wrapped, bytes);
+   driver.takeEAPOL(eapol, bytes, false);
+}
+
+static void sendGroupKey(OpenBCM43 &driver, AccessPoint &ap, UInt64 replay, UInt64 rsc, bool encrypted)
+{
+   UInt8 eapol[1024], wrapped[512];
+   ap.replay = replay;
+   UInt32 bytes = keyData(ap, wrapped, 0, 0, true);
+   bytes = keyFrame(ap, eapol, 0x1382, 0, wrapped, bytes, rsc);
+   driver.takeEAPOL(eapol, bytes, encrypted);
+}
+
+static void joinWith(OpenBCM43 &driver, AccessPoint &ap)
+{
+   setup(driver, ap);
+   sendMessage1(driver, ap, 1);
+   sendMessage3(driver, ap, 2);
+}
+
+static bool answered(OpenBCM43 &driver, AccessPoint &ap, UInt16 info, UInt64 replay)
+{
+   const UInt8 *eapol = lastFrame(driver) + kManagementHeaderBytes + 8;
+   UInt8 copy[512], digest[16];
+   UInt32 bytes = OSReadBigInt16(eapol, 2) + 4;
+
+   memcpy(copy, eapol, bytes);
+   memset(copy + 4 + kKeyMICOffset, 0, 16);
+   cryptoEAPOLMIC(ap.ptk, copy, bytes, digest);
+   return !memcmp(digest, eapol + 4 + kKeyMICOffset, 16) && OSReadBigInt16(eapol + 4, kKeyInfoOffset) == info &&
+      OSReadBigInt64(eapol + 4, kKeyReplayOffset) == replay;
+}
+
+static void testHandshake(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   setup(driver, ap);
    // When
-   ap.replay = 1;
-   UInt32 n = keyFrame(ap, eapol, 0x008A, ap.aNonce, 0, 0, 0, false);
-   driver.takeEAPOL(eapol, n, false);
-   cryptoPTK(ap.pmk, sAP, sSelf, ap.aNonce, driver.fSNonce, ap.ptk);
-   const UInt8 *frame = lastFrame(driver);
-   const UInt8 *m2 = frame + 24 + 8;
+   sendMessage1(driver, ap, 1);
    // Then
+   const UInt8 *frame = lastFrame(driver), *key = frame + 24 + 8 + 4;
    expect("message 2 has the plain header", frame[0] == 0x08 && frame[1] == 0x01);
    expect("message 2 goes to the access point", !memcmp(frame + 4, sAP, 6) && !memcmp(frame + 10, sSelf, 6));
-   expect("message 2 information", OSReadBigInt16(m2 + 4, kKeyInfoOffset) == (kKeyInfoVersion | kKeyInfoPairwise | kKeyInfoMIC));
-   UInt8 copy[512], digest[16];
-   UInt32 m2Bytes = OSReadBigInt16(m2, 2) + 4;
-   memcpy(copy, m2, m2Bytes);
-   memset(copy + 4 + kKeyMICOffset, 0, 16);
-   cryptoEAPOLMIC(ap.ptk, copy, m2Bytes, digest);
-   expect("message 2 MIC", !memcmp(digest, m2 + 4 + kKeyMICOffset, 16));
-   expect("message 2 RSN element", OSReadBigInt16(m2 + 4, kKeyDataLengthOffset) == 22 && !memcmp(m2 + 4 + kKeyDataOffset, sRSNElement, 22));
-   expect("message 2 replay", OSReadBigInt64(m2 + 4, kKeyReplayOffset) == 1);
-   expect("message 2 nonce", !memcmp(m2 + 4 + kKeyNonceOffset, driver.fSNonce, 32));
-   // Given
-   ap.replay = 2;
-   UInt32 bytes = keyData(ap, wrapped, driver.fTarget.rsn, 20, true);
-   n = keyFrame(ap, eapol, 0x13CA, ap.aNonce, wrapped, bytes);
+   expect("message 2 has its information, MIC and replay counter", answered(driver, ap, kKeyInfoVersion | kKeyInfoPairwise | kKeyInfoMIC, 1));
+   expect("message 2 has the RSN element", OSReadBigInt16(key, kKeyDataLengthOffset) == 22 && !memcmp(key + kKeyDataOffset, sRSNElement, 22));
+   expect("message 2 has the nonce", !memcmp(key + kKeyNonceOffset, driver.fSNonce, 32));
    // When
-   driver.takeEAPOL(eapol, n, false);
-   frame = lastFrame(driver);
-   const UInt8 *m4 = frame + 24 + 8;
-   UInt32 m4Bytes = OSReadBigInt16(m4, 2) + 4;
-   memcpy(copy, m4, m4Bytes);
-   memset(copy + 4 + kKeyMICOffset, 0, 16);
-   cryptoEAPOLMIC(ap.ptk, copy, m4Bytes, digest);
+   sendMessage3(driver, ap, 2);
    // Then
-   expect("message 4 information", OSReadBigInt16(m4 + 4, kKeyInfoOffset) == 0x030A);
-   expect("message 4 MIC", !memcmp(digest, m4 + 4 + kKeyMICOffset, 16));
-   expect("message 4 replay", OSReadBigInt64(m4 + 4, kKeyReplayOffset) == 2);
+   expect("message 4 has its information, MIC and replay counter", answered(driver, ap, 0x030A, 2));
    expect("joined", driver.fStation == kStationJoined && driver.linkActive && driver.fPairwiseInstalled);
    expect("group key", driver.fGroupValid[1] && !memcmp(driver.fGroupBytes[1], ap.gtk, 16));
-   return driver.fStation == kStationJoined;
+   expect("a join makes it keep trying", driver.fKeep && driver.fJoins == 1);
+   expect("the monitor runs", driver.stubTimer.armed && driver.stubTimer.timeout == kMonitorMilliseconds);
+}
+
+static void testRepeatedMessages(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   UInt8 nonce[32];
+   setup(driver, ap);
+   sendMessage1(driver, ap, 1);
+   memcpy(nonce, driver.fSNonce, 32);
+   // When
+   sendMessage1(driver, ap, 2);
+   // Then
+   expect("a repeated message 1 keeps the nonce", !memcmp(nonce, driver.fSNonce, 32) && answered(driver, ap, 0x010A, 2));
+   // When
+   ap.aNonce[0] ^= 1;
+   sendMessage1(driver, ap, 3);
+   // Then
+   expect("a new message 1 gets a new nonce", memcmp(nonce, driver.fSNonce, 32) != 0);
+
+   // Given
+   sendMessage3(driver, ap, 4);
+   UInt32 links = driver.linkChanges, sent = driver.sentCount;
+   driver.fTransmitPN = 77;
+   driver.fReceivePN = 55;
+   // When
+   sendMessage3(driver, ap, 5);
+   // Then
+   expect("a repeated message 3 is answered", driver.sentCount == sent + 1);
+   expect("the packet numbers are not reset", driver.fTransmitPN == 77 && driver.fReceivePN == 55);
+   expect("the link does not flap", driver.linkChanges == links);
+   // When
+   sent = driver.sentCount;
+   sendMessage3(driver, ap, 5);
+   // Then
+   expect("a replayed message 3 is not answered", driver.sentCount == sent && driver.fTransmitPN == 77);
+   // When
+   sendMessage1(driver, ap, 9);
+   // Then
+   expect("a plain message 1 cannot restart it", driver.fPairwiseInstalled && driver.fStation == kStationJoined);
+   // When
+   sendMessage1(driver, ap, 10, true);
+   // Then
+   expect("an encrypted message 1 makes it join again", driver.fStation == kStationWaiting && !driver.fPairwiseInstalled && driver.fHasPMK);
+}
+
+static void testGroupKeys(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinWith(driver, ap);
+   for (int i = 0; i < 16; i++)
+      ap.gtk[i] = 0x30 + i;
+   ap.gtkIndex = 2;
+   // When
+   sendGroupKey(driver, ap, 10, 0x123456, true);
+   // Then
+   expect("group rekey", driver.fRekeys == 1 && driver.fGroupValid[2] && !memcmp(driver.fGroupBytes[2], ap.gtk, 16) && driver.fGroupPN[2] == 0x123456);
+   expect("the group reply is encrypted", (lastFrame(driver)[1] & 0x40) != 0);
+   // When
+   UInt32 sent = driver.sentCount;
+   sendGroupKey(driver, ap, 11, 0, false);
+   // Then
+   expect("a plain group rekey is refused", driver.fRekeys == 1 && driver.sentCount == sent);
+   // When
+   driver.fGroupPN[2] = 999;
+   sendGroupKey(driver, ap, 12, 0, true);
+   // Then
+   expect("the same group key keeps its packet number", driver.fGroupPN[2] == 999);
+}
+
+static void testBadMessages(void)
+{
+   for (int kind = 0; kind < 7; kind++) {
+      // Given
+      OpenBCM43 driver;
+      AccessPoint ap;
+      UInt8 other[20], nonce[32], eapol[1024], wrapped[512];
+      setup(driver, ap);
+      sendMessage1(driver, ap, 1);
+      memcpy(other, sRSN, 20);
+      other[14] ^= 1;
+      memcpy(nonce, ap.aNonce, 32);
+      nonce[0] ^= 1;
+      UInt32 sent = driver.sentCount, bytes;
+      // When
+      ap.replay = 2;
+      bytes = keyData(ap, wrapped, sRSN, 20, true);
+      bytes = keyFrame(ap, eapol, 0x13CA, ap.aNonce, wrapped, bytes);
+      if (kind == 0) {
+         eapol[4 + kKeyMICOffset] ^= 1;
+         driver.takeEAPOL(eapol, bytes, false);
+      } else if (kind == 1)
+         sendMessage3(driver, ap, 2, other);
+      else if (kind == 2)
+         sendMessage3(driver, ap, 2, sRSN, false);
+      else if (kind == 3)
+         sendMessage3(driver, ap, 2, sRSN, true, 0x13CA, nonce);
+      else if (kind == 4)
+         sendMessage3(driver, ap, 2, sRSN, true, 0x038A);
+      else if (kind == 5)
+         driver.takeEAPOL(eapol, 60, false);
+      else
+         sendMessage3(driver, ap, 2, 0);
+      // Then
+      static const char *names[7] = { "a wrong MIC is refused", "a different RSN element is refused", "no group key is refused",
+         "a different nonce is refused", "message 3 without the secure and install bits is refused", "a truncated frame is refused",
+         "message 3 without an RSN element is refused" };
+      bool ends = kind == 1 || kind == 2 || kind == 6;
+      expect(names[kind], !driver.fPairwiseInstalled && driver.fStation == (ends ? (UInt32)kStationIdle : (UInt32)kStationHandshake));
+      expect("nothing but a deauthentication is sent after it", driver.sentCount == sent + (ends ? 1 : 0) &&
+         (!ends || lastFrame(driver)[0] == kManagementDeauthentication));
+      if (!ends) {
+         // When
+         sendMessage3(driver, ap, 3);
+         // Then
+         expect("the right one is then accepted", driver.fPairwiseInstalled && driver.fStation == kStationJoined);
+      } else
+         expect("the key is forgotten when it never joined", !driver.fHasPMK && !driver.fPMK[5]);
+   }
+   for (int kind = 0; kind < 2; kind++) {
+      // Given
+      OpenBCM43 driver;
+      AccessPoint ap;
+      setup(driver, ap);
+      if (kind == 1) {
+         memset(ap.ptk, 0, sizeof(ap.ptk));
+         memset(ap.aNonce, 0, sizeof(ap.aNonce));
+      }
+      // When
+      sendMessage3(driver, ap, 5);
+      // Then
+      expect("message 3 before message 1 is refused", driver.sentCount == 0 && !driver.fPairwiseInstalled);
+   }
+}
+
+static void testTransmit(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinWith(driver, ap);
+   static const UInt8 to[6] = { 0x01, 0x00, 0x5E, 0x00, 0x00, 0x01 };
+   mbuf_stub packet;
+   memset(&packet, 0, sizeof(packet));
+   memcpy(packet.bytes, to, 6);
+   memcpy(packet.bytes + 6, sSelf, 6);
+   packet.bytes[12] = 0x08;
+   for (int i = 0; i < 100; i++)
+      packet.bytes[14 + i] = i;
+   packet.length = 114;
+   driver.fTransmitPN = 77;
+   // When
+   UInt32 status = driver.outputPacket(&packet, 0);
+   // Then
+   UInt8 *f = lastFrame(driver);
+   expect("packet accepted", status == kIOReturnOutputSuccess && driver.stubStats.outputPackets == 1);
+   expect("data header", f[0] == 0x08 && f[1] == 0x41 && !memcmp(f + 4, sAP, 6) && !memcmp(f + 10, sSelf, 6) && !memcmp(f + 16, to, 6));
+   expect("packet number in the header", f[24] == 78 && f[27] == 0x20);
+   CryptoAES aes;
+   UInt8 aad[32], nonce[13], mic[8];
+   cryptoAESKey(&aes, ap.ptk + 32);
+   UInt32 aadBytes = cryptoCCMPAAD(f, 24, aad, nonce, 78);
+   memcpy(mic, f + 24 + 8 + 108, 8);
+   expect("data decrypts", cryptoCCMDecrypt(&aes, nonce, aad, aadBytes, f + 32, 108, mic));
+   expect("SNAP and payload", !memcmp(f + 32, "\xaa\xaa\x03\0\0\0\x08\0", 8) && f[40] == 0 && f[41] == 1 && f[139] == 99);
+   // When
+   driver.fTransmitBusy[driver.fTransmitNext] = true;
+   status = driver.outputPacket(&packet, 0);
+   // Then
+   expect("a full ring stalls", status == kIOReturnOutputStall && driver.fOutputStalled);
+   // When
+   driver.fTransmitBusy[driver.fTransmitNext] = false;
+   driver.fChannel = 8;
+   status = driver.outputPacket(&packet, 0);
+   // Then
+   expect("nothing is sent on another channel", status == kIOReturnOutputDropped);
+   // When
+   driver.fChannel = 2;
+   driver.fStation = kStationAssociating;
+   status = driver.outputPacket(&packet, 0);
+   // Then
+   expect("nothing is sent before it has joined", status == kIOReturnOutputDropped && driver.stubStats.outputErrors == 2);
+}
+
+struct Receiver {
+   OpenBCM43 driver;
+   AccessPoint ap;
+   UInt8 payload[128], frame[2400], gtk[16];
+
+   Receiver(void) {
+      joinWith(driver, ap);
+      memset(payload, 0, sizeof(payload));
+      memcpy(payload, "\xaa\xaa\x03\0\0\0\x08\0", 8);
+      for (int i = 0; i < 60; i++)
+         payload[8 + i] = i;
+      driver.fReceivePN = 100;
+      driver.fReceiveWindow = 1;
+      memcpy(gtk, ap.gtk, 16);
+   }
+   UInt32 make(UInt64 pn, UInt8 index, const UInt8 *key, const UInt8 *to, const UInt8 *from) {
+      return ccmpFrame(frame, key, pn, index, sAP, to, from, payload, 68, false);
+   }
+   void unicast(UInt64 pn, bool retry = false) {
+      UInt32 bytes = make(pn, 0, ap.ptk + 32, sSelf, sAP);
+      if (retry)
+         frame[1] |= kFrameRetry;
+      driver.takeData(frame, bytes);
+   }
+   void group(UInt64 pn, UInt8 index, const UInt8 *from) {
+      static const UInt8 all[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+      driver.takeData(frame, make(pn, index, gtk, all, from));
+   }
+   UInt32 packets(void) { return driver.stubInterface.packets; }
+};
+
+static void testReceive(void)
+{
+   // Given
+   Receiver r;
+   // When
+   r.unicast(101);
+   // Then
+   IONetworkInterface &interface = r.driver.stubInterface;
+   expect("unicast data arrives", r.packets() == 1 && r.driver.fReceivePN == 101 && r.driver.stubStats.inputPackets == 1);
+   expect("Ethernet header", !memcmp(interface.last, sSelf, 6) && !memcmp(interface.last + 6, sAP, 6) && interface.last[12] == 8 && interface.lastBytes == 74);
+   // When
+   UInt32 bytes = r.make(102, 0, r.ap.ptk + 32, sSelf, sAP);
+   r.frame[40] ^= 1;
+   r.driver.takeData(r.frame, bytes);
+   // Then
+   expect("altered data is dropped and its number not taken", r.packets() == 1 && r.driver.fReceivePN == 101 && r.driver.fDecryptErrors == 1 && r.driver.stubStats.inputErrors == 1);
+   // When
+   r.unicast(102, true);
+   // Then
+   expect("a first copy with the retry bit arrives", r.packets() == 2);
+   // When
+   r.driver.fGroupPN[1] = 5;
+   r.group(6, 1, sAP);
+   // Then
+   expect("group data arrives", r.packets() == 3 && r.driver.fGroupPN[1] == 6);
+   // When
+   r.group(7, 3, sAP);
+   // Then
+   expect("an unknown group key index is refused", r.packets() == 3);
+   // When
+   r.driver.takeData(r.frame, r.make(500, 1, r.ap.ptk + 32, sSelf, sAP));
+   // Then
+   expect("unicast with a group index is refused", r.packets() == 3);
+   // When
+   r.group(8, 1, sSelf);
+   // Then
+   expect("our own echo is dropped", r.packets() == 3);
+   // When
+   r.make(103, 0, r.ap.ptk + 32, sSelf, sAP);
+   r.frame[1] &= ~kFrameProtected;
+   memmove(r.frame + 24, r.payload, 68);
+   r.driver.takeData(r.frame, 24 + 68);
+   // Then
+   expect("data in the clear is dropped", r.packets() == 3 && r.driver.fPlaintextDropped == 1);
+   // When
+   memset(r.frame, 0, 100);
+   r.driver.takeData(r.frame, 10);
+   r.driver.takeData(r.frame, 24);
+   // Then
+   expect("short frames do not matter", r.packets() == 3);
+}
+
+static void testReplays(void)
+{
+   // Given
+   Receiver r;
+   r.unicast(101);
+   // When
+   r.unicast(101, true);
+   r.unicast(101);
+   // Then
+   expect("copies are dropped and counted as duplicates", r.packets() == 1 && r.driver.fReplays == 2 && r.driver.fDuplicates == 2 &&
+      r.driver.fRetryDuplicates == 1 && r.driver.fOutOfOrder == 0 && r.driver.fMissing == 0);
+   // When
+   r.unicast(104);
+   // Then
+   expect("a gap is counted", r.packets() == 2 && r.driver.fMissing == 2);
+   // When
+   r.unicast(103);
+   // Then
+   expect("a late first copy is dropped and counted as out of order", r.packets() == 2 && r.driver.fOutOfOrder == 1 && r.driver.fReplays == 3);
+   // When
+   r.unicast(101);
+   // Then
+   expect("an older copy is still a duplicate", r.driver.fDuplicates == 3 && r.driver.fOutOfOrder == 1);
+   // When
+   r.unicast(300);
+   r.unicast(299);
+   r.unicast(236);
+   // Then
+   expect("a long gap empties the window", r.driver.fOutOfOrder == 2 && r.driver.fDuplicates == 4);
+   // When
+   r.driver.fGroupPN[1] = 5;
+   r.group(5, 1, sAP);
+   // Then
+   expect("group copies are counted apart", r.driver.fGroupReplays == 1 && r.driver.fDuplicates == 4 && r.packets() == 3);
+}
+
+static UInt32 beaconFrame(UInt8 *frame, const UInt8 *bssid, const char *name, UInt8 channel, const UInt8 *country, UInt32 countryBytes, bool rsn = true)
+{
+   UInt32 offset = 36;
+
+   memset(frame, 0, 36);
+   frame[0] = 0x80;
+   memcpy(frame + 16, bssid, 6);
+   OSWriteLittleInt16(frame, 32, 100);
+   OSWriteLittleInt16(frame, 34, 0x0411);
+   frame[offset++] = 0;
+   frame[offset++] = strlen(name);
+   memcpy(frame + offset, name, strlen(name));
+   offset += strlen(name);
+   frame[offset++] = 3;
+   frame[offset++] = 1;
+   frame[offset++] = channel;
+   if (country) {
+      frame[offset++] = 7;
+      frame[offset++] = countryBytes;
+      memcpy(frame + offset, country, countryBytes);
+      offset += countryBytes;
+   }
+   if (rsn) {
+      frame[offset++] = 48;
+      frame[offset++] = 20;
+      memcpy(frame + offset, sRSN, 20);
+      offset += 20;
+   }
+   return offset;
+}
+
+static void hear(OpenBCM43 &driver, const char *name, UInt8 channel, SInt32 signal, const UInt8 *country = 0, UInt32 countryBytes = 0, UInt8 last = 0x55, bool rsn = true)
+{
+   UInt8 frame[512], bssid[6];
+
+   memcpy(bssid, sAP, 6);
+   bssid[5] = last;
+   driver.handleFrame(frame, beaconFrame(frame, bssid, name, channel, country, countryBytes, rsn), signal);
+}
+
+static void finishScan(OpenBCM43 &driver)
+{
+   for (int i = 0; i < 20 && driver.fScanChannel; i++)
+      driver.scanStep();
+}
+
+static void answer(OpenBCM43 &driver, UInt8 type, UInt16 a, UInt16 b, UInt16 c)
+{
+   UInt8 frame[64];
+
+   memset(frame, 0, sizeof(frame));
+   frame[0] = type;
+   memcpy(frame + 4, sSelf, 6);
+   memcpy(frame + 10, sAP, 6);
+   memcpy(frame + 16, sAP, 6);
+   OSWriteLittleInt16(frame, 24, a);
+   OSWriteLittleInt16(frame, 26, b);
+   OSWriteLittleInt16(frame, 28, c);
+   driver.handleFrame(frame, 30, -60);
+}
+
+static void reach(OpenBCM43 &driver, AccessPoint &ap, UInt32 station, bool start)
+{
+   if (start)
+      driver.join((const UInt8 *)"net", 3, ap.pmk, false);
+   hear(driver, "net", 2, -60);
+   finishScan(driver);
+   if (station == kStationAuthenticating)
+      return;
+   answer(driver, kManagementAuthentication, 0, 2, 0);
+   if (station == kStationAssociating)
+      return;
+   answer(driver, kManagementAssociationResponse, 0x0411, 0, 0xC001);
+   if (station == kStationHandshake)
+      return;
+   sendMessage1(driver, ap, 1);
+   sendMessage3(driver, ap, 2);
+}
+
+static void testJoin(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   attach(driver);
+   // When
+   IOReturn status = driver.join((const UInt8 *)"net", 3, ap.pmk, false);
+   // Then
+   expect("a join starts with a passive scan", status == kIOReturnSuccess && driver.fStation == kStationScanning && driver.fScanChannel == 1 && driver.sentCount == 0);
+   expect("a second join is refused", driver.join((const UInt8 *)"net", 3, ap.pmk, false) == kIOReturnBusy);
+   // When
+   hear(driver, "other", 2, -30, 0, 0, 0x66);
+   hear(driver, "net", 11, -70, 0, 0, 0x77);
+   hear(driver, "net", 2, -60);
+   finishScan(driver);
+   // Then
+   expect("eleven channels are scanned", driver.channelSwitches == 11);
+   expect("the strongest access point of the name is chosen", driver.fTarget.channel == 2 && driver.fTarget.bssid[5] == 0x55 && driver.fSignal == -960);
+   UInt8 *f = lastFrame(driver);
+   expect("authentication is sent", driver.sentCount == 1 && f[0] == kManagementAuthentication && f[24] == 0 && f[26] == 1);
+   // When
+   answer(driver, kManagementAuthentication, 0, 2, 0);
+   // Then
+   f = lastFrame(driver);
+   expect("association is sent with the RSN element", driver.sentCount == 2 && f[0] == 0 && f[24] == 0x11 && f[25] == 0x04 &&
+      f[28] == 0 && f[29] == 3 && !memcmp(f + 30, "net", 3) && !memcmp(f + 43, sRSNElement, 22));
+   // When
+   answer(driver, kManagementAssociationResponse, 0x0411, 0, 0xC001);
+   // Then
+   expect("it waits for the handshake", driver.fStation == kStationHandshake && driver.stubTimer.timeout == kHandshakeTimeoutMilliseconds);
+   // When
+   sendMessage1(driver, ap, 1);
+   sendMessage3(driver, ap, 2);
+   // Then
+   expect("it joins", driver.fStation == kStationJoined && driver.linkActive);
+   expect("a scan's command is refused while joined", driver.join((const UInt8 *)"net", 3, ap.pmk, false) == kIOReturnBusy && driver.burst(2) == kIOReturnBusy);
+   // When
+   driver.leave("test");
+   // Then
+   expect("leaving sends a deauthentication, forgets the key and stops", lastFrame(driver)[0] == kManagementDeauthentication && !driver.fHasPMK &&
+      !driver.fPMK[5] && driver.fStation == kStationIdle && !driver.linkActive && !driver.fWirelessOn && !driver.stubTimer.armed && !driver.fKeep);
+}
+
+static void testJoinFailures(void)
+{
+   for (int keep = 0; keep < 2; keep++) {
+      for (int kind = 0; kind < 6; kind++) {
+         // Given
+         OpenBCM43 driver;
+         AccessPoint ap;
+         attach(driver);
+         driver.join((const UInt8 *)"net", 3, ap.pmk, keep != 0);
+         // When
+         if (kind == 0)
+            finishScan(driver);
+         else if (kind == 1) {
+            driver.transmitFails = true;
+            reach(driver, ap, kStationAuthenticating, false);
+         } else if (kind == 2) {
+            reach(driver, ap, kStationAuthenticating, false);
+            for (int i = 0; i < 4; i++)
+               driver.stationStep();
+         } else if (kind == 3) {
+            reach(driver, ap, kStationAuthenticating, false);
+            answer(driver, kManagementAuthentication, 0, 2, 13);
+         } else if (kind == 4) {
+            reach(driver, ap, kStationAssociating, false);
+            answer(driver, kManagementAssociationResponse, 0x0411, 17, 0);
+         } else {
+            reach(driver, ap, kStationHandshake, false);
+            driver.stationStep();
+         }
+         // Then
+         static const char *names[6] = { "a network that is not heard", "a burst that is refused", "no answer", "authentication refused",
+            "association refused", "no message 1" };
+         if (keep)
+            expect(names[kind], driver.fStation == kStationWaiting && driver.fHasPMK && driver.stubTimer.armed && driver.stubTimer.timeout == 2000 && !driver.fWirelessOn);
+         else
+            expect(names[kind], driver.fStation == kStationIdle && !driver.fHasPMK && !driver.stubTimer.armed && !driver.fWirelessOn);
+         if (kind == 2)
+            expect("four tries are made", driver.sentCount == 4);
+         if (kind <= 1)
+            expect("nothing is sent", driver.sentCount == 0);
+      }
+   }
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   attach(driver);
+   driver.powerFails = true;
+   // When
+   IOReturn status = driver.join((const UInt8 *)"net", 3, ap.pmk, true);
+   // Then
+   expect("a chip that does not start ends the join", status == kIOReturnIOError && driver.fStation == kStationIdle && !driver.fHasPMK);
+   expect("an empty name is refused", driver.join((const UInt8 *)"", 0, ap.pmk, false) == kIOReturnBadArgument);
+   driver.fEnabled = false;
+   expect("an interface that is down is refused", driver.join((const UInt8 *)"net", 3, ap.pmk, false) == kIOReturnNotReady);
+}
+
+static void testRejoin(void)
+{
+   for (int kind = 0; kind < 3; kind++) {
+      // Given
+      OpenBCM43 driver;
+      AccessPoint ap;
+      attach(driver);
+      reach(driver, ap, kStationJoined, true);
+      driver.fTransmitPN = 500;
+      UInt32 sent = driver.sentCount;
+      expect("joined before the loss", driver.fStation == kStationJoined);
+      // When
+      if (kind == 0) {
+         answer(driver, kManagementDeauthentication, 6, 0, 0);
+         expect("nothing is sent back to the access point", driver.sentCount == sent);
+      } else if (kind == 1)
+         answer(driver, kManagementDisassociation, 4, 0, 0);
+      else
+         for (UInt32 i = 0; i < kBeaconLossSeconds; i++)
+            driver.stationStep();
+      // Then
+      expect("a loss ends the link and keeps the key", driver.fStation == kStationWaiting && !driver.linkActive && driver.fHasPMK &&
+         driver.fPMK[5] == ap.pmk[5] && !driver.fPairwiseInstalled && !driver.fPTKReady && !driver.fWirelessOn);
+      expect("it waits two seconds", driver.stubTimer.armed && driver.stubTimer.timeout == 2000 && driver.fLosses == 1);
+      // When
+      driver.stationStep();
+      // Then
+      expect("it scans again", driver.fStation == kStationScanning && driver.fScanChannel == 1);
+      // When
+      for (int i = 0; i < 32; i++)
+         ap.aNonce[i] += 3;
+      reach(driver, ap, kStationJoined, false);
+      // Then
+      expect("it joins again with new keys", driver.fStation == kStationJoined && driver.linkActive && driver.fJoins == 2 && driver.fTransmitPN <= 1);
+   }
+}
+
+static void testWaiting(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   attach(driver);
+   reach(driver, ap, kStationJoined, true);
+   answer(driver, kManagementDeauthentication, 6, 0, 0);
+   // When
+   UInt32 waits[8];
+   for (int i = 0; i < 8; i++) {
+      waits[i] = driver.stubTimer.timeout / 1000;
+      driver.stationStep();
+      finishScan(driver);
+   }
+   // Then
+   expect("the wait doubles up to a minute", waits[0] == 2 && waits[1] == 4 && waits[2] == 8 && waits[3] == 16 && waits[4] == 32 && waits[5] == 60 && waits[6] == 60);
+   expect("it never gives up", driver.fStation == kStationWaiting && driver.fHasPMK && driver.fLosses == 1);
+   // When
+   unsigned lines = gLogLines;
+   for (int i = 0; i < 100; i++) {
+      driver.stationStep();
+      finishScan(driver);
+   }
+   // Then
+   expect("a network that stays away fills no log", gLogLines == lines && driver.fStation == kStationWaiting);
+   // When
+   driver.stationStep();
+   reach(driver, ap, kStationJoined, false);
+   driver.stationStep();
+   answer(driver, kManagementDeauthentication, 6, 0, 0);
+   // Then
+   expect("a join that does not last keeps the long wait", driver.fStation == kStationWaiting && driver.stubTimer.timeout == 60000);
+   // When
+   driver.stationStep();
+   reach(driver, ap, kStationJoined, false);
+   for (UInt32 i = 0; i <= kSettledSeconds; i++) {
+      hear(driver, "net", 2, -60);
+      driver.stationStep();
+   }
+   answer(driver, kManagementDeauthentication, 6, 0, 0);
+   // Then
+   expect("one that lasts makes it short again", driver.stubTimer.timeout == 2000);
+   // When
+   driver.leave("test");
+   // Then
+   expect("leaving ends the wait", driver.fStation == kStationIdle && !driver.stubTimer.armed && !driver.fHasPMK);
+   // When
+   UInt32 starts = driver.powerUps;
+   driver.stationStep();
+   // Then
+   expect("nothing starts after it", driver.fStation == kStationIdle && driver.powerUps == starts);
+
+   // Given
+   OpenBCM43 other;
+   attach(other);
+   reach(other, ap, kStationJoined, true);
+   // When
+   other.fEnabled = false;
+   other.lose("interface down");
+   // Then
+   expect("an interface that is down waits without a timer", other.fStation == kStationWaiting && !other.stubTimer.armed && other.fHasPMK);
+   // When
+   starts = other.powerUps;
+   other.stationStep();
+   // Then
+   expect("and starts nothing", other.fStation == kStationWaiting && other.powerUps == starts);
+}
+
+static void testMonitor(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   attach(driver);
+   reach(driver, ap, kStationJoined, true);
+   // When
+   for (int i = 0; i < 60; i++) {
+      if (i % kBeaconLossSeconds == 0)
+         hear(driver, "net", 2, -50);
+      driver.stationStep();
+   }
+   // Then
+   expect("a few beacons keep it joined", driver.fStation == kStationJoined && driver.published > 50);
+   expect("the signal follows the beacons", driver.fSignal / 16 > -60 && driver.fSignal / 16 < -49);
+   // When
+   UInt32 beacons = driver.fTargetBeacons;
+   hear(driver, "net", 2, -20, 0, 0, 0x99);
+   // Then
+   expect("another access point's beacons do not count", driver.fTargetBeacons == beacons);
+   // When
+   driver.fTransmitErrors = 5;
+   for (UInt32 i = 0; i < kTransmitErrorSeconds; i++) {
+      hear(driver, "net", 2, -50);
+      driver.stationStep();
+   }
+   // Then
+   expect("old transmit errors are forgotten", driver.fTransmitErrors == 0);
+   // When
+   driver.fTransmitReady = false;
+   driver.fTransmitBarred = true;
+   UInt32 sent = driver.sentCount;
+   driver.stationStep();
+   // Then
+   expect("transmission turned off ends it for good", driver.fStation == kStationIdle && !driver.fHasPMK && driver.sentCount == sent && !driver.stubTimer.armed);
+
+   // Given
+   OpenBCM43 other;
+   attach(other);
+   reach(other, ap, kStationJoined, true);
+   // When
+   other.fTransmitBarred = true;
+   answer(other, kManagementDeauthentication, 6, 0, 0);
+   // Then
+   expect("a barred transmitter never joins again by itself", other.fStation == kStationIdle && !other.stubTimer.armed);
+   // When
+   IOReturn status = other.join((const UInt8 *)"net", 3, ap.pmk, false);
+   // Then
+   expect("a new join lifts the bar", status == kIOReturnSuccess && !other.fTransmitBarred);
+}
+
+static void testCountry(void)
+{
+   static const UInt8 europe[6] = { 'C', 'H', ' ', 1, 13, 20 }, low[6] = { 'X', 'X', ' ', 1, 13, 5 },
+      upper[6] = { 'X', 'X', ' ', 5, 7, 20 }, split[12] = { 'X', 'X', ' ', 36, 4, 23, 1, 1, 20, 2, 4, 7 },
+      first[6] = { 'X', 'X', ' ', 1, 1, 20 }, odd[9] = { 'X', 'X', ' ', 201, 1, 1, 1, 11, 30 };
+   static const struct { const char *name; const UInt8 *element; UInt32 bytes; bool joins; SInt32 limit; } sCases[] = {
+      { "no country element", 0, 0, true, 40 }, { "a country with 20 dBm", europe, 6, true, 40 }, { "a country with 5 dBm", low, 6, true, 20 },
+      { "a country without the channel", upper, 6, false, 0 }, { "a country with several ranges", split, 12, true, 28 },
+      { "a country with an extension triplet", odd, 9, true, 40 }, { "an element that is cut", europe, 5, true, 40 },
+      { "a range that ends before the channel", first, 6, false, 0 } };
+   for (UInt32 i = 0; i < sizeof(sCases) / sizeof(sCases[0]); i++) {
+      // Given
+      OpenBCM43 driver;
+      AccessPoint ap;
+      attach(driver);
+      driver.join((const UInt8 *)"net", 3, ap.pmk, false);
+      // When
+      hear(driver, "net", 2, -60, sCases[i].element, sCases[i].bytes);
+      finishScan(driver);
+      // Then
+      expect(sCases[i].name, (driver.fStation == kStationAuthenticating) == sCases[i].joins && (!sCases[i].joins || driver.fPowerLimit == sCases[i].limit) &&
+         driver.sentCount == (sCases[i].joins ? 1u : 0u));
+   }
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   attach(driver);
+   driver.fSPROM.maxPower = 12;
+   driver.join((const UInt8 *)"net", 3, ap.pmk, false);
+   // When
+   hear(driver, "net", 2, -60, europe, 6);
+   finishScan(driver);
+   // Then
+   expect("the SPROM's limit holds", driver.fPowerLimit == 12);
+   for (int kind = 0; kind < 2; kind++) {
+      // Given
+      OpenBCM43 other;
+      attach(other);
+      other.join((const UInt8 *)"net", 3, ap.pmk, false);
+      // When
+      hear(other, "net", kind ? 2 : 13, -60, europe, 6, 0x55, kind == 0);
+      finishScan(other);
+      // Then
+      expect(kind ? "a network without WPA2 is refused" : "channel 13 is refused", other.fStation == kStationIdle && other.sentCount == 0);
+   }
+}
+
+static void testBadBeacons(void)
+{
+   for (int kind = 0; kind < 5; kind++) {
+      // Given
+      OpenBCM43 driver;
+      UInt8 frame[512];
+      attach(driver);
+      UInt32 bytes = beaconFrame(frame, sAP, kind == 0 ? "0123456789012345678901234567890123456789" : "net", 2, 0, 0);
+      if (kind == 2)
+         bytes--;
+      else if (kind == 3)
+         bytes = 36 + 5 + 2;
+      else if (kind == 4)
+         bytes = 30;
+      // When
+      UInt8 *copy = (UInt8 *)malloc(bytes);
+      memcpy(copy, frame, bytes);
+      driver.handleFrame(copy, bytes, -50);
+      free(copy);
+      // Then
+      static const char *names[5] = { "a long name is refused", "a good beacon is recorded", "a cut beacon is refused",
+         "a beacon cut after an element's length is refused", "a short beacon is refused" };
+      expect(names[kind], driver.fNetworks == (kind == 1 ? 1u : 0u) && driver.fMalformed == (kind == 1 ? 0u : 1u) && driver.fRecorded[0].used == (kind == 1));
+   }
+}
+
+static void testSignal(void)
+{
+   static const struct { UInt8 raw; UInt16 status0, status3; SInt32 signal; } sCases[] = {
+      { 31, 0, 0, -57 }, { 63, 0, 0, -25 }, { 0, 0, 0, -88 }, { 200, 0, 0, -25 }, { 31, 0, 0x400, -32 },
+      { 0xC0, 1, 0, -76 }, { 0xC0, 1, 0x400, -48 }, { 10, 1, 0, 8 } };
+   for (UInt32 i = 0; i < sizeof(sCases) / sizeof(sCases[0]); i++) {
+      // Given
+      UInt8 buffer[32];
+      memset(buffer, 0, sizeof(buffer));
+      buffer[6] = sCases[i].raw;
+      OSWriteLittleInt16(buffer, 4, sCases[i].status0);
+      OSWriteLittleInt16(buffer, 10, sCases[i].status3);
+      // When
+      SInt32 signal = OpenBCM43::signalOf(buffer);
+      // Then
+      expect("the signal is bwn's", signal == sCases[i].signal);
+   }
+}
+
+static void testRates(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attach(driver);
+   driver.resetRates();
+   // When
+   for (int i = 0; i < 13; i++)
+      driver.learnRate(true, 1);
+   // Then
+   expect("the rate goes up", driver.fRateStep == 2);
+   // When
+   for (int i = 0; i < 3; i++)
+      driver.learnRate(false, 7);
+   // Then
+   expect("the rate goes down", driver.fRateStep == 1);
+}
+
+static void testNoise(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   UInt8 frame[600];
+   UInt32 seed = 12345;
+   attach(driver);
+   reach(driver, ap, kStationJoined, true);
+   // When
+   for (int i = 0; i < 200000; i++) {
+      UInt32 bytes = 24 + (seed >> 8) % 500;
+      for (UInt32 j = 0; j < bytes; j++) {
+         seed = seed * 1103515245 + 12345;
+         frame[j] = seed >> 16;
+      }
+      static const UInt8 types[8] = { 0x80, 0x80, 0xB0, 0x10, 0x08, 0x08, 0x88, 0x40 };
+      frame[0] = types[(seed >> 5) & 7];
+      frame[1] = (frame[1] & 0x48) | 2;
+      memcpy(frame + 4, sSelf, 6);
+      memcpy(frame + 10, sAP, 6);
+      UInt8 *copy = (UInt8 *)malloc(bytes);
+      memcpy(copy, frame, bytes);
+      driver.handleFrame(copy, bytes, -50);
+      free(copy);
+   }
+   // Then
+   expect("random frames change nothing", driver.fStation == kStationJoined && driver.fPairwiseInstalled && driver.stubInterface.packets == 0);
 }
 
 int main(void)
 {
    cryptoInit();
-   // Given
-   OpenBCM43 driver;
-   AccessPoint ap;
-   setup(driver, ap);
-   UInt8 eapol[1024], wrapped[512], frame[2400];
-   handshake(driver, ap);
-
-   // When the access point resends message 3 with a new replay counter
-   UInt32 links = driver.linkChanges, sent = driver.sentCount;
-   driver.fTransmitPN = 77;
-   driver.fReceivePN = 55;
-   ap.replay = 3;
-   UInt32 bytes = keyData(ap, wrapped, driver.fTarget.rsn, 20, true);
-   UInt32 n = keyFrame(ap, eapol, 0x13CA, ap.aNonce, wrapped, bytes);
-   driver.takeEAPOL(eapol, n, false);
-   // Then
-   expect("resent message 3 is answered", driver.sentCount == sent + 1);
-   expect("packet numbers are not reset", driver.fTransmitPN == 77 && driver.fReceivePN == 55);
-   expect("the link does not flap", driver.linkChanges == links);
-
-   // When a replayed message 3 comes back
-   sent = driver.sentCount;
-   driver.takeEAPOL(eapol, n, false);
-   // Then
-   expect("replayed message 3 is not answered", driver.sentCount == sent && driver.fTransmitPN == 77);
-
-   // When a plain message 1 comes after the keys
-   ap.replay = 9;
-   n = keyFrame(ap, eapol, 0x008A, ap.aNonce, 0, 0, 0, false);
-   driver.takeEAPOL(eapol, n, false);
-   // Then
-   expect("plain message 1 cannot restart it", driver.fPairwiseInstalled && driver.fStation == kStationJoined && driver.leaves == 0);
-
-   // When a group rekey comes encrypted
-   for (int i = 0; i < 16; i++)
-      ap.gtk[i] = 0x30 + i;
-   ap.gtkIndex = 2;
-   ap.replay = 10;
-   bytes = keyData(ap, wrapped, 0, 0, true);
-   n = keyFrame(ap, eapol, 0x1382, 0, wrapped, bytes, 0x123456);
-   driver.takeEAPOL(eapol, n, true);
-   // Then
-   expect("group rekey", driver.fRekeys == 1 && driver.fGroupValid[2] && !memcmp(driver.fGroupBytes[2], ap.gtk, 16) && driver.fGroupPN[2] == 0x123456);
-   expect("group reply is encrypted", (lastFrame(driver)[1] & 0x40) != 0);
-   // When it comes in the clear
-   ap.replay = 11;
-   n = keyFrame(ap, eapol, 0x1382, 0, wrapped, bytes);
-   sent = driver.sentCount;
-   driver.takeEAPOL(eapol, n, false);
-   // Then
-   expect("plain group rekey is refused", driver.fRekeys == 1 && driver.sentCount == sent);
-   // When the GTK is the same again
-   ap.replay = 12;
-   n = keyFrame(ap, eapol, 0x1382, 0, wrapped, bytes, 0);
-   driver.fGroupPN[2] = 999;
-   driver.takeEAPOL(eapol, n, true);
-   // Then
-   expect("the same group key keeps its packet number", driver.fGroupPN[2] == 999);
-
-   // Given a wrong MIC
-   {
-      OpenBCM43 d;
-      AccessPoint a;
-      setup(d, a);
-      a.replay = 1;
-      n = keyFrame(a, eapol, 0x008A, a.aNonce, 0, 0, 0, false);
-      d.takeEAPOL(eapol, n, false);
-      a.replay = 2;
-      cryptoPTK(a.pmk, sAP, sSelf, a.aNonce, d.fSNonce, a.ptk);
-      bytes = keyData(a, wrapped, d.fTarget.rsn, 20, true);
-      n = keyFrame(a, eapol, 0x13CA, a.aNonce, wrapped, bytes);
-      eapol[4 + kKeyMICOffset] ^= 1;
-      sent = d.sentCount;
-      // When
-      d.takeEAPOL(eapol, n, false);
-      // Then
-      expect("wrong MIC is refused", d.sentCount == sent && !d.fPairwiseInstalled);
-      eapol[4 + kKeyMICOffset] ^= 1;
-      UInt8 other[20];
-      memcpy(other, d.fTarget.rsn, 20);
-      other[14] ^= 1;
-      bytes = keyData(a, wrapped, other, 20, true);
-      n = keyFrame(a, eapol, 0x13CA, a.aNonce, wrapped, bytes);
-      d.takeEAPOL(eapol, n, false);
-      expect("a different RSN element is refused", !d.fPairwiseInstalled && d.leaves == 1);
-      bytes = keyData(a, wrapped, d.fTarget.rsn, 20, false);
-      n = keyFrame(a, eapol, 0x13CA, a.aNonce, wrapped, bytes);
-      d.takeEAPOL(eapol, n, false);
-      expect("no group key is refused", !d.fPairwiseInstalled);
-      UInt8 bad[32];
-      memcpy(bad, a.aNonce, 32);
-      bad[0] ^= 1;
-      bytes = keyData(a, wrapped, d.fTarget.rsn, 20, true);
-      n = keyFrame(a, eapol, 0x13CA, bad, wrapped, bytes);
-      d.takeEAPOL(eapol, n, false);
-      expect("a different nonce is refused", !d.fPairwiseInstalled);
-      n = keyFrame(a, eapol, 0x038A, a.aNonce, wrapped, bytes);
-      sent = d.sentCount;
-      d.takeEAPOL(eapol, n, false);
-      expect("message 3 without the secure and install bits is refused", d.sentCount == sent && !d.fPairwiseInstalled);
-      n = keyFrame(a, eapol, 0x13CA, a.aNonce, wrapped, bytes);
-      d.takeEAPOL(eapol, n, false);
-      expect("the right one is then accepted", d.fPairwiseInstalled && d.fStation == kStationJoined);
-   }
-   // Given message 3 before message 1
-   {
-      OpenBCM43 d;
-      AccessPoint a;
-      setup(d, a);
-      a.replay = 5;
-      bytes = keyData(a, wrapped, d.fTarget.rsn, 20, true);
-      n = keyFrame(a, eapol, 0x13CA, a.aNonce, wrapped, bytes);
-      sent = d.sentCount;
-      d.takeEAPOL(eapol, n, false);
-      expect("message 3 before message 1 is refused", d.sentCount == sent && !d.fPairwiseInstalled);
-      n = keyFrame(a, eapol, 0x008A, a.aNonce, 0, 0, 0, false);
-      d.takeEAPOL(eapol, n, false);
-      n = keyFrame(a, eapol, 0x13CA, a.aNonce, wrapped, bytes);
-      n = n > 60 ? 60 : n;
-      d.takeEAPOL(eapol, n, false);
-      expect("a truncated frame is refused", !d.fPairwiseInstalled);
-   }
-
-   // Given a message 3 forged under an all-zero key
-   {
-      OpenBCM43 d;
-      AccessPoint a;
-      setup(d, a);
-      memset(a.ptk, 0, sizeof(a.ptk));
-      memset(a.aNonce, 0, sizeof(a.aNonce));
-      a.replay = 5;
-      bytes = keyData(a, wrapped, d.fTarget.rsn, 20, true);
-      n = keyFrame(a, eapol, 0x13CA, a.aNonce, wrapped, bytes);
-      // When
-      d.takeEAPOL(eapol, n, false);
-      // Then
-      expect("a message 3 under an all-zero key is refused", d.sentCount == 0 && !d.fPairwiseInstalled);
-   }
-
-   // Data: transmit
-   {
-      mbuf_stub packet;
-      memset(&packet, 0, sizeof(packet));
-      static const UInt8 to[6] = { 0x01, 0x00, 0x5E, 0x00, 0x00, 0x01 };
-      memcpy(packet.bytes, to, 6);
-      memcpy(packet.bytes + 6, sSelf, 6);
-      packet.bytes[12] = 0x08;
-      packet.bytes[13] = 0x00;
-      for (int i = 0; i < 100; i++)
-         packet.bytes[14 + i] = i;
-      packet.length = 114;
-      driver.fTransmitPN = 77;
-      // When
-      UInt32 status = driver.outputPacket(&packet, 0);
-      // Then
-      UInt8 *f = lastFrame(driver);
-      expect("packet accepted", status == kIOReturnOutputSuccess);
-      expect("data header", f[0] == 0x08 && f[1] == 0x41 && !memcmp(f + 4, sAP, 6) && !memcmp(f + 10, sSelf, 6) && !memcmp(f + 16, to, 6));
-      expect("packet number in the header", f[24] == 78 && f[27] == 0x20);
-      UInt8 key[16];
-      memcpy(key, ap.ptk + 32, 16);
-      CryptoAES aes;
-      UInt8 aad[32], nonce[13], mic[8];
-      cryptoAESKey(&aes, key);
-      UInt32 aadBytes = cryptoCCMPAAD(f, 24, aad, nonce, 78);
-      memcpy(mic, f + 24 + 8 + 108, 8);
-      expect("data decrypts", cryptoCCMDecrypt(&aes, nonce, aad, aadBytes, f + 32, 108, mic));
-      expect("SNAP and payload", !memcmp(f + 32, "\xaa\xaa\x03\0\0\0\x08\0", 8) && f[40] == 0 && f[41] == 1 && f[139] == 99);
-      driver.fStation = kStationAssociating;
-      expect("not joined drops", driver.outputPacket(&packet, 0) == kIOReturnOutputDropped);
-      driver.fStation = kStationJoined;
-      driver.fTransmitBusy[driver.fTransmitNext] = true;
-      expect("full ring stalls", driver.outputPacket(&packet, 0) == kIOReturnOutputStall && driver.fOutputStalled);
-      driver.fTransmitBusy[driver.fTransmitNext] = false;
-   }
-
-   // Data: receive
-   {
-      UInt8 payload[128] = { 0xAA, 0xAA, 0x03, 0, 0, 0, 0x08, 0x00 };
-      for (int i = 0; i < 60; i++)
-         payload[8 + i] = i;
-      driver.fReceivePN = 100;
-      UInt32 received = driver.stubInterface.packets;
-      // When
-      n = ccmpFrame(frame, ap.ptk + 32, 101, 0, sAP, sSelf, sAP, payload, 68, false);
-      driver.takeData(frame, n);
-      // Then
-      expect("unicast data arrives", driver.stubInterface.packets == received + 1 && driver.fReceivePN == 101);
-      expect("Ethernet header", !memcmp(driver.stubInterface.last, sSelf, 6) && !memcmp(driver.stubInterface.last + 6, sAP, 6) && driver.stubInterface.last[12] == 8 && driver.stubInterface.lastBytes == 74);
-      n = ccmpFrame(frame, ap.ptk + 32, 101, 0, sAP, sSelf, sAP, payload, 68, false);
-      driver.takeData(frame, n);
-      expect("replayed data is dropped", driver.stubInterface.packets == received + 1 && driver.fReplays == 1);
-      n = ccmpFrame(frame, ap.ptk + 32, 102, 0, sAP, sSelf, sAP, payload, 68, false);
-      frame[40] ^= 1;
-      driver.takeData(frame, n);
-      expect("altered data is dropped and the number not taken", driver.stubInterface.packets == received + 1 && driver.fReceivePN == 101 && driver.fDecryptErrors >= 1);
-      n = ccmpFrame(frame, ap.ptk + 32, 102, 0, sAP, sSelf, sAP, payload, 68, false);
-      driver.takeData(frame, n);
-      expect("the good one is accepted", driver.stubInterface.packets == received + 2);
-      static const UInt8 all[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
-      driver.fGroupPN[2] = 5;
-      UInt8 gtk[16];
-      memcpy(gtk, ap.gtk, 16);
-      n = ccmpFrame(frame, gtk, 6, 2, sAP, all, sAP, payload, 68, true);
-      driver.takeData(frame, n);
-      expect("group data arrives", driver.stubInterface.packets == received + 3 && driver.fGroupPN[2] == 6);
-      n = ccmpFrame(frame, gtk, 7, 3, sAP, all, sAP, payload, 68, true);
-      driver.takeData(frame, n);
-      expect("unknown group key index is refused", driver.stubInterface.packets == received + 3);
-      n = ccmpFrame(frame, ap.ptk + 32, 500, 1, sAP, sSelf, sAP, payload, 68, false);
-      driver.takeData(frame, n);
-      expect("unicast with a group index is refused", driver.stubInterface.packets == received + 3);
-      n = ccmpFrame(frame, gtk, 8, 2, sAP, all, sSelf, payload, 68, true);
-      driver.takeData(frame, n);
-      expect("our own echo is dropped", driver.stubInterface.packets == received + 3);
-      n = ccmpFrame(frame, ap.ptk + 32, 103, 0, sAP, sSelf, sAP, payload, 68, false);
-      frame[1] &= ~0x40;
-      memmove(frame + 24, payload, 68);
-      driver.takeData(frame, 24 + 68);
-      expect("plaintext data is dropped", driver.stubInterface.packets == received + 3 && driver.fPlaintextDropped >= 1);
-      memset(frame, 0, 100);
-      driver.takeData(frame, 10);
-      driver.takeData(frame, 24);
-      expect("short frames do not matter", driver.stubInterface.packets == received + 3);
-   }
-
-   // Rates
-   driver.resetRates();
-   for (int i = 0; i < 13; i++)
-      driver.learnRate(true, 1);
-   expect("rate goes up", driver.fRateStep == 2);
-   for (int i = 0; i < 3; i++)
-      driver.learnRate(false, 7);
-   expect("rate goes down", driver.fRateStep == 1);
-
+   testHandshake();
+   testRepeatedMessages();
+   testGroupKeys();
+   testBadMessages();
+   testTransmit();
+   testReceive();
+   testReplays();
+   testJoin();
+   testJoinFailures();
+   testRejoin();
+   testWaiting();
+   testMonitor();
+   testCountry();
+   testBadBeacons();
+   testSignal();
+   testRates();
+   testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;
 }

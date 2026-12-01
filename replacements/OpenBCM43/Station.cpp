@@ -9,13 +9,19 @@ const UInt8 sRSNElement[22] = { kElementRSN, 20, 1, 0, 0x00, 0x0F, 0xAC, 4, 1, 0
    1, 0, 0x00, 0x0F, 0xAC, 2, 0, 0 };
 static const UInt8 sRates[10] = { kElementRates, 8, 0x82, 0x84, 0x8B, 0x96, 12, 18, 24, 36 };
 static const UInt8 sExtendedRates[6] = { kElementExtendedRates, 4, 48, 72, 96, 108 };
-static const char *sStates[] = { "idle", "scanning", "authenticating", "associating", "handshake", "joined" };
+static const char *sStates[] = { "idle", "waiting", "scanning", "authenticating", "associating", "handshake", "joined" };
+
+bool OpenBCM43::waitsLong(void)
+{
+   return fKeep && fWaitSeconds >= kLongestWaitSeconds;
+}
 
 void OpenBCM43::setState(UInt32 state)
 {
    fStation = state;
    setProperty("State", sStates[state]);
-   IOLog("OpenBCM43: %s\n", sStates[state]);
+   if (!waitsLong() || (state != kStationWaiting && state != kStationScanning))
+      IOLog("OpenBCM43: %s\n", sStates[state]);
 }
 
 void OpenBCM43::parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon)
@@ -42,7 +48,27 @@ void OpenBCM43::parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *b
    }
 }
 
-IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length, const UInt8 *key)
+void OpenBCM43::parseCountry(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon)
+{
+   beacon->country = length >= 6;
+   for (UInt32 offset = 3; offset + 3 <= length; offset += 3) {
+      UInt32 first = element[offset], channels = element[offset + 1];
+      if (beacon->channel < first || beacon->channel >= first + channels)
+         continue;
+      beacon->allowed = true;
+      beacon->powerLimit = (SInt32)element[offset + 2] * 4;
+   }
+}
+
+void OpenBCM43::clearCounters(void)
+{
+   fTransmitQueued = fTransmitReports = fTransmitAcked = fTransmitTries = fTransmitRefused = fTransmitStrange = fPowerSamples = 0;
+   fRekeys = fDataSent = fDataReceived = fDecryptErrors = fReplays = fPlaintextDropped = 0;
+   fDuplicates = fRetryDuplicates = fOutOfOrder = fGroupReplays = fMissing = 0;
+   fJoins = fLosses = fReceiveErrors = 0;
+}
+
+IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length, const UInt8 *key, bool keep)
 {
    if (!fEnabled || !fMicrocode)
       return kIOReturnNotReady;
@@ -52,27 +78,74 @@ IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length, const UInt8 *key)
       return kIOReturnBadArgument;
    bcopy(name, fName, length);
    fNameLength = length;
-   fTransmitQueued = fTransmitAcked = fTransmitTries = fTransmitRefused = fTransmitStrange = fPowerSamples = 0;
-   fMessages = 0;
-   fRekeys = fDataSent = fDataReceived = fDecryptErrors = fReplays = fPlaintextDropped = 0;
+   clearCounters();
    forgetKeys();
    if (key) {
       bcopy(key, fPMK, sizeof(fPMK));
       fHasPMK = true;
    }
+   fKeep = keep;
+   fWaitSeconds = kFirstWaitSeconds;
+   fTransmitBarred = false;
+   publishStatistics();
+   if (startJoin())
+      return kIOReturnSuccess;
+   leave("the chip does not start");
+   return kIOReturnIOError;
+}
+
+bool OpenBCM43::startJoin(void)
+{
+   forgetSession();
    resetRates();
+   fMessages = 0;
+   fSignal = 0;
    tearDown();
    fTransmitWanted = false;
-   if (!powerUp())
-      return kIOReturnIOError;
    setState(kStationScanning);
-   return startScan();
+   return powerUp() && startScan() == kIOReturnSuccess;
 }
 
 void OpenBCM43::leave(const char *why)
 {
    if (fStation == kStationIdle)
       return;
+   endAssociation(why);
+   fKeep = false;
+   forgetKeys();
+   setState(kStationIdle);
+}
+
+void OpenBCM43::lose(const char *why)
+{
+   if (fStation == kStationIdle)
+      return;
+   if (!fKeep || fTransmitBarred) {
+      leave(fTransmitBarred ? "transmission is off" : why);
+      return;
+   }
+   if (fStation == kStationJoined)
+      fLosses++;
+   endAssociation(why);
+   forgetSession();
+   waitToJoin();
+}
+
+void OpenBCM43::waitToJoin(void)
+{
+   setState(kStationWaiting);
+   if (!fEnabled)
+      return;
+   if (!waitsLong())
+      IOLog("OpenBCM43: joining again in %u s\n", (unsigned)fWaitSeconds);
+   fStationTimer->setTimeoutMS(fWaitSeconds * 1000);
+   fWaitSeconds *= 2;
+   if (fWaitSeconds > kLongestWaitSeconds)
+      fWaitSeconds = kLongestWaitSeconds;
+}
+
+void OpenBCM43::endAssociation(const char *why)
+{
    if (fStation >= kStationAssociating && mayTransmit()) {
       UInt8 frame[kManagementHeaderBytes + 2];
       buildHeader(frame, kManagementDeauthentication);
@@ -81,18 +154,43 @@ void OpenBCM43::leave(const char *why)
       IOSleep(50);
       drainTransmitStatus();
    }
-   IOLog("OpenBCM43: left (%s): %u frames queued, %u reported, %u acknowledged, %u tries, %u refused, %u strange, %u power samples, last estimate %d quarter dBm at TSSI %d\n",
-      why, (unsigned)fTransmitQueued, (unsigned)fTransmitReports, (unsigned)fTransmitAcked, (unsigned)fTransmitTries,
-      (unsigned)fTransmitRefused, (unsigned)fTransmitStrange, (unsigned)fPowerSamples, (int)fLastPower, (int)fLastTSSI);
-   IOLog("OpenBCM43: %u sent, %u received, %u decryption errors, %u replays, %u in clear dropped, %u group rekeys\n",
-      (unsigned)fDataSent, (unsigned)fDataReceived, (unsigned)fDecryptErrors, (unsigned)fReplays,
-      (unsigned)fPlaintextDropped, (unsigned)fRekeys);
+   if (fStation >= kStationAuthenticating) {
+      IOLog("OpenBCM43: left (%s): %u frames queued, %u reported, %u acknowledged, %u tries, %u refused, %u strange, %u power samples, last estimate %d quarter dBm at TSSI %d\n",
+         why, (unsigned)fTransmitQueued, (unsigned)fTransmitReports, (unsigned)fTransmitAcked, (unsigned)fTransmitTries,
+         (unsigned)fTransmitRefused, (unsigned)fTransmitStrange, (unsigned)fPowerSamples, (int)fLastPower, (int)fLastTSSI);
+      IOLog("OpenBCM43: %u sent, %u received, %u decryption errors, %u replays, %u in clear dropped, %u group rekeys\n",
+         (unsigned)fDataSent, (unsigned)fDataReceived, (unsigned)fDecryptErrors, (unsigned)fReplays,
+         (unsigned)fPlaintextDropped, (unsigned)fRekeys);
+   } else if (!waitsLong()) {
+      IOLog("OpenBCM43: left (%s)\n", why);
+   }
+   publishStatistics();
    fStationTimer->cancelTimeout();
-   setLinkStatus(kIONetworkLinkValid, IONetworkMedium::getMediumWithType(fMediumDictionary, kIOMediumEthernetAuto));
-   forgetKeys();
+   if (fStation == kStationJoined)
+      setLinkStatus(kIONetworkLinkValid, IONetworkMedium::getMediumWithType(fMediumDictionary, kIOMediumEthernetAuto));
    tearDown();
    fTransmitWanted = false;
-   setState(kStationIdle);
+}
+
+void OpenBCM43::monitor(void)
+{
+   if (!fTransmitReady) {
+      leave("transmission is off");
+      return;
+   }
+   if (fTargetBeacons != fTargetBeaconsSeen) {
+      fTargetBeaconsSeen = fTargetBeacons;
+      fSilentSeconds = 0;
+   } else if (++fSilentSeconds >= kBeaconLossSeconds) {
+      lose("no beacon");
+      return;
+   }
+   if (++fJoinedSeconds >= kSettledSeconds)
+      fWaitSeconds = kFirstWaitSeconds;
+   if (fJoinedSeconds % kTransmitErrorSeconds == 0)
+      fTransmitErrors = 0;
+   publishStatistics();
+   fStationTimer->setTimeoutMS(kMonitorMilliseconds);
 }
 
 IOReturn OpenBCM43::burst(UInt32 channel)
@@ -134,23 +232,34 @@ void OpenBCM43::chooseTarget(void)
       seen = true;
       if (beacon->channel > kLastPassiveChannel || !beacon->ccmp || !beacon->psk || beacon->group != 4)
          continue;
-      if (!best || beacon->beacons > best->beacons)
+      if (beacon->country && !beacon->allowed)
+         continue;
+      if (!best || beacon->signal > best->signal)
          best = beacon;
    }
    if (!best) {
-      IOLog("OpenBCM43: %s\n", seen ? "the network is not WPA2-PSK with CCMP on channels 1 to 11" : "the network was not heard");
-      leave("no network");
+      if (!waitsLong())
+         IOLog("OpenBCM43: %s\n", seen ? "the network is not WPA2-PSK with CCMP on a channel from 1 to 11 that its country allows" : "the network was not heard");
+      lose("no network");
       return;
    }
    fTarget = *best;
+   fPowerLimit = kPowerTargetQuarterDBm;
+   if (fPowerLimit > (SInt32)fSPROM.maxPower)
+      fPowerLimit = fSPROM.maxPower;
+   if (fTarget.country && fPowerLimit > fTarget.powerLimit)
+      fPowerLimit = fTarget.powerLimit;
    tearDown();
    fTransmitWanted = true;
    fStartChannel = fTarget.channel;
    if (!powerUp()) {
-      leave("no transmission");
+      lose("no transmission");
       return;
    }
-   IOLog("OpenBCM43: network found on channel %u, %u beacons\n", fTarget.channel, (unsigned)fTarget.beacons);
+   IOLog("OpenBCM43: network found on channel %u, %u beacons, %d dBm, %s, limit %d quarter dBm\n", fTarget.channel,
+      (unsigned)fTarget.beacons, (int)fTarget.signal, fTarget.country ? "with a country" : "without a country", (int)fPowerLimit);
+   fSignal = fTarget.signal * 16;
+   fTargetBeacons = fTargetBeaconsSeen = fSilentSeconds = fJoinedSeconds = 0;
    setAddressFilter(kMACFilterSelf, fSPROM.address);
    setAddressFilter(kMACFilterBSSID, fTarget.bssid);
    for (UInt32 i = 0; i < 12; i += 4) {
@@ -171,14 +280,21 @@ void OpenBCM43::stationStep(void)
 
    if (fStation == kStationIdle || fStation == kStationScanning)
       return;
-   if (fStation == kStationJoined)
+   if (fStation == kStationWaiting) {
+      if (fEnabled && !startJoin())
+         lose("the chip does not start");
       return;
+   }
+   if (fStation == kStationJoined) {
+      monitor();
+      return;
+   }
    if (fStation == kStationHandshake) {
-      leave(fMessages ? "the handshake did not finish" : "no message 1");
+      lose(fMessages ? "the handshake did not finish" : "no message 1");
       return;
    }
    if (fTries++ >= kStationTries) {
-      leave("no answer");
+      lose("no answer");
       return;
    }
    if (fStation == kStationAuthenticating) {
@@ -235,8 +351,7 @@ void OpenBCM43::stationFrame(const UInt8 *frame, UInt32 length)
             return;
          IOLog("OpenBCM43: authentication answered, status %u\n", status);
          if (status) {
-            fStationTimer->cancelTimeout();
-            leave("authentication refused");
+            lose("authentication refused");
             return;
          }
          fTries = 0;
@@ -246,16 +361,15 @@ void OpenBCM43::stationFrame(const UInt8 *frame, UInt32 length)
          UInt16 status = OSReadLittleInt16(body, 2);
          IOLog("OpenBCM43: association answered, status %u, AID %u\n", status, OSReadLittleInt16(body, 4) & 0x3FFF);
          if (status) {
-            fStationTimer->cancelTimeout();
-            leave("association refused");
+            lose("association refused");
             return;
          }
          setState(kStationHandshake);
          fStationTimer->setTimeoutMS(kHandshakeTimeoutMilliseconds);
       } else if ((type == kManagementDeauthentication || type == kManagementDisassociation) && bytes >= 2) {
          IOLog("OpenBCM43: the access point ended it, reason %u\n", OSReadLittleInt16(body, 0));
-         fStationTimer->cancelTimeout();
-         leave("ended by the access point");
+         fTransmitReady = false;
+         lose("ended by the access point");
       }
       return;
    }

@@ -6,7 +6,6 @@
 
 enum {
    kStopTries = 10,
-   kPowerTargetQuarterDBm = 40,
    kTSSIUnset = 0x7F
 };
 
@@ -120,7 +119,7 @@ void OpenBCM43::writeTransmitDescriptor(UInt32 slot, UInt32 address, UInt32 byte
 
 bool OpenBCM43::mayTransmit(void)
 {
-   return fWirelessOn && fTransmitReady && fChannel >= 1 && fChannel <= kLastPassiveChannel;
+   return fWirelessOn && fTransmitReady && fChannel >= 1 && fChannel <= kLastPassiveChannel && fChannel == fTarget.channel;
 }
 
 bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate)
@@ -155,6 +154,7 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate)
    writeTransmitDescriptor(index * 2 + 1, address + kTransmitBodyOffset, bytes, kTransmitFrameEnd | kTransmitInterrupt);
    OSSynchronizeIO();
    fTransmitBusy[index] = true;
+   fTransmitUnicast[index] = unicast;
    fTransmitNext = (index + 1) % kTransmitFrames;
    fTransmitQueued++;
    write32(kTransmitIndex, fTransmitNext * 2 * kDMADescriptorBytes);
@@ -182,6 +182,10 @@ void OpenBCM43::drainTransmitStatus(void)
       fTransmitBusy[index] = false;
       if (status & kTransmitStatusAcked)
          fTransmitAcked++;
+      else if (fTransmitUnicast[index])
+         fNetworkStats->outputErrors++;
+      if (((status >> 12) & 0xF) > 1)
+         fNetworkStats->collisions += ((status >> 12) & 0xF) - 1;
       fTransmitTries += (status >> 12) & 0xF;
       if (fStation == kStationJoined)
          learnRate((status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
@@ -222,8 +226,9 @@ void OpenBCM43::checkPower(void)
    fLastPower = power;
    fLastTSSI = tssi;
    setProperty("Transmit Power Estimate", (UInt64)(UInt32)power, 32);
-   if (power > kPowerTargetQuarterDBm || power > (SInt32)fSPROM.maxPower) {
+   if (power > fPowerLimit) {
       IOLog("OpenBCM43: estimated power %d quarter dBm is above the limit, transmission off\n", (int)power);
       fTransmitReady = false;
+      fTransmitBarred = true;
    }
 }

@@ -127,10 +127,11 @@ bool OpenBCM43::loadMicrocode(OSData *microcode)
       IOLog("OpenBCM43: microcode revision 0x%x is too old\n", fMicrocodeRevision);
       return false;
    }
-   IOLog("OpenBCM43: microcode revision %u, patch %u, date 0x%04x, time 0x%04x, capabilities 0x%04x%s\n",
-      fMicrocodeRevision, fMicrocodePatch, date,
-      readMemory16(kMemoryShared, kSharedMicrocodeTime), readMemory16(kMemoryShared, kSharedCapabilities),
-      date == kMicrocodeDateOpen ? ", open" : "");
+   if (!waitsLong())
+      IOLog("OpenBCM43: microcode revision %u, patch %u, date 0x%04x, time 0x%04x, capabilities 0x%04x%s\n",
+         fMicrocodeRevision, fMicrocodePatch, date,
+         readMemory16(kMemoryShared, kSharedMicrocodeTime), readMemory16(kMemoryShared, kSharedCapabilities),
+         date == kMicrocodeDateOpen ? ", open" : "");
    return true;
 }
 
@@ -170,14 +171,14 @@ bool OpenBCM43::bringUp(OSData *microcode, OSData *values, OSData *bandValues)
    if (!resetWireless())
       return false;
    UInt16 phy = read16(kPHYVersion);
-   IOLog("OpenBCM43: PHY version 0x%04x\n", phy);
    write16(kRadioControl, kRadioControlID);
    UInt16 low = read16(kRadioDataLow);
    write16(kRadioControl, kRadioControlID);
    UInt32 radio = low | ((UInt32)read16(kRadioDataHigh) << 16);
-   IOLog("OpenBCM43: radio 0x%08x\n", (unsigned)radio);
+   if (!waitsLong())
+      IOLog("OpenBCM43: PHY version 0x%04x, radio 0x%08x\n", phy, (unsigned)radio);
    if (phy != kPHYVersionKnown || radio != kRadioKnown) {
-      IOLog("OpenBCM43: this PHY or radio is not handled\n");
+      IOLog("OpenBCM43: PHY 0x%04x or radio 0x%08x is not handled\n", phy, (unsigned)radio);
       return false;
    }
    write32(kMACControl, kMACIHROn | kMACSharedMemoryOn | kMACStation | kMACGMode);
@@ -287,6 +288,9 @@ void OpenBCM43::handleInterrupt(void)
    write32(kInterruptReason, cause);
    if (errors) {
       IOLog("OpenBCM43: DMA error 0x%08x, the chip is off\n", (unsigned)errors);
+      fTransmitReady = false;
+      fTransmitBarred = true;
+      leave("a DMA error");
       tearDown();
       return;
    }
@@ -295,6 +299,7 @@ void OpenBCM43::handleInterrupt(void)
       if (++fTransmitErrors >= kMaxTransmitErrors && fTransmitReady) {
          IOLog("OpenBCM43: too many transmit errors, transmission off\n");
          fTransmitReady = false;
+         fTransmitBarred = true;
       }
    }
    if (cause & kInterruptTransmitted)

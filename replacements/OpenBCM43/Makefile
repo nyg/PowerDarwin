@@ -17,10 +17,12 @@ install:
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Station.o $(SRCROOT)/Station.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Data.o $(SRCROOT)/Data.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Supplicant.o $(SRCROOT)/Supplicant.cpp
+	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Scan.o $(SRCROOT)/Scan.cpp
+	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Report.o $(SRCROOT)/Report.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/PHY.o $(SRCROOT)/PHY.cpp
 	gcc-4.0 -c $(CFLAGS) -o $(OBJROOT)/Crypto.o $(SRCROOT)/Crypto.c
 	gcc-4.0 -c $(CFLAGS) -o $(OBJROOT)/OpenBCM43_info.o $(SRCROOT)/OpenBCM43_info.c
-	g++-4.0 -arch ppc -static -nostdlib -r -o $(SYMROOT)/OpenBCM43 $(OBJROOT)/OpenBCM43.o $(OBJROOT)/Backplane.o $(OBJROOT)/MAC.o $(OBJROOT)/PHY.o $(OBJROOT)/Receive.o $(OBJROOT)/Calibration.o $(OBJROOT)/Transmit.o $(OBJROOT)/Station.o $(OBJROOT)/Data.o $(OBJROOT)/Supplicant.o $(OBJROOT)/Crypto.o $(OBJROOT)/OpenBCM43_info.o -lkmodc++ -lkmod
+	g++-4.0 -arch ppc -static -nostdlib -r -o $(SYMROOT)/OpenBCM43 $(OBJROOT)/OpenBCM43.o $(OBJROOT)/Backplane.o $(OBJROOT)/MAC.o $(OBJROOT)/PHY.o $(OBJROOT)/Receive.o $(OBJROOT)/Scan.o $(OBJROOT)/Calibration.o $(OBJROOT)/Transmit.o $(OBJROOT)/Station.o $(OBJROOT)/Data.o $(OBJROOT)/Supplicant.o $(OBJROOT)/Report.o $(OBJROOT)/Crypto.o $(OBJROOT)/OpenBCM43_info.o -lkmodc++ -lkmod
 	install -m 644 $(SRCROOT)/Info.plist $(KEXT)/Contents/Info.plist
 	install -m 755 $(SYMROOT)/OpenBCM43 $(KEXT)/Contents/MacOS/OpenBCM43
 	strip -S $(KEXT)/Contents/MacOS/OpenBCM43
@@ -29,5 +31,8 @@ install:
 	gcc-4.0 -arch ppc -Os -std=gnu99 -Wall -Werror -o $(SYMROOT)/wifi $(SRCROOT)/wifi.c $(SRCROOT)/Crypto.c -framework CoreFoundation -framework IOKit
 	install -m 755 $(SYMROOT)/wifi $(DSTROOT)/usr/sbin/wifi
 	strip $(DSTROOT)/usr/sbin/wifi
+
+	mkdir -p $(DSTROOT)/System/Library/LaunchDaemons
+	install -m 644 $(SRCROOT)/io.github.nyg.wifi.plist $(DSTROOT)/System/Library/LaunchDaemons/io.github.nyg.wifi.plist
 
 installhdrs:
