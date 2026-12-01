@@ -70,7 +70,7 @@ OpenBCM43 builds in 11 seconds with the release's `gcc` 4.0, with no warning und
 
 ### On any computer
 
-`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, with the address and undefined-behaviour sanitisers: 93 and 186 checks, with no failure. They test nothing of the chip.
+`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, with the address and undefined-behaviour sanitisers: 93 and 186 checks, with no failure. Another 29 check, against a mock chip whose engines stop or do not, the order in which the driver switches it off. They test nothing of the chip.
 
 ### In QEMU
 
