@@ -3959,6 +3959,47 @@
 			};
 			version = 106;
 		};
+		OpenBCM43 = {
+			dependencies = {
+				build = (
+					CF,
+					IOKitUser,
+					Libsystem,
+					bash,
+					cctools,
+					file_cmds,
+					gcc,
+					gcc_select,
+					gnumake,
+					libgcc,
+					shell_cmds,
+					text_cmds,
+				);
+				header = (
+					IONetworkingFamily,
+					IOPCIFamily,
+					Libc_headers,
+					Libsyscall,
+					architecture,
+					gcc,
+					xnu,
+				);
+				lib = (
+					Libsystem,
+					dyld,
+					libgcc,
+				);
+				staticlib = (
+					Csu,
+					SystemStubs,
+					xnu,
+				);
+			};
+			environment = {
+				RC_ARCHS = ppc;
+			};
+			version = 1.0;
+		};
 		OpenFWOHCI = {
 			dependencies = {
 				build = (

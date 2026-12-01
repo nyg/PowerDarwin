@@ -3,7 +3,7 @@ KERNEL_HEADERS = /System/Library/Frameworks/Kernel.framework
 CFLAGS = -arch ppc -fno-common -nostdinc -Os -g -Wall -Werror \
 	-I$(KERNEL_HEADERS)/PrivateHeaders -I$(KERNEL_HEADERS)/Headers \
 	-fno-builtin -finline -fno-keep-inline-functions -force_cpusubtype_ALL -msoft-float -mlong-branch -static \
-	-DKERNEL -DKERNEL_PRIVATE -DDRIVER_PRIVATE -DAPPLE -DNeXT
+	-DKERNEL -DKERNEL_PRIVATE -DDRIVER_PRIVATE -DAPPLE -DNeXT -D__MBUF_TRANSITION_
 CXXFLAGS = $(CFLAGS) -fno-rtti -fno-exceptions -fcheck-new -fapple-kext
 
 install:

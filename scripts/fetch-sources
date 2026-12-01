@@ -25,6 +25,8 @@ fetch() {
       github) url="https://github.com/apple-oss-distributions/$project/archive/refs/tags/$project-$version.tar.gz" ;;
       archive) url="https://web.archive.org/web/2012id_/http://www.opensource.apple.com/tarballs/$project/$project-$version.tar.gz" ;;
       darwinbuild) url="https://github.com/macosforge/darwinbuild/archive/$version.tar.gz" ;;
+      b43-tools) url="https://codeload.github.com/mbuesch/b43-tools/tar.gz/$version" ;;
+      openfwwf) url="http://netweb.ing.unibs.it/openfwwf/firmware/openfwwf-$version.tar.gz" ;;
    esac
    local download=(curl -fsSL --retry 3 -o)
    [[ $source == archive ]] && download=("$wayback_fetch")
@@ -39,7 +41,7 @@ export -f fetch
 
 source_of() {
    local project=$1 version=$2 listed
-   [[ $project == darwinbuild ]] && { echo darwinbuild; return; }
+   case $project in darwinbuild|b43-tools|openfwwf) echo "$project"; return ;; esac
    listed=$(awk -F'\t' -v p="$project" -v v="$version" '$1 == p && $2 == v { print $3 }' "$manifest")
    echo "${listed:-github}"
 }
