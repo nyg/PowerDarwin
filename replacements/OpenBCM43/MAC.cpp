@@ -298,8 +298,7 @@ void OpenBCM43::handleInterrupt(void)
       IOLog("OpenBCM43: transmit error 0x%08x\n", (unsigned)cause);
       if (++fTransmitErrors >= kMaxTransmitErrors && fTransmitReady) {
          IOLog("OpenBCM43: too many transmit errors, transmission off\n");
-         fTransmitReady = false;
-         fTransmitBarred = true;
+         barTransmission();
       }
    }
    if (cause & kInterruptTransmitted)

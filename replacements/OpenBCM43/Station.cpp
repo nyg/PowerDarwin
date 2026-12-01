@@ -63,6 +63,7 @@ void OpenBCM43::parseCountry(const UInt8 *element, UInt32 length, OpenBCM43Beaco
 void OpenBCM43::clearCounters(void)
 {
    fTransmitQueued = fTransmitReports = fTransmitAcked = fTransmitTries = fTransmitRefused = fTransmitStrange = fPowerSamples = 0;
+   fOFDMFrames = fOFDMSamples = 0;
    fRekeys = fDataSent = fDataReceived = fDecryptErrors = fReplays = fPlaintextDropped = 0;
    fDuplicates = fRetryDuplicates = fOutOfOrder = fGroupReplays = fMissing = 0;
    fJoins = fLosses = fReceiveErrors = 0;
@@ -155,9 +156,10 @@ void OpenBCM43::endAssociation(const char *why)
       drainTransmitStatus();
    }
    if (fStation >= kStationAuthenticating) {
-      IOLog("OpenBCM43: left (%s): %u frames queued, %u reported, %u acknowledged, %u tries, %u refused, %u strange, %u power samples, last estimate %d quarter dBm at TSSI %d\n",
+      IOLog("OpenBCM43: left (%s): %u frames queued, %u reported, %u acknowledged, %u tries, %u refused, %u strange, %u power samples, last estimate %d quarter dBm at TSSI %d, OFDM %u frames, %u samples, %d quarter dBm at TSSI %d\n",
          why, (unsigned)fTransmitQueued, (unsigned)fTransmitReports, (unsigned)fTransmitAcked, (unsigned)fTransmitTries,
-         (unsigned)fTransmitRefused, (unsigned)fTransmitStrange, (unsigned)fPowerSamples, (int)fLastPower, (int)fLastTSSI);
+         (unsigned)fTransmitRefused, (unsigned)fTransmitStrange, (unsigned)fPowerSamples, (int)fLastPower, (int)fLastTSSI,
+         (unsigned)fOFDMFrames, (unsigned)fOFDMSamples, (int)fOFDMPower, (int)fOFDMTSSI);
       IOLog("OpenBCM43: %u sent, %u received, %u decryption errors, %u replays, %u in clear dropped, %u group rekeys\n",
          (unsigned)fDataSent, (unsigned)fDataReceived, (unsigned)fDecryptErrors, (unsigned)fReplays,
          (unsigned)fPlaintextDropped, (unsigned)fRekeys);

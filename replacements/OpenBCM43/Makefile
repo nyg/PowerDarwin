@@ -14,6 +14,7 @@ install:
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Receive.o $(SRCROOT)/Receive.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Calibration.o $(SRCROOT)/Calibration.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Transmit.o $(SRCROOT)/Transmit.cpp
+	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Power.o $(SRCROOT)/Power.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Station.o $(SRCROOT)/Station.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Data.o $(SRCROOT)/Data.cpp
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/Supplicant.o $(SRCROOT)/Supplicant.cpp
@@ -22,7 +23,7 @@ install:
 	g++-4.0 -c $(CXXFLAGS) -o $(OBJROOT)/PHY.o $(SRCROOT)/PHY.cpp
 	gcc-4.0 -c $(CFLAGS) -o $(OBJROOT)/Crypto.o $(SRCROOT)/Crypto.c
 	gcc-4.0 -c $(CFLAGS) -o $(OBJROOT)/OpenBCM43_info.o $(SRCROOT)/OpenBCM43_info.c
-	g++-4.0 -arch ppc -static -nostdlib -r -o $(SYMROOT)/OpenBCM43 $(OBJROOT)/OpenBCM43.o $(OBJROOT)/Backplane.o $(OBJROOT)/MAC.o $(OBJROOT)/PHY.o $(OBJROOT)/Receive.o $(OBJROOT)/Scan.o $(OBJROOT)/Calibration.o $(OBJROOT)/Transmit.o $(OBJROOT)/Station.o $(OBJROOT)/Data.o $(OBJROOT)/Supplicant.o $(OBJROOT)/Report.o $(OBJROOT)/Crypto.o $(OBJROOT)/OpenBCM43_info.o -lkmodc++ -lkmod
+	g++-4.0 -arch ppc -static -nostdlib -r -o $(SYMROOT)/OpenBCM43 $(OBJROOT)/OpenBCM43.o $(OBJROOT)/Backplane.o $(OBJROOT)/MAC.o $(OBJROOT)/PHY.o $(OBJROOT)/Receive.o $(OBJROOT)/Scan.o $(OBJROOT)/Calibration.o $(OBJROOT)/Transmit.o $(OBJROOT)/Power.o $(OBJROOT)/Station.o $(OBJROOT)/Data.o $(OBJROOT)/Supplicant.o $(OBJROOT)/Report.o $(OBJROOT)/Crypto.o $(OBJROOT)/OpenBCM43_info.o -lkmodc++ -lkmod
 	install -m 644 $(SRCROOT)/Info.plist $(KEXT)/Contents/Info.plist
 	install -m 755 $(SYMROOT)/OpenBCM43 $(KEXT)/Contents/MacOS/OpenBCM43
 	strip -S $(KEXT)/Contents/MacOS/OpenBCM43

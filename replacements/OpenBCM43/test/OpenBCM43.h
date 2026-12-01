@@ -19,6 +19,7 @@ typedef int8_t SInt8;
 #include "Crypto.h"
 #include "MAC.h"
 #include "DMA.h"
+#include "PHY.h"
 #include "Transmit.h"
 #include "Station.h"
 #include "Supplicant.h"
@@ -77,7 +78,7 @@ extern const UInt8 sRSNElement[22];
 extern const UInt32 sRSNBytes;
 
 @BEACON@
-struct OpenBCM43SPROM { UInt8 address[6]; UInt8 maxPower; };
+struct OpenBCM43SPROM { UInt8 address[6]; UInt8 maxPower; UInt16 idleTSSI; };
 
 class OpenBCM43 {
 public:
@@ -86,6 +87,8 @@ public:
    UInt8 sent[16][2400];
    UInt32 sentBytes[16], sentCount, linkActive, linkChanges, powerUps, tearDowns, channelSwitches, published;
    bool powerFails, transmitFails;
+   UInt32 suspends;
+   UInt16 shared[0x80];
    IOTimerEventSource stubTimer, stubScanTimer;
    IONetworkInterface stubInterface;
    IONetworkStats stubStats;
@@ -98,7 +101,9 @@ public:
    IONetworkStats *fNetworkStats;
    void *fMediumDictionary, *fMicrocode;
    UInt32 fStation, fTries, fMessages, fWaitSeconds, fJoinedSeconds, fSilentSeconds, fTargetBeacons, fTargetBeaconsSeen, fJoins, fLosses;
-   SInt32 fSignal, fPowerLimit, fLastPower, fLastTSSI;
+   SInt32 fSignal, fPowerLimit, fLastPower, fLastTSSI, fOFDMPower, fOFDMTSSI, fPowerTable[64];
+   UInt16 fIdleTSSI;
+   UInt32 fOFDMFrames, fUnmeasured, fOFDMSamples;
    bool fKeep, fEnabled, fWirelessOn, fTransmitWanted, fTransmitReady, fTransmitBarred;
    UInt32 fStartChannel, fChannel, fScanChannel, fNameLength, fBeacons, fNetworks, fMalformed, fOtherFrames, fReceived, fReceiveErrors, fErrorsBefore, fReportsBefore;
    UInt32 fInterrupts, fStrayInterrupts, fTransmitReports, fTransmitErrors;
@@ -145,7 +150,9 @@ public:
       fScanChannel = 0;
       fTransmitReady = fWirelessOn = false;
    }
-   void suspendMAC(void) {}
+   void suspendMAC(void) { suspends++; }
+   UInt16 readMemory16(UInt32, UInt32 offset) { return shared[offset / 2]; }
+   void writeMemory16(UInt32, UInt32 offset, UInt16 value) { shared[offset / 2] = value; }
    void resumeMAC(void) {}
    void switchChannel(UInt32 channel) { fChannel = channel; channelSwitches++; }
    void setAddressFilter(UInt32, const UInt8 *) {}

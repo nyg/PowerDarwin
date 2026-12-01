@@ -5,8 +5,7 @@
 #include <libkern/OSByteOrder.h>
 
 enum {
-   kStopTries = 10,
-   kTSSIUnset = 0x7F
+   kStopTries = 10
 };
 
 static const UInt8 sCCKRates[4][2] = { { 2, 0x0A }, { 4, 0x14 }, { 11, 0x37 }, { 22, 0x6E } };
@@ -190,45 +189,5 @@ void OpenBCM43::drainTransmitStatus(void)
       if (fStation == kStationJoined)
          learnRate((status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
       checkPower();
-   }
-}
-
-bool OpenBCM43::estimatePower(SInt32 *quarterDBm, SInt32 *tssi)
-{
-   UInt16 low = readMemory16(kMemoryShared, kSharedTSSICCK), high = readMemory16(kMemoryShared, kSharedTSSICCK + 2);
-   UInt8 samples[4] = { low & 0xFF, low >> 8, high & 0xFF, high >> 8 };
-   SInt32 sum = 2;
-
-   for (UInt32 i = 0; i < 4; i++) {
-      if (samples[i] == 0 || samples[i] == kTSSIUnset)
-         return false;
-      sum += samples[i];
-   }
-   *tssi = sum / 4;
-   SInt32 index = (SInt32)fSPROM.idleTSSI - (SInt32)fIdleTSSI + *tssi;
-   if (index < 0)
-      index = 0;
-   if (index > 63)
-      index = 63;
-   *quarterDBm = fPowerTable[index];
-   return true;
-}
-
-void OpenBCM43::checkPower(void)
-{
-   SInt32 power, tssi;
-
-   if (!estimatePower(&power, &tssi))
-      return;
-   writeMemory16(kMemoryShared, kSharedTSSICCK, 0x7F7F);
-   writeMemory16(kMemoryShared, kSharedTSSICCK + 2, 0x7F7F);
-   fPowerSamples++;
-   fLastPower = power;
-   fLastTSSI = tssi;
-   setProperty("Transmit Power Estimate", (UInt64)(UInt32)power, 32);
-   if (power > fPowerLimit) {
-      IOLog("OpenBCM43: estimated power %d quarter dBm is above the limit, transmission off\n", (int)power);
-      fTransmitReady = false;
-      fTransmitBarred = true;
    }
 }

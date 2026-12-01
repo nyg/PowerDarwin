@@ -26,6 +26,9 @@ void OpenBCM43::publishStatistics(void)
    putNumber(dictionary, "Power Estimate", (UInt32)fLastPower);
    putNumber(dictionary, "Power Limit", (UInt32)fPowerLimit);
    putNumber(dictionary, "Power Samples", fPowerSamples);
+   putNumber(dictionary, "OFDM Frames", fOFDMFrames);
+   putNumber(dictionary, "OFDM Power Samples", fOFDMSamples);
+   putNumber(dictionary, "OFDM Power Estimate", (UInt32)fOFDMPower);
    putNumber(dictionary, "Joins", fJoins);
    putNumber(dictionary, "Losses", fLosses);
    putNumber(dictionary, "Seconds", fJoinedSeconds);

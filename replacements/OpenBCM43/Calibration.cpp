@@ -116,6 +116,7 @@ bool OpenBCM43::calibrateTransmit(void)
       writeMemory16(kMemoryShared, reg, 0x7F7F);
    for (UInt32 reg = kSharedTSSIOFDM; reg <= kSharedTSSIOFDM + 2; reg += 2)
       writeMemory16(kMemoryShared, reg, 0x7F7F);
+   fUnmeasured = 0;
    IOLog("OpenBCM43: %u burst on channel %u at baseband %u, radio %u: TSSI %u, idle %u in the SPROM, power table %d at 0, %d at 31, %d at 62\n",
       (unsigned)fBursts, (unsigned)fChannel, (unsigned)fBaseband, (unsigned)fRadio, fIdleTSSI, fSPROM.idleTSSI,
       (int)fPowerTable[0], (int)fPowerTable[31], (int)fPowerTable[62]);

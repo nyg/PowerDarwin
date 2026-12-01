@@ -980,6 +980,154 @@ static void testSignal(void)
    }
 }
 
+static void samples(OpenBCM43 &driver, UInt32 where, UInt8 a, UInt8 b, UInt8 c, UInt8 d)
+{
+   driver.shared[where / 2] = a | (b << 8);
+   driver.shared[where / 2 + 1] = c | (d << 8);
+}
+
+static void attachPower(OpenBCM43 &driver)
+{
+   attach(driver);
+   driver.fSPROM.idleTSSI = 62;
+   driver.fIdleTSSI = 66;
+   for (int i = 0; i < 64; i++)
+      driver.fPowerTable[i] = 100 - i * 2;
+   samples(driver, kSharedTSSICCK, 0x7F, 0x7F, 0x7F, 0x7F);
+   samples(driver, kSharedTSSIOFDM, 0x7F, 0x7F, 0x7F, 0x7F);
+   driver.fTransmitReady = driver.fWirelessOn = true;
+   driver.fPowerLimit = 40;
+}
+
+static void receiveOFDM(OpenBCM43 &driver, const UInt8 *to, bool ofdm)
+{
+   UInt8 buffer[32], frame[24];
+
+   memset(buffer, 0, sizeof(buffer));
+   memset(frame, 0, sizeof(frame));
+   OSWriteLittleInt16(buffer, 4, ofdm ? kReceiveOFDM : 0);
+   memcpy(frame + 4, to, 6);
+   driver.countOFDM(buffer, frame);
+}
+
+static void testPower(void)
+{
+   static const struct { const char *name; UInt32 where; UInt8 raw[4]; UInt16 flags; bool valid; SInt32 tssi, power; } sCases[] = {
+      { "a CCK sample is used as it is", kSharedTSSICCK, { 58, 58, 58, 58 }, 0, true, 58, 100 - 54 * 2 },
+      { "an average is rounded", kSharedTSSICCK, { 57, 58, 58, 58 }, 0, true, 58, 100 - 54 * 2 },
+      { "an unset CCK sample", kSharedTSSICCK, { 58, 58, 58, 0x7F }, 0, false, 0, 0 },
+      { "a CCK sample of zero", kSharedTSSICCK, { 58, 0, 58, 58 }, 0, false, 0, 0 },
+      { "an OFDM sample turns by 32", kSharedTSSIOFDM, { 0x5A, 0x5A, 0x5A, 0x5A }, 0, true, 58, 100 - 54 * 2 },
+      { "an OFDM sample wraps at 64", kSharedTSSIOFDM, { 26, 26, 26, 26 }, 0, true, 58, 100 - 54 * 2 },
+      { "a low OFDM sample", kSharedTSSIOFDM, { 40, 40, 40, 40 }, 0, true, 8, 100 - 4 * 2 },
+      { "an unset OFDM sample", kSharedTSSIOFDM, { 0x7F, 26, 26, 26 }, 0, false, 0, 0 },
+      { "an OFDM sample of zero", kSharedTSSIOFDM, { 26, 26, 0, 26 }, 0, false, 0, 0 },
+      { "the CCK boost takes 13 from OFDM", kSharedTSSIOFDM, { 26, 26, 26, 26 }, kHostFlagCCKBoost, true, 45, 100 - 41 * 2 },
+      { "the CCK boost stops at zero", kSharedTSSIOFDM, { 40, 40, 40, 40 }, kHostFlagCCKBoost, true, 0, 100 },
+      { "the CCK boost does not change CCK", kSharedTSSICCK, { 58, 58, 58, 58 }, kHostFlagCCKBoost, true, 58, 100 - 54 * 2 },
+      { "the index stops at zero", kSharedTSSICCK, { 1, 1, 1, 1 }, 0, true, 1, 100 },
+      { "the index stops at 63", kSharedTSSICCK, { 0x7E, 0x7E, 0x7E, 0x7E }, 0, true, 0x7E, 100 - 63 * 2 } };
+   for (UInt32 i = 0; i < sizeof(sCases) / sizeof(sCases[0]); i++) {
+      // Given
+      OpenBCM43 driver;
+      SInt32 power = 0, tssi = 0;
+      attachPower(driver);
+      samples(driver, sCases[i].where, sCases[i].raw[0], sCases[i].raw[1], sCases[i].raw[2], sCases[i].raw[3]);
+      driver.shared[kSharedHostFlagsLow / 2] = sCases[i].flags;
+      // When
+      bool valid = driver.estimatePower(sCases[i].where, &power, &tssi);
+      // Then
+      expect(sCases[i].name, valid == sCases[i].valid && (!valid || (tssi == sCases[i].tssi && power == sCases[i].power)));
+   }
+   for (int ofdm = 0; ofdm < 2; ofdm++) {
+      UInt32 where = ofdm ? kSharedTSSIOFDM : kSharedTSSICCK;
+      UInt8 strong = ofdm ? 54 : 22, weak = ofdm ? 26 : 58;
+      // Given
+      OpenBCM43 driver;
+      attachPower(driver);
+      samples(driver, where, weak, weak, weak, weak);
+      // When
+      driver.checkPower();
+      // Then
+      expect(ofdm ? "a weak OFDM estimate changes nothing" : "a weak CCK estimate changes nothing", driver.fTransmitReady && !driver.fTransmitBarred && driver.suspends == 0 &&
+         driver.shared[where / 2] == 0x7F7F && driver.shared[where / 2 + 1] == 0x7F7F && (ofdm ? driver.fOFDMSamples : driver.fPowerSamples) == 1 &&
+         (ofdm ? driver.fOFDMPower : driver.fLastPower) == -8);
+      // When
+      samples(driver, where, strong, strong, strong, strong);
+      driver.checkPower();
+      // Then
+      expect(ofdm ? "a strong OFDM estimate stops the MAC at once" : "a strong CCK estimate stops the MAC at once",
+         !driver.fTransmitReady && driver.fTransmitBarred && driver.suspends == 1);
+   }
+   // Given
+   OpenBCM43 limit;
+   attachPower(limit);
+   limit.fPowerLimit = -8;
+   samples(limit, kSharedTSSIOFDM, 26, 26, 26, 26);
+   // When
+   limit.checkPower();
+   // Then
+   expect("an estimate at the limit is allowed", limit.fTransmitReady);
+   // When
+   limit.fPowerLimit = -9;
+   samples(limit, kSharedTSSIOFDM, 26, 26, 26, 26);
+   limit.checkPower();
+   // Then
+   expect("an estimate above the limit is not", !limit.fTransmitReady);
+
+   // Given
+   OpenBCM43 driver;
+   attachPower(driver);
+   // When
+   for (UInt32 i = 0; i < kOFDMSampleFrames; i++)
+      receiveOFDM(driver, sSelf, true);
+   // Then
+   expect("OFDM frames without samples are counted", driver.fOFDMFrames == kOFDMSampleFrames && driver.fUnmeasured == kOFDMSampleFrames && driver.fTransmitReady);
+   // When
+   samples(driver, kSharedTSSIOFDM, 26, 26, 26, 26);
+   for (UInt32 i = 0; i < kOFDMSampleFrames; i++)
+      receiveOFDM(driver, sSelf, true);
+   // Then
+   expect("a sample is taken while receiving and clears the count", driver.fOFDMSamples == 1 && driver.fUnmeasured == 0 && driver.fTransmitReady);
+   // When
+   receiveOFDM(driver, sSelf, false);
+   receiveOFDM(driver, sAP, true);
+   // Then
+   expect("CCK frames and other receivers' frames do not count", driver.fOFDMFrames == 2 * kOFDMSampleFrames && driver.fUnmeasured == 0);
+   // When
+   for (UInt32 i = 0; i < kMaxUnmeasured - 1; i++)
+      receiveOFDM(driver, sSelf, true);
+   // Then
+   expect("31 unmeasured frames are allowed", driver.fTransmitReady);
+   // When
+   receiveOFDM(driver, sSelf, true);
+   // Then
+   expect("the 32nd unmeasured frame turns transmission off", !driver.fTransmitReady && driver.fTransmitBarred && driver.suspends == 1);
+   // When
+   receiveOFDM(driver, sSelf, true);
+   // Then
+   expect("nothing is counted or stopped twice", driver.suspends == 1 && driver.fUnmeasured == kMaxUnmeasured);
+
+   // Given
+   OpenBCM43 joined;
+   AccessPoint ap;
+   attach(joined);
+   reach(joined, ap, kStationJoined, true);
+   joined.fSPROM.idleTSSI = joined.fIdleTSSI = 62;
+   joined.fPowerLimit = 40;
+   for (int i = 0; i < 64; i++)
+      joined.fPowerTable[i] = 100 - i * 2;
+   samples(joined, kSharedTSSICCK, 0x7F, 0x7F, 0x7F, 0x7F);
+   samples(joined, kSharedTSSIOFDM, 52, 52, 52, 52);
+   UInt32 suspends = joined.suspends;
+   // When
+   for (UInt32 i = 0; i < kOFDMSampleFrames; i++)
+      receiveOFDM(joined, sSelf, true);
+   joined.stationStep();
+   // Then
+   expect("a strong answer ends the association for good", joined.fStation == kStationIdle && !joined.fHasPMK && !joined.stubTimer.armed && joined.suspends == suspends + 1);
+}
+
 static void testRates(void)
 {
    // Given
@@ -1046,6 +1194,7 @@ int main(void)
    testCountry();
    testBadBeacons();
    testSignal();
+   testPower();
    testRates();
    testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);

@@ -154,6 +154,11 @@ private:
    UInt32 fPowerSamples;
    SInt32 fLastPower;
    SInt32 fLastTSSI;
+   UInt32 fOFDMFrames;
+   UInt32 fUnmeasured;
+   UInt32 fOFDMSamples;
+   SInt32 fOFDMPower;
+   SInt32 fOFDMTSSI;
    UInt32 fStation;
    UInt32 fTries;
    UInt32 fMessages;
@@ -304,8 +309,11 @@ private:
    bool mayTransmit(void);
    bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate);
    void drainTransmitStatus(void);
-   bool estimatePower(SInt32 *quarterDBm, SInt32 *tssi);
+   bool estimatePower(UInt32 where, SInt32 *quarterDBm, SInt32 *tssi);
+   bool takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples);
    void checkPower(void);
+   void countOFDM(const UInt8 *buffer, const UInt8 *frame);
+   void barTransmission(void);
    void setState(UInt32 state);
    static void parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon);
    static void parseCountry(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon);

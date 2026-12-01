@@ -81,7 +81,8 @@ enum {
 enum {
    kEncoreEnable = 0x200,
    kHostFlagAntennaHelper = 0x1,
-   kHostFlagSymbolWorkaround = 0x2
+   kHostFlagSymbolWorkaround = 0x2,
+   kHostFlagCCKBoost = 0x8
 };
 
 #endif

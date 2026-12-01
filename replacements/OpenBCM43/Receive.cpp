@@ -154,5 +154,6 @@ void OpenBCM43::receiveFrame(const UInt8 *buffer)
    UInt32 headerBytes = kPLCPBytes + (status & kReceivePadding ? 2 : 0);
    if (length < headerBytes + 24 + 4)
       return;
+   countOFDM(buffer, frame);
    handleFrame(frame, length - headerBytes - 4, signalOf(buffer));
 }
