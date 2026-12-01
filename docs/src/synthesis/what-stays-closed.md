@@ -36,7 +36,7 @@ block-beta
     d["Drivers"] d1["AppleSMU, plug-ins:<br/>OpenSMU, ours"] d2["disk and SCSI drivers:<br/>Panther's"]
     space d3["AppleOnyxAudio:<br/>OpenOnyx, ours"] d4["ApplePMU:<br/>OpenPMU, ours"]
     space d5["ATI idle power:<br/>OpenRadeonPM, ours"] d6["AppleFWOHCI:<br/>OpenFWOHCI, ours"]
-    space d7["UDF, ATI acceleration,<br/>AirPort, Bluetooth stack: none"] space
+    space d7["IO80211Family, firmware:<br/>OpenBCM43, OpenFWWF"] d8["UDF, ATI acceleration,<br/>Bluetooth stack: none"]
 ```
 
 ## Drivers
@@ -54,7 +54,7 @@ block-beta
 | `AppleFWOHCI` | the FireWire controller's driver, a plug-in of IOFireWireFamily that no published source holds | no FireWire device appears | OpenFWOHCI ([D119](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d119)), with no isochronous DMA; no FireWire device tested yet |
 | `IOFWSimplePhysicalAddressSpace`, in IOFireWireFamily 344.4.0 and later | the physical address space that SBP-2 keeps its commands in; the published source file holds only a copyright line | IOFireWireFamily does not load | ours, in a patch ([D120](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d120)) |
 | `ATIRadeon9700`, and the ATI display drivers in `IONDRVSupport` | the GPU's acceleration and power management | the screen comes from the firmware's display driver; our OpenRadeonPM sets the GPU's clock gating and its link's L0s state, which keeps the GPU and the north bridge cooler at idle than under Leopard ([Step 13](../steps/step-13-gpu-idle-heat.md)) | OpenRadeonPM ([D117](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d117)) |
-| `IO80211Family` with `AppleAirPortBrcm4311` | AirPort | no Wi-Fi: the network is Ethernet | none |
+| `IO80211Family` with `AppleAirPortBrcm4311`, and the firmware it loads into the chip | AirPort | without a stand-in, no Wi-Fi: the network is Ethernet | OpenBCM43 and OpenFWWF ([D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130)), with WPA2 and a pre-shared key only ([OpenBCM43](openbcm43.md)) |
 | `IOBluetoothFamily`, with its plug-ins and `IOBluetoothHIDDriver` | Bluetooth | no pairing, and no profile but HID: the module stays in its HID mode, in which it acts as a USB keyboard and mouse, so a keyboard paired under Leopard types at the console ([Bluetooth](bluetooth.md)) | none; our `IOUSBFamily` and `IOHIDFamily` drive the module in HID mode |
 | `IOHDIXController` | the driver of disk images | no disk-image driver | none |
 | `ALF`, `AppleXsanFilter`, `TMSafetyNet`, `seatbelt` | the application firewall, Xsan, Time Machine's protection, the sandbox's policy | no firewall, no sandbox | none |
@@ -84,7 +84,7 @@ block-beta
 | DiskImages | disk images | Security's FileVault part, in SecurityFoundation, is not built | none |
 | AppleSystemInfo | reads the serial number | `pam_serialnumber`, used only by Mac OS X Server's PAM files, is not built | none ([D41](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d41)) |
 | XSEventPort | carries DirectoryService's events to the adaptive firewall | `dsPostEvent` returns 0 | DirectoryService's own switch ([D77](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d77)) |
-| Apple80211 | Wi-Fi | IPConfiguration does not read the Wi-Fi network's name | bootp's own `NO_WIRELESS` build ([D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69)) |
+| Apple80211, with its daemons | Wi-Fi: scanning, joining, keys | IPConfiguration does not read the Wi-Fi network's name; the project's `wifi` joins networks ([OpenBCM43](openbcm43.md)) | bootp's own `NO_WIRELESS` build ([D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69)) |
 
 ## Programs
 
@@ -120,14 +120,14 @@ Rule 5 lets closed tools run the build, as long as nothing of theirs reaches the
 On the iMac G5, the image is a Unix system with no graphical system: it boots, mounts its disks and USB keys, keeps time, restarts, switches off, runs its fans as quietly as Leopard, plays and records sound through `openplay`, serves SSH logins over Ethernet, compiles programs with the release's own toolchain, runs Perl, Python and Ruby, and shares a folder over SMB1. What the closed parts take away:
 
 - the graphical system and everything built on Foundation and Cocoa;
-- Wi-Fi, Bluetooth beyond a keyboard paired under Leopard ([Bluetooth](bluetooth.md)), and FireWire's audio and video streams;
+- Wi-Fi beyond WPA2 with a pre-shared key ([OpenBCM43](openbcm43.md)), Bluetooth beyond a keyboard paired under Leopard ([Bluetooth](bluetooth.md)), and FireWire's audio and video streams;
 - sleep, and graphics acceleration;
 - discs with only a UDF volume;
 - crash reports, the sandbox and the firewall;
 - DTrace, Python's Mac modules, `.dSYM` bundles, and file sharing switched on from a preference pane;
 - on a PMU Mac, sleep, the ADB keyboard, the battery and the lid, through ApplePMU.
 
-Some of these could come back as open parts, on the model of OpenSMU, OpenOnyx, OpenPMU, OpenRadeonPM and OpenFWOHCI, such as a UDF file system from FreeBSD's. [What's next](../steps/whats-next.md) says what each would take. The graphical system is not part of Darwin at all ([What Darwin is](../background/what-darwin-is.md)).
+Some of these could come back as open parts, on the model of OpenSMU, OpenOnyx, OpenPMU, OpenRadeonPM, OpenFWOHCI and OpenBCM43, such as a UDF file system from FreeBSD's. [What's next](../steps/whats-next.md) says what each would take. The graphical system is not part of Darwin at all ([What Darwin is](../background/what-darwin-is.md)).
 
 ## Where to look
 

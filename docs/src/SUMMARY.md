@@ -43,6 +43,7 @@
 - [Kinds of deviation, with worked examples](synthesis/kinds-of-deviation.md)
 - [OpenSMU](synthesis/opensmu.md)
 - [What stays closed, and why](synthesis/what-stays-closed.md)
+- [OpenBCM43: Wi-Fi](synthesis/openbcm43.md)
 - [Bluetooth: what works and what more would take](synthesis/bluetooth.md)
 
 # Reference
