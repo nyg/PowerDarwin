@@ -14,7 +14,7 @@ Wi-Fi is the trade name of IEEE 802.11, the standard for wireless local networks
 
 ## Why a new driver
 
-The iMac G5 (`PowerMac12,1`) has AirPort Extreme, a Broadcom BCM4318 (`pci14e4,4318`) on the K2's PCI bus, an 802.11b/g chip of the 2.4 GHz band. Leopard drives it with `IO80211Family` and its plug-in `AppleAirPortBrcm4311`, joins networks through the private Apple80211 framework and its daemons, and loads Broadcom's own firmware into the chip. All of it is closed, as [What stays closed](what-stays-closed.md) lists. Rule 5 keeps it off the image ([The rules](../method/rules.md)).
+The iMac G5 (`PowerMac12,1`) has AirPort Extreme, a Broadcom BCM4318 (`pci14e4,4318`) on the K2's PCI bus, an 802.11b/g chip of the 2.4 GHz band. Leopard drives it with `IO80211Family` and its plug-in `AppleAirPortBrcm4311`, joins networks through the private Apple80211 framework and its daemons, and loads Broadcom's own firmware into the chip. All of it is closed, as [What stays closed](what-stays-closed.md) lists; [Wi-Fi](wifi.md) looks at each part, and at the open code there is for the chip. Rule 5 keeps it off the image ([The rules](../method/rules.md)).
 
 The image needs three things in its place: a driver, a supplicant, and firmware for the chip's own processor. The first two are the project's own code. The third is OpenFWWF, the open firmware of the University of Brescia. The image's network path is the one [Step 3](../steps/step-3-network-and-ssh.md) built for Ethernet: OpenBCM43 hands the kernel Ethernet frames, so the kernel, `ifconfig`, configd and the DHCP client see `en1` as one more Ethernet interface.
 
@@ -126,7 +126,7 @@ OpenBCM43 is not in the driver cache (`Extensions.mkext`): kextd loads it once t
 
 ## The kext and the build
 
-`replacements/OpenBCM43/` holds the kext, the command and the launchd job, built together by one Makefile that darwinbuild runs with the compiler of [rule 4](../method/rules.md). [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist) gives it the headers of IONetworkingFamily, IOPCIFamily and xnu, and the kext links against the KPIs of Leopard's kernel and IONetworkingFamily. Apple's private headers of IONetworkingFamily name the network buffer by its old type or its new one, as `__MBUF_TRANSITION_` is defined or not: the Makefile defines it, as AppleGMACEthernet's does.
+`replacements/OpenBCM43/` holds the kext, the command and the launchd job, built together by one Makefile that darwinbuild runs with the compiler of [rule 4](../method/rules.md). [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist) gives it the headers of IONetworkingFamily, IOPCIFamily and xnu, and the kext links against the KPIs of Leopard's kernel and IONetworkingFamily. Apple's private headers of IONetworkingFamily name the network buffer by its old type or its new one, as `__MBUF_TRANSITION_` is defined or not: the Makefile defines it, as AppleGMACEthernet's `UniNEnet.h` does ([Step 15](../steps/step-15-wifi.md#the-network-buffer-has-two-types)).
 
 The tests in `test/` build the cryptography, and the station with a mock chip under it, as ordinary programs. The cryptography's 93 checks are mostly published vectors: AES from FIPS-197, SHA-1 from RFC 3174, HMAC from RFC 2202, key wrap from RFC 3394, PBKDF2 from RFC 6070, the keys and the pseudo-random function from the 802.11 standard, and the twelve CCM vectors of RFC 3610 with an eight-byte MIC. The station's 186 checks run the scan, the four-way handshake and each refusal, the reconnection, the power limits and the data path, with the address and undefined-behaviour sanitisers on. They test nothing of the chip.
 
@@ -142,19 +142,11 @@ OpenBCM43 is the project's own code under the MIT licence, with parts that follo
 
 ## What the tests showed
 
-On the iMac, in PowerDarwin, with the image on an internal partition and a WPA2 network with a pre-shared key and CCMP:
-
-- The driver loads from kextd, reads the chip, the cores and the SPROM, and attaches `en1`; the Ethernet stays `en0`. A passive scan finds the networks around. Nothing is transmitted until a join.
-- `wifi start` joins in 3 seconds and the DHCP client gets an address on `en1`. Of 100 pings of 56 bytes, 96 came back, and of 50 of 1,400 bytes, 49. A file of 10,485,760 bytes came down at 691 kB/s. 5,375 frames were sent, all acknowledged, with no error of the driver or of decryption.
-- `ifconfig en1 down` and `up`, three times: joined again after 5 seconds each.
-- Three restarts with the network joined, and the settings file in place: no hang or panic, and launchd's `wifi start` joins about 8 seconds after the kernel starts. Of 50 pings, 49, 47 and 45 came back.
-- 70 minutes at one ping per second, 14 rounds of 300: 3,988 of 4,200 answered, one join and no loss, 4,393 of 4,393 frames acknowledged, no transmit, receive or decryption error. The access point changed its group key once, and the link held.
-- The estimates were 10 quarter-decibels (2.5 dBm) for CCK throughout. For OFDM they were 10, and 14 after two of the restarts. The limit is 40 quarter-decibels.
-
-Between 3% and 8% of the pings were lost in each round. The cause is not established.
+[Step 15](../steps/step-15-wifi.md#how-it-was-proved) gives the tests and their results: the build, the tests that run on any computer, QEMU, and the iMac, where the driver joined a WPA2 network by itself at boot, three times of three, and held it for 70 minutes.
 
 ## What is not done, and not tested
 
+- `wifi join`, `wifi save` and `wifi leave` were not run on PowerDarwin: the settings file of the tests was copied onto it.
 - The loss of the network by missing beacons, and the rejoin after it, are tested in the station's program and not on PowerDarwin.
 - The decryption of a group frame with a changed group key, and more than about 75 minutes of use in one run, are not tested.
 - The power limit's reaction to a real rise in power cannot be tested without exceeding it.

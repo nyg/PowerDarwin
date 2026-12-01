@@ -4,15 +4,17 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **16.16 fixed point**: an integer whose upper 16 bits are whole units and lower 16 bits fractions, so 65,536 stands for 1 °C. OpenSMU and Apple's drivers keep temperatures in it. See [OpenSMU](../synthesis/opensmu.md).
 
-**802.11, Wi-Fi**: IEEE's standard for wireless local networks, and its trade name. The iMac G5's chip speaks 802.11b and 802.11g, in the 2.4 GHz band. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
+**802.11, Wi-Fi**: IEEE's standard for wireless local networks, and its trade name. The iMac G5's chip speaks 802.11b and 802.11g, in the 2.4 GHz band. See [Wi-Fi](../synthesis/wifi.md).
+
+**802.11 stack**: the part of an operating system that builds and reads 802.11 frames, scans, joins networks and handles their keys, such as net80211 in the BSDs. OpenBCM43 carries a station's. See [Wi-Fi](../synthesis/wifi.md).
 
 **`9A581`, `9L30`**: Apple's build numbers for Mac OS X 10.5.0 and 10.5.8. The project builds the versions of `9L30`. See [Leopard 9L30](../method/sources-and-roots.md).
 
 **ADC**: analog-to-digital converter, which turns a voltage into a number. The SMU's ADC reads the CPU diode. See [Step 7](../steps/step-7-fans.md).
 
-**AirPort, AirPort Extreme**: Apple's names for the Wi-Fi of its Macs: AirPort for the first cards, 802.11b, and AirPort Extreme for 802.11g, which on the iMac G5 is a Broadcom BCM4318. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
+**AirPort, AirPort Extreme**: Apple's names for the Wi-Fi of its Macs: AirPort for the first cards, 802.11b, and AirPort Extreme for 802.11g, which on the iMac G5 is a Broadcom BCM4318. See [Wi-Fi](../synthesis/wifi.md).
 
-**Apple80211, IO80211Family**: Leopard's closed Wi-Fi framework for programs, and its closed kernel family for Wi-Fi drivers. OpenBCM43 and the command `wifi` take their place on the image. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
+**Apple80211, IO80211Family**: Leopard's closed Wi-Fi framework for programs, and its closed kernel family for Wi-Fi drivers, whose headers Apple published in `Kernel.framework` under the APSL 1.1. OpenBCM43 and the command `wifi` take their place on the image. See [Wi-Fi](../synthesis/wifi.md).
 
 **AppleFWOHCI**: Apple's driver of the FireWire controller, a plug-in of IOFireWireFamily that no published source holds. Without it, or our OpenFWOHCI in its place, no FireWire device appears. See [Step 9](../steps/step-9-disks-and-devices.md) and [Step 12](../steps/step-12-firewire.md).
 
@@ -34,6 +36,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **APSL**: the Apple Public Source License 2.0, the licence of most of Darwin's projects. See [What Darwin is](../background/what-darwin-is.md).
 
+**AR9271**: an Atheros Wi-Fi chip of USB adapters, whose firmware Qualcomm Atheros published as source, `open-ath9k-htc-firmware`. See [Wi-Fi](../synthesis/wifi.md).
+
 **`asr`**: Apple Software Restore, Leopard's tool that copies a disk image onto a partition. See [How testing is done](../method/testing.md).
 
 **ASPM, L0s, L1**: Active State Power Management, by which each end of a PCI Express link puts its transmitter into a low-power state while it has nothing to send: L0s, left within a fraction of a microsecond, or the deeper L1. Software turns it on in each end's Link Control register. See [Step 13](../steps/step-13-gpu-idle-heat.md).
@@ -44,7 +48,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`AutomountDisksWithoutUserLogin`**: the setting in `/Library/Preferences/SystemConfiguration/autodiskmount.plist` with which DiskArbitration mounts removable and external disks without a console user, as on Apple's servers. `make-test-image` writes it. See [Step 9](../steps/step-9-disks-and-devices.md).
 
-**b43, bwn**: open drivers of Broadcom's SoftMAC Wi-Fi chips: b43 in Linux, under the GPL, and bwn in FreeBSD, under BSD licences. OpenBCM43's chip side follows bwn. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
+**b43, bwn, bwi**: open drivers of Broadcom's SoftMAC Wi-Fi chips: b43 in Linux, under the GPL; bwn in FreeBSD and bwi in FreeBSD, OpenBSD and NetBSD, under BSD licences. OpenBCM43's chip side follows bwn. See [Wi-Fi](../synthesis/wifi.md).
 
 **backplane**: the bus inside a Broadcom Wi-Fi chip that joins its cores, which a driver reaches one at a time through a window of the PCI register space. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
 
@@ -52,7 +56,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **BCD**: binary-coded decimal, a way of storing a number with each decimal digit in four bits, so that 59 is stored as the byte `0x59`. The SMU keeps its clock this way. See [Step 5](../steps/step-5-clock-and-power.md).
 
-**BCM4318**: Broadcom's 802.11b/g chip, PCI ID `14e4:4318`, the iMac G5's AirPort Extreme. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
+**BCM4318**: Broadcom's 802.11b/g chip, PCI ID `14e4:4318`, the iMac G5's AirPort Extreme. See [Wi-Fi](../synthesis/wifi.md).
 
 **beacon**: on a Wi-Fi network, the short frame in which an access point announces its network: its name, channel and security. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
 
@@ -130,7 +134,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **CCK, OFDM**: the two modulations of 802.11g: CCK carries 1 to 11 Mbit/s, OFDM 6 to 54 Mbit/s. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
 
-**CCMP**: the cipher of WPA2, built on AES in CCM mode, which encrypts and authenticates each frame. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
+**CCMP, TKIP**: the ciphers of WPA2 and of WPA, which encrypt and authenticate each frame: CCMP is built on AES in CCM mode, TKIP on RC4. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
 
 **cctools, ld64**: Apple's project of the assembler and binary tools (`as`, `ar`, `nm`, `otool`, `lipo`), and Apple's linker for Leopard, `ld`. See [Step 10](../steps/step-10-working-unix.md).
 
@@ -622,7 +626,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **Snow Leopard**: Mac OS X 10.6 (Darwin 10), August 2009, the first Mac OS X for Intel Macs only. See [Darwin's history](../background/history.md).
 
-**SoftMAC**: a Wi-Fi chip whose own processor runs only the timing-critical part of the protocol, leaving scanning, joining and keys to the host. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
+**SoftMAC, FullMAC**: a Wi-Fi chip whose own processor runs only the timing-critical part of the protocol, leaving scanning, joining and keys to the host, and one that runs all of it in its firmware. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
 
 **source export**: the step that turns Apple's internal source into the published one. It removed blocks marked `#ifndef __OPEN_SOURCE__` but not code using them ([D35](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d35), [D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39)). See [Step 1, part 2](../steps/step-1-drivers-and-bootx.md).
 

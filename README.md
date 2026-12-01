@@ -30,7 +30,7 @@ The rules below give the details.
 - Starts the iMac G5 from a USB key that holds the image, with nothing taken from its internal disk.
 - Reads the clock from the hardware at boot, restarts and powers off, through open drivers for the iMac G5's SMU and QEMU's PMU.
 - On the iMac G5: plays sound through the built-in audio, drives the fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does.
-- On the iMac G5: joins a WPA2 network over the built-in AirPort Extreme with `wifi join`, saves it with `wifi save` and joins it at boot, through our own driver and an open firmware.
+- On the iMac G5: joins a WPA2 network at boot over the built-in AirPort Extreme, with our own driver, its command `wifi` and an open firmware.
 - On the iMac G5: takes keys from a Bluetooth keyboard paired under Leopard, through the module's HID mode, with no Bluetooth code.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` shows no errors.
 
@@ -46,7 +46,7 @@ Not yet: Wi-Fi beyond WPA2 with a pre-shared key, Bluetooth beyond a keyboard pa
 - X.Org's [xf86-video-ati](https://gitlab.freedesktop.org/xorg/driver/xf86-video-ati), whose clock-gating sequence for ATI's RV350 family OpenRadeonPM follows, and Linux's [`radeonfb`](https://github.com/torvalds/linux/tree/master/drivers/video/fbdev/aty), read for facts about the same chips.
 - The 1394 Open Host Controller Interface specification and FreeBSD's [`fwohci.c`](https://github.com/freebsd/freebsd-src/blob/main/sys/dev/firewire/fwohci.c), from which OpenFWOHCI takes its registers and DMA model, and Linux's [`firewire-ohci`](https://github.com/torvalds/linux/blob/master/drivers/firewire/ohci.c), read for facts about the same controllers.
 - FreeBSD's [`bhnd`](https://github.com/freebsd/freebsd-src/tree/main/sys/dev/bhnd) and [`bwn`](https://github.com/freebsd/freebsd-src/tree/main/sys/dev/bwn) drivers, whose code OpenBCM43's chip side follows, and Linux's [`b43`](https://github.com/torvalds/linux/tree/master/drivers/net/wireless/broadcom/b43) and [`ssb`](https://github.com/torvalds/linux/tree/master/drivers/ssb), read for single facts about the same chips.
-- [OpenFWWF](https://github.com/fullstory/openfwwf), by Lorenzo Nava, Francesco Gringoli and Michael Büsch at the University of Brescia, the open firmware that the iMac G5's Wi-Fi chip runs, and Michael Büsch's [b43-tools](https://github.com/mbuesch/b43-tools), whose assembler builds it.
+- [OpenFWWF](https://github.com/fullstory/openfwwf), by Lorenzo Nava and Francesco Gringoli of the University of Brescia, with code by Michael Büsch, the open firmware that the iMac G5's Wi-Fi chip runs, and Michael Büsch's [b43-tools](https://github.com/mbuesch/b43-tools), whose assembler builds it.
 - [PureDarwin](https://github.com/PureDarwin/PureDarwin), which built bootable Darwin 9 systems for Intel machines.
 - [QEMU](https://www.qemu.org/) and [OpenBIOS](https://github.com/openbios/openbios), whose `mac99` machine tests each image before it reaches a real Mac.
 

@@ -4,7 +4,7 @@ One page per machine PowerDarwin has been tried on: what works there, and the dr
 
 | Machine | Model | Status | Page |
 |---|---|---|---|
-| iMac G5 (iSight) | `PowerMac12,1` | Tested: Steps 1 to 10, 13 and 14 | [powermac12-1.md](powermac12-1.md) |
+| iMac G5 (iSight) | `PowerMac12,1` | Tested: Steps 1 to 10 and 13 to 15 | [powermac12-1.md](powermac12-1.md) |
 | QEMU `mac99` | emulated `PowerMac3,1` | Tested: Steps 1 to 4 and 6, CDs and USB disks | [qemu-mac99.md](qemu-mac99.md) |
 
 Other PowerPC Macs that Leopard supports are untested. Most of what they need is built, since Darwin 9 shares its drivers across models; what usually differs is the platform plug-in, the power or system management controller, the sound codec and the graphics.

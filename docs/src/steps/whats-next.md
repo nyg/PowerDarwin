@@ -6,7 +6,7 @@
 - What each open item would take, from what the repo already records.
 - Which closed parts stand behind most of them.
 
-Steps 1 to 10, 13 and 14 are reached on the iMac G5 (`PowerMac12,1`), with Step 9's CDs tested through a USB drive, Step 11 is reached in QEMU's `mac99`, and Step 12 is defined ([Step 9](step-9-disks-and-devices.md), [Step 10](step-10-working-unix.md), [Step 11](step-11-pmu.md), [Step 13](step-13-gpu-idle-heat.md), [Step 14](step-14-usb-boot.md)). This chapter lists what would remain after them. One of its driver items is now a step in README.md, FireWire Step 12, and it leaves this chapter when its step is reached, as the PMU's item did with Step 11 and the GPU's with Step 13. Every other item is an idea, not a commitment. The chapter changes whenever README.md gains a step.
+Steps 1 to 10 and 13 to 15 are reached on the iMac G5 (`PowerMac12,1`), with Step 9's CDs tested through a USB drive, Step 11 is reached in QEMU's `mac99`, and Step 12 is defined ([Step 9](step-9-disks-and-devices.md), [Step 10](step-10-working-unix.md), [Step 11](step-11-pmu.md), [Step 13](step-13-gpu-idle-heat.md), [Step 14](step-14-usb-boot.md), [Step 15](step-15-wifi.md)). This chapter lists what would remain after them. One of its driver items is now a step in README.md, FireWire Step 12, and it leaves this chapter when its step is reached, as the PMU's item did with Step 11 and the GPU's with Step 13. Every other item is an idea, not a commitment. The chapter changes whenever README.md gains a step.
 
 ## Drivers
 
@@ -20,7 +20,7 @@ A keyboard paired under Leopard types on the console of an iMac G5, because the 
 
 ### Wi-Fi
 
-OpenBCM43 joins a WPA2 network on the iMac's BCM4318, by itself at boot, with the open firmware OpenFWWF ([OpenBCM43](../synthesis/openbcm43.md)). What is left: a test in which the access point goes away and comes back, and use over days; roaming between access points of one network; WPA3, hidden networks, networks with a TKIP group key, and 802.1X; the calibration of the radio's local oscillator, without which the driver keeps to the lowest power it can set and to a fixed, uncalibrated signal; and the other BCM43 chips and Macs, none of which were tried.
+[Step 15](step-15-wifi.md) joins a WPA2 network on the iMac at boot. What is left: a test in which the access point goes away and comes back, `wifi join` and `wifi save` at a PowerDarwin console, and use over days; roaming between access points of one network; WPA3, hidden networks, networks with a TKIP group key, and 802.1X; and the calibration of the radio's local oscillator, without which the driver keeps to the lowest power it can set. An open library with the four Apple80211 calls that bootp makes would give IPConfiguration the network's name back and drop [D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69); with the rest of Apple80211's calls, eap8021x 49.9, Leopard's 802.1X, could serve WPA2-Enterprise. bwn drives the BCM4306 of other Macs' AirPort Extreme cards with the same code, so OpenBCM43 could be extended to those whose 802.11 core is of revision 5 or later; [Wi-Fi](../synthesis/wifi.md) lists which Macs carry what, and the ways that were compared.
 
 ### What Step 9 leaves
 
