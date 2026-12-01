@@ -32,11 +32,11 @@ Leopard's driver publishes more in the `IO80211HardwareVersion` property of its 
 
 ### Other PowerPC Macs
 
-Leopard runs on PowerPC Macs with a G4 of 867 MHz or more, or a G5. The Macs of those years carry three kinds of Wi-Fi, by Apple's technical notes and the device lists of Linux's drivers ([RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md)):
+Leopard runs on PowerPC Macs with a G4 of 867 MHz or more, or a G5. The Macs of those years carry three kinds of Wi-Fi, by Apple's AirPort developer note, the FCC filing of Apple's card, Debian's PowerPC FAQ and the device lists of Linux's drivers ([RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md)):
 
 | Wi-Fi | Chip and IDs | In which Macs | Open drivers | Firmware |
 |---|---|---|---|---|
-| AirPort, 802.11b | Lucent's Hermes, on the `mac-io` bus | the earlier ones: by Debian's PowerPC notes, the G3 laptops, the titanium PowerBook G4s and the Power Macs before the FireWire 800 models, of which Leopard runs on the faster G4s only | `wi` in OpenBSD's and NetBSD's macppc kernels; Linux's `airport`, removed from Linux in 2023 | on the card; Linux's driver runs on it when it has no file to load |
+| AirPort, 802.11b | Lucent's Hermes, on the `mac-io` bus | the earlier ones: by Debian's PowerPC FAQ, the G3 laptops, the titanium PowerBook G4s and the Power Macs before the FireWire 800 models, of which Leopard runs on the faster G4s only | `wi` in OpenBSD's and NetBSD's macppc kernels; Linux's `airport`, removed from Linux in 2023 | on the card; Linux's driver runs on it when it has no file to load |
 | AirPort Extreme card, 802.11b/g, Mini-PCI | Broadcom BCM4306, `14e4:4320`, Apple's subsystem `106b:004e` | Macs from 2003 that take the card, fitted when built or later; its FCC filing of February 2003 holds installation guides for the iBook, the PowerBook and the iMac | b43 (or b43legacy for the earliest revisions), bwn, bwi | loaded by the driver: Broadcom's, or OpenFWWF, which lists the BCM4306 |
 | AirPort Extreme built in, 802.11b/g | Broadcom BCM4318, `14e4:4318`, Apple's `106b:4318`, which b43's list calls "Airport Extreme 2" | the iMac G5 (iSight); users report it in a Mac mini G4 and a PowerBook G4 | b43, bwn, bwi | as for the BCM4306 |
 
@@ -154,5 +154,5 @@ The USB way would serve any PowerPC Mac and is the only one that QEMU might run,
 - On Leopard: `/System/Library/Frameworks/Kernel.framework/Headers/IOKit/apple80211/`.
 - [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md): [D61](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d61) and [D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69); the `closed-replacement` rows of OpenSMU, OpenOnyx and OpenFWOHCI ([D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), [D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94), [D119](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d119)), for how a replacement is written and credited.
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md) and [reference/imacg5/](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/): Leopard's AirPort drivers on the iMac.
-- [RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md): b43 and ssb, bwn and bwi, OpenFWWF and b43-tools, b43-fwcutter, OpenBSD's and FreeBSD's net80211, wpa_supplicant, itlwm and Voodoo80211.
+- [RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md): b43 and ssb, bwn and bwi, OpenFWWF and b43-tools, b43-fwcutter, OpenBSD's and FreeBSD's net80211, wpa_supplicant, itlwm and Voodoo80211, athn(4) and open-ath9k-htc-firmware, Apple's AirPort developer note, the FCC filing, Debian's PowerPC FAQ, and the users' reports of Linux and FreeBSD on an iMac G5.
 - [OpenBCM43](openbcm43.md), [Step 15](../steps/step-15-wifi.md), [What stays closed](what-stays-closed.md), [What's next](../steps/whats-next.md), [Step 3](../steps/step-3-network-and-ssh.md).
