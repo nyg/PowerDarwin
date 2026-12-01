@@ -26,13 +26,59 @@ typedef int8_t SInt8;
 
 typedef int IOReturn;
 enum { kIOReturnSuccess = 0, kIOReturnOutputSuccess = 0, kIOReturnOutputDropped = 1, kIOReturnOutputStall = 2,
-   kIOReturnNotReady = 3, kIOReturnBusy = 4, kIOReturnBadArgument = 5, kIOReturnIOError = 6 };
+   kIOReturnNotReady = 3, kIOReturnBusy = 4, kIOReturnBadArgument = 5, kIOReturnIOError = 6, kIOReturnNoMemory = 7 };
 enum { kIONetworkLinkValid = 1, kIONetworkLinkActive = 2, kIOMediumEthernetAuto = 3 };
 enum { MBUF_DONTWAIT = 0 };
 enum { kRecordedBeacons = 64, kLastPassiveChannel = 11 };
-#define kOSBooleanTrue "true"
-#define kOSBooleanFalse "false"
-#define OSDynamicCast(type, object) ((type *)(object))
+
+struct OSObject { int kind; };
+template <class T> T *stubCast(OSObject *object) { return object && object->kind == T::kKind ? (T *)object : 0; }
+#define OSDynamicCast(type, object) stubCast<type>(object)
+
+struct OSBoolean : OSObject { enum { kKind = 1 }; };
+extern OSBoolean gTrue, gFalse;
+#define kOSBooleanTrue (&gTrue)
+#define kOSBooleanFalse (&gFalse)
+
+struct OSData : OSObject {
+   enum { kKind = 2 };
+   static int live, failAt;
+   UInt8 *bytes;
+   UInt32 length;
+   OSData(void) : bytes(0), length(0) { kind = kKind; }
+   OSData(const void *data, UInt32 size) : bytes(size ? new UInt8[size] : 0), length(size) { kind = kKind; if (size) memcpy(bytes, data, size); }
+   ~OSData(void) { delete[] bytes; }
+   void set(const void *data, UInt32 size) { UInt8 *old = bytes; bytes = size ? new UInt8[size] : 0; if (size) memcpy(bytes, data, size); delete[] old; length = size; }
+   void cut(UInt32 size) { set(bytes, size); }
+   static OSData *withData(OSData *other) {
+      if (failAt && --failAt == 0)
+         return 0;
+      live++;
+      return new OSData(other->bytes, other->length);
+   }
+   UInt32 getLength(void) { return length; }
+   const void *getBytesNoCopy(void) { return bytes; }
+   void release(void) { live--; delete this; }
+private:
+   OSData(const OSData &);
+   OSData &operator=(const OSData &);
+};
+
+struct OSDictionary : OSObject {
+   enum { kKind = 3 };
+   const char *keys[8];
+   OSObject *values[8];
+   int used;
+   OSDictionary(void) { kind = kKind; used = 0; }
+   OSDictionary &set(const char *key, OSObject *value) { keys[used] = key; values[used++] = value; return *this; }
+   OSObject *getObject(const char *key) {
+      for (int i = 0; i < used; i++) {
+         if (!strcmp(keys[i], key))
+            return values[i];
+      }
+      return 0;
+   }
+};
 
 struct mbuf_stub {
    UInt8 bytes[4096];
@@ -50,7 +96,6 @@ inline void IOLog(const char *, ...) { gLogLines++; }
 inline void IOSleep(unsigned) {}
 inline void IODelay(unsigned) {}
 
-class OSObject;
 struct IOTimerEventSource {
    bool armed;
    UInt32 timeout;
@@ -78,16 +123,18 @@ extern const UInt8 sRSNElement[22];
 extern const UInt32 sRSNBytes;
 
 @BEACON@
-struct OpenBCM43SPROM { UInt8 address[6]; UInt8 maxPower; UInt16 idleTSSI; };
+struct OpenBCM43SPROM { UInt8 address[6]; UInt8 maxPower; UInt8 idleTSSI; };
 
-class OpenBCM43 {
+class OpenBCM43 : public OSObject {
 public:
+   enum { kKind = 0 };
    OpenBCM43(void) { memset((void *)this, 0, sizeof(*this)); }
 
    UInt8 sent[16][2400];
    UInt32 sentBytes[16], sentCount, linkActive, linkChanges, powerUps, tearDowns, channelSwitches, published;
-   bool powerFails, transmitFails;
-   UInt32 suspends;
+   bool powerFails, transmitFails, suspendFails, firmwareLoaded;
+   UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue;
+   UInt8 stubFirmware[sizeof(OSData)];
    UInt16 shared[0x80];
    IOTimerEventSource stubTimer, stubScanTimer;
    IONetworkInterface stubInterface;
@@ -99,12 +146,13 @@ public:
    IOTimerEventSource *fStationTimer, *fScanTimer;
    IONetworkInterface *fInterface;
    IONetworkStats *fNetworkStats;
-   void *fMediumDictionary, *fMicrocode;
+   void *fMediumDictionary;
+   OSData *fMicrocode, *fValues, *fBandValues;
    UInt32 fStation, fTries, fMessages, fWaitSeconds, fJoinedSeconds, fSilentSeconds, fTargetBeacons, fTargetBeaconsSeen, fJoins, fLosses;
    SInt32 fSignal, fPowerLimit, fLastPower, fLastTSSI, fOFDMPower, fOFDMTSSI, fPowerTable[64];
    UInt16 fIdleTSSI;
-   UInt32 fOFDMFrames, fUnmeasured, fOFDMSamples;
-   bool fKeep, fEnabled, fWirelessOn, fTransmitWanted, fTransmitReady, fTransmitBarred;
+   UInt32 fOFDMFrames, fUnmeasuredCCK, fUnmeasuredOFDM, fOFDMSamples, fFragments;
+   bool fRunning, fKeep, fEnabled, fWirelessOn, fTransmitWanted, fTransmitReady, fTransmitBarred, fSwitchOff;
    UInt32 fStartChannel, fChannel, fScanChannel, fNameLength, fBeacons, fNetworks, fMalformed, fOtherFrames, fReceived, fReceiveErrors, fErrorsBefore, fReportsBefore;
    UInt32 fInterrupts, fStrayInterrupts, fTransmitReports, fTransmitErrors;
    UInt8 fName[32];
@@ -148,9 +196,10 @@ public:
       tearDowns++;
       fScanTimer->cancelTimeout();
       fScanChannel = 0;
-      fTransmitReady = fWirelessOn = false;
+      fTransmitReady = fWirelessOn = fSwitchOff = false;
    }
-   void suspendMAC(void) { suspends++; }
+   bool suspendMAC(void) { suspends++; return !suspendFails; }
+   void haltMicrocode(void) { halts++; }
    UInt16 readMemory16(UInt32, UInt32 offset) { return shared[offset / 2]; }
    void writeMemory16(UInt32, UInt32 offset, UInt16 value) { shared[offset / 2] = value; }
    void resumeMAC(void) {}
@@ -158,13 +207,15 @@ public:
    void setAddressFilter(UInt32, const UInt8 *) {}
    void writeRAM(UInt32, UInt32) {}
    UInt32 read32(UInt32) { return 0; }
-   void write32(UInt32, UInt32) {}
+   void write32(UInt32 reg, UInt32 value) { writes32++; lastRegister = reg; lastValue = value; }
+   void write16(UInt32 reg, UInt16 value) { writes16++; lastRegister = reg; lastValue = value; }
    void drainTransmitStatus(void) {}
    void publishStatistics(void) { published++; }
    void publishNetworks(void) {}
    void setProperty(const char *, const char *value) { strncpy(lastState, value, sizeof(lastState) - 1); }
    void setProperty(const char *, UInt32, int) {}
-   void removeProperty(const char *) {}
+   void setProperty(const char *name, OSBoolean *value) { if (!strcmp(name, "Firmware Loaded")) firmwareLoaded = value == kOSBooleanTrue; }
+   void removeProperty(const char *name) { if (!strcmp(name, "Firmware Loaded")) firmwareLoaded = false; }
    void setLinkStatus(int s, IONetworkMedium *, UInt64 = 0) { linkActive = (s & kIONetworkLinkActive) != 0; linkChanges++; }
    mbuf_t allocatePacket(UInt32) { static mbuf_stub m; m.length = 0; return &m; }
    void freePacket(mbuf_t) {}

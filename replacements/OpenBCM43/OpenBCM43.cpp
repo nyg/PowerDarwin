@@ -113,11 +113,13 @@ bool OpenBCM43::attachNetwork(IOService *provider)
       return false;
    cryptoInit();
    forgetKeys();
+   fRunning = true;
    return attachInterface((IONetworkInterface **)&fInterface, true);
 }
 
 void OpenBCM43::detachNetwork(void)
 {
+   fRunning = false;
    if (fInterface) {
       detachInterface(fInterface, true);
       fInterface->release();
@@ -173,8 +175,20 @@ bool OpenBCM43::start(IOService *provider)
    return false;
 }
 
+IOReturn OpenBCM43::stopAction(OSObject *owner, void *arg0, void *arg1, void *arg2, void *arg3)
+{
+   OpenBCM43 *self = OSDynamicCast(OpenBCM43, owner);
+
+   if (!self)
+      return kIOReturnBadArgument;
+   self->fRunning = false;
+   self->leave("the driver stops");
+   return kIOReturnSuccess;
+}
+
 void OpenBCM43::stop(IOService *provider)
 {
+   getCommandGate()->runAction(stopAction);
    detachNetwork();
    tearDown();
    restoreConfig();
@@ -188,12 +202,7 @@ void OpenBCM43::stop(IOService *provider)
 void OpenBCM43::free(void)
 {
    unmapRegisters();
-   if (fMicrocode)
-      fMicrocode->release();
-   if (fValues)
-      fValues->release();
-   if (fBandValues)
-      fBandValues->release();
+   releaseFirmware();
    if (fMediumDictionary)
       fMediumDictionary->release();
    if (fWorkLoop)
@@ -205,13 +214,14 @@ bool OpenBCM43::powerUp(void)
 {
    if (fWirelessOn)
       return true;
-   if (!fMicrocode || !fValues || fDMAStuck)
+   if (!fMicrocode || fDMAStuck)
       return false;
    if (!bringUp(fMicrocode, fValues, fBandValues)) {
       tearDown();
       return false;
    }
    fInterrupts = fStrayInterrupts = fTransmitErrors = 0;
+   fSwitchOff = false;
    enableInterrupts();
    return true;
 }
@@ -230,8 +240,10 @@ IOReturn OpenBCM43::enable(IONetworkInterface *interface)
    fEnabled = true;
    fQueue->setCapacity(kOutputCapacity);
    fQueue->start();
-   if (fMicrocode && !powerUp())
+   if (fMicrocode && !powerUp()) {
+      disable(interface);
       return kIOReturnIOError;
+   }
    if (fStation == kStationWaiting) {
       fWaitSeconds = kFirstWaitSeconds;
       waitToJoin();
@@ -293,47 +305,6 @@ IOReturn OpenBCM43::propertiesAction(OSObject *owner, void *arg0, void *arg1, vo
    OpenBCM43 *self = OSDynamicCast(OpenBCM43, owner);
 
    return self ? self->takeProperties((OSDictionary *)arg0) : kIOReturnBadArgument;
-}
-
-IOReturn OpenBCM43::takeProperties(OSDictionary *properties)
-{
-   OSDictionary *firmware = OSDynamicCast(OSDictionary, properties->getObject("Firmware"));
-
-   if (firmware) {
-      OSData *microcode = OSDynamicCast(OSData, firmware->getObject("ucode5"));
-      OSData *values = OSDynamicCast(OSData, firmware->getObject("b0g0initvals5"));
-      OSData *bandValues = OSDynamicCast(OSData, firmware->getObject("b0g0bsinitvals5"));
-      if (!microcode || !values || !bandValues)
-         return kIOReturnBadArgument;
-      if (fMicrocode)
-         return kIOReturnBusy;
-      fMicrocode = OSData::withData(microcode);
-      fValues = OSData::withData(values);
-      fBandValues = OSData::withData(bandValues);
-      if (!fMicrocode || !fValues || !fBandValues)
-         return kIOReturnNoMemory;
-      setProperty("Firmware Loaded", kOSBooleanTrue);
-      if (fEnabled && !powerUp())
-         return kIOReturnIOError;
-   }
-   OSData *name = OSDynamicCast(OSData, properties->getObject("Join"));
-   OSData *key = OSDynamicCast(OSData, properties->getObject("Key"));
-   if (name) {
-      if (key && key->getLength() != sizeof(fPMK))
-         return kIOReturnBadArgument;
-      return join((const UInt8 *)name->getBytesNoCopy(), name->getLength(), key ? (const UInt8 *)key->getBytesNoCopy() : 0,
-         properties->getObject("Keep") == kOSBooleanTrue);
-   }
-   OSNumber *channel = OSDynamicCast(OSNumber, properties->getObject("Burst"));
-   if (channel)
-      return burst(channel->unsigned32BitValue());
-   if (properties->getObject("Leave") == kOSBooleanTrue) {
-      leave("asked to");
-      return kIOReturnSuccess;
-   }
-   if (properties->getObject("Scan") == kOSBooleanTrue)
-      return fStation == kStationIdle ? startScan() : kIOReturnBusy;
-   return kIOReturnSuccess;
 }
 
 IOReturn OpenBCM43::setProperties(OSObject *properties)

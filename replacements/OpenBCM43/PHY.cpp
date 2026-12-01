@@ -5,9 +5,7 @@
 #include <IOKit/IOLib.h>
 
 enum {
-   kQuietChannel = 11,
-   kRadioAttenuation = 0xA,
-   kBasebandAttenuation = 2
+   kQuietChannel = 11
 };
 
 UInt16 OpenBCM43::readPHY(UInt32 reg)
@@ -172,9 +170,9 @@ void OpenBCM43::initPHY(UInt32 channel)
    writePHY(0x14, 0x0200);
    writePHY(0x2A, 0x88C2);
    writePHY(0x38, 0x0668);
-   setMaskPHY(kPHYDACControl, 0xFFC3, kBasebandAttenuation << 2);
-   writeMemory16(kMemoryShared, kSharedRadioAttenuation, kRadioAttenuation);
-   writeRadio(0x43, kRadioAttenuation);
+   setMaskPHY(kPHYDACControl, 0xFFC3, kStrongestBaseband << 2);
+   writeMemory16(kMemoryShared, kSharedRadioAttenuation, kStrongestRadio);
+   writeRadio(0x43, kStrongestRadio);
    setMaskPHY(0x02, 0xFFC0, 0x0004);
    write16(kPHYAnalog, 0);
 

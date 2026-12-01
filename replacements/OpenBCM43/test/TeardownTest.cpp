@@ -24,10 +24,10 @@ static void testStops(void)
    // Then
    expect("all buffers freed", driver.freed == 4);
    expect("nothing freed while the chip could use it", !driver.freedWhileLive);
-   expect("reset, then bus mastering off, then freed", !strcmp(driver.chip.events, "reset unmaster flush free free free free "));
+   expect("halted, reset, then bus mastering off, then freed", !strcmp(driver.chip.events, "halt reset unmaster flush free free free free "));
    expect("bus mastering off", !driver.chip.busMaster);
    expect("not stuck", !driver.fDMAStuck);
-   expect("off", !driver.fWirelessOn && !driver.fTransmitReady);
+   expect("off", !driver.fWirelessOn && !driver.fTransmitReady && !driver.fSwitchOff);
 }
 
 static void testEngineStuckCoreResets(void)

@@ -11,10 +11,11 @@ enum {
 
 void OpenBCM43::barTransmission(void)
 {
-   if (fTransmitReady)
-      suspendMAC();
+   if (fTransmitReady && !suspendMAC())
+      haltMicrocode();
    fTransmitReady = false;
    fTransmitBarred = true;
+   fSwitchOff = true;
 }
 
 bool OpenBCM43::estimatePower(UInt32 where, SInt32 *quarterDBm, SInt32 *tssi)
@@ -58,23 +59,42 @@ bool OpenBCM43::takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *sam
 
 void OpenBCM43::checkPower(void)
 {
-   if (takePower(kSharedTSSICCK, &fLastPower, &fLastTSSI, &fPowerSamples))
+   if (takePower(kSharedTSSICCK, &fLastPower, &fLastTSSI, &fPowerSamples)) {
+      fUnmeasuredCCK = 0;
       setProperty("Transmit Power Estimate", (UInt64)(UInt32)fLastPower, 32);
+   }
    if (takePower(kSharedTSSIOFDM, &fOFDMPower, &fOFDMTSSI, &fOFDMSamples)) {
-      fUnmeasured = 0;
+      fUnmeasuredOFDM = 0;
       setProperty("OFDM Power Estimate", (UInt64)(UInt32)fOFDMPower, 32);
    }
 }
 
-void OpenBCM43::countOFDM(const UInt8 *buffer, const UInt8 *frame)
+void OpenBCM43::barUnmeasured(void)
 {
-   if (!fTransmitReady || !(OSReadLittleInt16(buffer, 4) & kReceiveOFDM) || memcmp(frame + 4, fSPROM.address, 6))
+   if (fUnmeasuredCCK < kMaxUnmeasured && fUnmeasuredOFDM < kMaxUnmeasured)
       return;
-   fOFDMFrames++;
-   if (++fUnmeasured % kOFDMSampleFrames == 0)
+   IOLog("OpenBCM43: %u CCK and %u OFDM frames without a power estimate, transmission off\n",
+      (unsigned)fUnmeasuredCCK, (unsigned)fUnmeasuredOFDM);
+   barTransmission();
+}
+
+void OpenBCM43::countSent(void)
+{
+   if (!fTransmitReady)
+      return;
+   fUnmeasuredCCK++;
+   checkPower();
+   barUnmeasured();
+}
+
+void OpenBCM43::countReceived(const UInt8 *buffer, const UInt8 *frame)
+{
+   if (!fTransmitReady || memcmp(frame + 4, fSPROM.address, 6))
+      return;
+   bool ofdm = OSReadLittleInt16(buffer, 4) & kReceiveOFDM;
+   if (ofdm)
+      fOFDMFrames++;
+   if (++(ofdm ? fUnmeasuredOFDM : fUnmeasuredCCK) % kSampleFrames == 0)
       checkPower();
-   if (fTransmitReady && fUnmeasured >= kMaxUnmeasured) {
-      IOLog("OpenBCM43: %u OFDM frames without a power estimate, transmission off\n", (unsigned)fUnmeasured);
-      barTransmission();
-   }
+   barUnmeasured();
 }

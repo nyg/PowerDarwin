@@ -50,20 +50,28 @@ void OpenBCM43::parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *b
 
 void OpenBCM43::parseCountry(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon)
 {
+   bool refused = false;
+
    beacon->country = length >= 6;
    for (UInt32 offset = 3; offset + 3 <= length; offset += 3) {
       UInt32 first = element[offset], channels = element[offset + 1];
+      SInt32 limit = (SInt8)element[offset + 2] * 4;
       if (beacon->channel < first || beacon->channel >= first + channels)
          continue;
+      if (limit < 0)
+         refused = true;
+      if (!beacon->allowed || limit < beacon->powerLimit)
+         beacon->powerLimit = limit;
       beacon->allowed = true;
-      beacon->powerLimit = (SInt32)element[offset + 2] * 4;
    }
+   if (refused)
+      beacon->allowed = false;
 }
 
 void OpenBCM43::clearCounters(void)
 {
    fTransmitQueued = fTransmitReports = fTransmitAcked = fTransmitTries = fTransmitRefused = fTransmitStrange = fPowerSamples = 0;
-   fOFDMFrames = fOFDMSamples = 0;
+   fOFDMFrames = fOFDMSamples = fFragments = 0;
    fRekeys = fDataSent = fDataReceived = fDecryptErrors = fReplays = fPlaintextDropped = 0;
    fDuplicates = fRetryDuplicates = fOutOfOrder = fGroupReplays = fMissing = 0;
    fJoins = fLosses = fReceiveErrors = 0;
@@ -75,16 +83,14 @@ IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length, const UInt8 *key, boo
       return kIOReturnNotReady;
    if (fStation != kStationIdle || fScanChannel)
       return kIOReturnBusy;
-   if (length < 1 || length > 32)
+   if (length < 1 || length > 32 || !key)
       return kIOReturnBadArgument;
    bcopy(name, fName, length);
    fNameLength = length;
    clearCounters();
    forgetKeys();
-   if (key) {
-      bcopy(key, fPMK, sizeof(fPMK));
-      fHasPMK = true;
-   }
+   bcopy(key, fPMK, sizeof(fPMK));
+   fHasPMK = true;
    fKeep = keep;
    fWaitSeconds = kFirstWaitSeconds;
    fTransmitBarred = false;
@@ -190,26 +196,9 @@ void OpenBCM43::monitor(void)
    if (++fJoinedSeconds >= kSettledSeconds)
       fWaitSeconds = kFirstWaitSeconds;
    if (fJoinedSeconds % kTransmitErrorSeconds == 0)
-      fTransmitErrors = 0;
+      fTransmitErrors = fStrayInterrupts = 0;
    publishStatistics();
    fStationTimer->setTimeoutMS(kMonitorMilliseconds);
-}
-
-IOReturn OpenBCM43::burst(UInt32 channel)
-{
-   if (!fEnabled || !fMicrocode)
-      return kIOReturnNotReady;
-   if (fStation != kStationIdle || fScanChannel)
-      return kIOReturnBusy;
-   if (channel < 1 || channel > kLastPassiveChannel)
-      return kIOReturnBadArgument;
-   tearDown();
-   fTransmitWanted = true;
-   fStartChannel = channel;
-   IOReturn status = powerUp() ? kIOReturnSuccess : kIOReturnIOError;
-   tearDown();
-   fTransmitWanted = false;
-   return status;
 }
 
 void OpenBCM43::buildHeader(UInt8 *frame, UInt8 type)

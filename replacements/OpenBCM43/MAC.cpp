@@ -3,13 +3,13 @@
 #include "OpenBCM43.h"
 #include <IOKit/IOLib.h>
 #include <libkern/OSByteOrder.h>
+extern "C" {
+#include <sys/random.h>
+}
 
 enum {
    kMicrocodeTries = 20,
-   kOldestMicrocode = 0x128,
-   kSuspendTries = 400,
-   kMaxStrayInterrupts = 1000,
-   kMaxTransmitErrors = 8
+   kOldestMicrocode = 0x128
 };
 
 static const UInt8 sNoAddress[6] = { 0, 0, 0, 0, 0, 0 };
@@ -92,11 +92,6 @@ bool OpenBCM43::loadMicrocode(OSData *microcode)
    UInt32 bytes = microcode->getLength();
    const UInt8 *data = (const UInt8 *)microcode->getBytesNoCopy();
 
-   if (bytes < kFirmwareHeaderBytes || data[0] != kFirmwareTypeMicrocode ||
-      OSReadBigInt32(data, 4) != bytes - kFirmwareHeaderBytes || (bytes & 3)) {
-      IOLog("OpenBCM43: not a microcode file\n");
-      return false;
-   }
    write32(kMACControl, read32(kMACControl) | kMACMicrocodeJump0);
    for (UInt32 i = 0; i < 64; i++)
       writeMemory16(kMemoryScratch, i, 0);
@@ -135,34 +130,6 @@ bool OpenBCM43::loadMicrocode(OSData *microcode)
    return true;
 }
 
-bool OpenBCM43::writeInitialValues(OSData *values)
-{
-   UInt32 bytes = values->getLength();
-   const UInt8 *data = (const UInt8 *)values->getBytesNoCopy();
-
-   if (bytes < kFirmwareHeaderBytes || data[0] != kFirmwareTypeInitialValues) {
-      IOLog("OpenBCM43: not an initial values file\n");
-      return false;
-   }
-   UInt32 count = OSReadBigInt32(data, 4), offset = kFirmwareHeaderBytes;
-   for (UInt32 i = 0; i < count; i++) {
-      if (offset + 2 > bytes)
-         return false;
-      UInt16 head = OSReadBigInt16(data, offset);
-      offset += 2;
-      if ((head & 0x7FFF) >= 0x1000 || offset + (head & 0x8000 ? 4 : 2) > bytes)
-         return false;
-      if (head & 0x8000) {
-         write32(head & 0x7FFF, OSReadBigInt32(data, offset));
-         offset += 4;
-      } else {
-         write16(head & 0x7FFF, OSReadBigInt16(data, offset));
-         offset += 2;
-      }
-   }
-   return offset == bytes;
-}
-
 bool OpenBCM43::bringUp(OSData *microcode, OSData *values, OSData *bandValues)
 {
    if (!initClocks() || !preparePCICore() || !selectCore(kWirelessCore))
@@ -186,7 +153,7 @@ bool OpenBCM43::bringUp(OSData *microcode, OSData *values, OSData *bandValues)
       return false;
    write32(kMACControl, read32(kMACControl) & ~kMACGPIOMask);
    write16(kGPIOMask, read16(kGPIOMask) | 0xF);
-   if (!writeInitialValues(values) || (bandValues && !writeInitialValues(bandValues))) {
+   if (!walkInitialValues(values, true) || !walkInitialValues(bandValues, true)) {
       IOLog("OpenBCM43: initial values refused\n");
       return false;
    }
@@ -206,109 +173,10 @@ bool OpenBCM43::bringUp(OSData *microcode, OSData *values, OSData *bandValues)
    return true;
 }
 
-void OpenBCM43::suspendMAC(void)
-{
-   write32(kMACControl, (read32(kMACControl) | kMACAwake) & ~kMACHardwarePowerSave);
-   write32(kMACControl, read32(kMACControl) & ~kMACOn);
-   read32(kMACControl);
-   for (UInt32 i = 0; i < kSuspendTries; i++) {
-      if (read32(kInterruptReason) & kInterruptMACSuspended)
-         return;
-      IODelay(100);
-   }
-   IOLog("OpenBCM43: the MAC does not suspend\n");
-}
-
-void OpenBCM43::resumeMAC(void)
-{
-   write32(kMACControl, read32(kMACControl) | kMACOn);
-   write32(kInterruptReason, kInterruptMACSuspended);
-   read32(kMACControl);
-   read32(kInterruptReason);
-   write32(kMACControl, (read32(kMACControl) | kMACAwake) & ~kMACHardwarePowerSave);
-}
-
-void OpenBCM43::enableInterrupts(void)
-{
-   for (UInt32 i = 0; i < kDMAEngines; i++)
-      write32(kDMAMask0 + i * kDMAReasonStep, kDMAReasonErrors | (i == 0 ? kDMAReasonReceived : 0));
-   while (read32(kTransmitStatus0) & kTransmitStatusValid)
-      read32(kTransmitStatus1);
-   write32(kInterruptReason, 0xFFFFFFFF);
-   fInterruptSource->enable();
-   fPCI->configWrite32(kConfigInterruptMask,
-      fPCI->configRead32(kConfigInterruptMask) | (1 << (kConfigInterruptCoreShift + kWirelessCore)));
-   write32(kInterruptMask, kInterruptsWanted);
-}
-
-void OpenBCM43::disableInterrupts(void)
-{
-   if (fRegisters && fWirelessOn && selectCore(kWirelessCore)) {
-      write32(kInterruptMask, 0);
-      read32(kInterruptMask);
-   }
-   fPCI->configWrite32(kConfigInterruptMask,
-      fPCI->configRead32(kConfigInterruptMask) & ~(1 << (kConfigInterruptCoreShift + kWirelessCore)));
-   if (fInterruptSource)
-      fInterruptSource->disable();
-}
-
-void OpenBCM43::interruptAction(OSObject *owner, IOInterruptEventSource *source, int count)
-{
-   OpenBCM43 *self = OSDynamicCast(OpenBCM43, owner);
-
-   if (self)
-      self->handleInterrupt();
-}
-
-void OpenBCM43::handleInterrupt(void)
-{
-   if (!fWirelessOn)
-      return;
-   UInt32 reason = read32(kInterruptReason);
-   UInt32 cause = reason == 0xFFFFFFFF ? 0 : reason & kInterruptsWanted;
-   if (!cause) {
-      if (++fStrayInterrupts >= kMaxStrayInterrupts) {
-         IOLog("OpenBCM43: too many stray interrupts (0x%08x), interrupts off\n", (unsigned)reason);
-         disableInterrupts();
-      }
-      return;
-   }
-   fInterrupts++;
-   UInt32 errors = 0, received = 0;
-   for (UInt32 i = 0; i < kDMAEngines; i++) {
-      UInt32 dma = read32(kDMAReason0 + i * kDMAReasonStep) & (kDMAReasonErrors | kDMAReasonReceived);
-      if (!dma)
-         continue;
-      write32(kDMAReason0 + i * kDMAReasonStep, dma);
-      errors |= dma & kDMAReasonErrors;
-      if (i == 0)
-         received = dma & kDMAReasonReceived;
-   }
-   write32(kInterruptReason, cause);
-   if (errors) {
-      IOLog("OpenBCM43: DMA error 0x%08x, the chip is off\n", (unsigned)errors);
-      fTransmitReady = false;
-      fTransmitBarred = true;
-      leave("a DMA error");
-      tearDown();
-      return;
-   }
-   if (cause & (kInterruptMACTransmitError | kInterruptPHYTransmitError)) {
-      IOLog("OpenBCM43: transmit error 0x%08x\n", (unsigned)cause);
-      if (++fTransmitErrors >= kMaxTransmitErrors && fTransmitReady) {
-         IOLog("OpenBCM43: too many transmit errors, transmission off\n");
-         barTransmission();
-      }
-   }
-   if (cause & kInterruptTransmitted)
-      drainTransmitStatus();
-   if (received && fWirelessOn)
-      drainReceive();
-}
-
 void OpenBCM43::initMAC(void)
 {
+   UInt8 nobody[6];
+
    writeMemory16(kMemoryShared, kSharedCoreRevision, fCores[kWirelessCore].revision);
    write32(kMACReceiveLazy, 0x01000000);
    write32(kMACControl, read32(kMACControl) & ~kMACStation);
@@ -323,6 +191,8 @@ void OpenBCM43::initMAC(void)
    writeMemory16(kMemoryShared, kSharedShortRetryFallback, 3);
    writeMemory16(kMemoryShared, kSharedLongRetryFallback, 2);
    writeMemory16(kMemoryShared, kSharedProbeResponseTime, 1);
-   setAddressFilter(kMACFilterSelf, sNoAddress);
+   read_random(nobody, sizeof(nobody));
+   nobody[0] = (nobody[0] & ~kAddressGroup) | kAddressLocal;
+   setAddressFilter(kMACFilterSelf, nobody);
    setAddressFilter(kMACFilterBSSID, sNoAddress);
 }

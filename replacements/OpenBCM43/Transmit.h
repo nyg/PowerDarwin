@@ -47,7 +47,7 @@ enum {
    kTransmitPHYAntennaAuto = 0xC0,
    kTransmitStatusAcked = 0x2,
    kPowerTargetQuarterDBm = 40,
-   kOFDMSampleFrames = 4,
+   kSampleFrames = 4,
    kMaxUnmeasured = 32
 };
 

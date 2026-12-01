@@ -50,7 +50,7 @@ public:
    IOTimerEventSource *fScanTimer;
    volatile UInt8 *fRegisters;
    OpenBCM43Buffer fReceiveRing, fReceiveBuffers, fTransmitRing, fTransmitBuffers;
-   bool fWirelessOn, fTransmitReady, fDMAStuck;
+   bool fWirelessOn, fTransmitReady, fSwitchOff, fDMAStuck;
    UInt32 fScanChannel;
    UInt32 freed;
    bool freedWhileLive;
@@ -62,12 +62,13 @@ public:
       fScanTimer = &timer;
       fRegisters = (volatile UInt8 *)this;
       fReceiveRing.memory = fReceiveBuffers.memory = fTransmitRing.memory = fTransmitBuffers.memory = this;
-      fWirelessOn = fTransmitReady = true;
+      fWirelessOn = fTransmitReady = fSwitchOff = true;
       chip.busMaster = chip.receiveRuns = chip.transmitRuns = true;
    }
 
    bool selectCore(UInt32) { return !chip.unselectable; }
    void disableInterrupts(void) {}
+   void haltMicrocode(void) { chip.note("halt "); }
    UInt32 read32(UInt32 reg) {
       if (chip.gone)
          return 0xFFFFFFFF;

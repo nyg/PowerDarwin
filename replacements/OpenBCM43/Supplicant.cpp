@@ -83,8 +83,6 @@ bool OpenBCM43::keyFrameValid(const UInt8 *eapol, UInt32 bytes)
 
 void OpenBCM43::installGroupKey(const UInt8 *gtk, UInt8 index, UInt64 packetNumber)
 {
-   if (index < 1 || index > 3)
-      return;
    if (fGroupValid[index] && sameBytes(fGroupBytes[index], gtk, kGTKBytes))
       return;
    cryptoAESKey(&fGroup[index], gtk);
@@ -129,6 +127,10 @@ bool OpenBCM43::takeKeyData(const UInt8 *wrapped, UInt32 bytes, bool pairwise, U
       IOLog("OpenBCM43: no group key in the key data\n");
       good = false;
    }
+   if (good && fPendingGTKIndex == 0) {
+      IOLog("OpenBCM43: the group key has index 0\n");
+      good = false;
+   }
    if (good && pairwise && !gotRSN) {
       IOLog("OpenBCM43: no RSN element in message 3\n");
       good = false;
@@ -157,7 +159,6 @@ void OpenBCM43::takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted)
       IOLog("OpenBCM43: an EAPOL-Key frame was refused, information 0x%04x\n", info);
       return;
    }
-   fEAPOLVersion = eapol[0];
    if (!(info & kKeyInfoMIC)) {
       if (!(info & kKeyInfoPairwise) || (info & (kKeyInfoEncrypted | kKeyInfoSecure)))
          return;
@@ -181,6 +182,7 @@ void OpenBCM43::takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted)
       fPTKReady = true;
       fReplay = replay;
       fReplayValid = false;
+      fEAPOLVersion = eapol[0];
       setState(kStationHandshake);
       fStationTimer->setTimeoutMS(kHandshakeTimeoutMilliseconds);
       sendKeyFrame(kKeyInfoVersion | kKeyInfoPairwise | kKeyInfoMIC, replay, fSNonce, sRSNElement, sRSNBytes, false);
@@ -198,6 +200,7 @@ void OpenBCM43::takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted)
       IOLog("OpenBCM43: a key frame is a replay\n");
       return;
    }
+   fEAPOLVersion = eapol[0];
    UInt64 packetNumber = 0;
    for (UInt32 i = 0; i < 6; i++)
       packetNumber |= (UInt64)key[kKeyRSCOffset + i] << (8 * i);

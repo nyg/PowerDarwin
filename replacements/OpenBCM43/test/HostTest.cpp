@@ -4,6 +4,8 @@
 #include <stdlib.h>
 
 unsigned gLogLines;
+OSBoolean gTrue, gFalse;
+int OSData::live, OSData::failAt;
 static int sFailures, sChecks;
 
 static void expect(const char *name, bool condition)
@@ -155,7 +157,8 @@ static void attach(OpenBCM43 &driver)
    driver.fInterface = &driver.stubInterface;
    driver.fNetworkStats = &driver.stubStats;
    driver.fEnabled = true;
-   driver.fMicrocode = &driver;
+   driver.fMicrocode = (OSData *)driver.stubFirmware;
+   driver.fRunning = true;
    driver.forgetKeys();
 }
 
@@ -372,6 +375,31 @@ static void testBadMessages(void)
       OpenBCM43 driver;
       AccessPoint ap;
       setup(driver, ap);
+      if (kind)
+         sendMessage1(driver, ap, 1);
+      else
+         joinWith(driver, ap);
+      ap.gtkIndex = 0;
+      ap.gtk[0] ^= 1;
+      UInt32 sent = driver.sentCount;
+      // When
+      if (kind)
+         sendMessage3(driver, ap, 2);
+      else
+         sendGroupKey(driver, ap, 10, 0, true);
+      // Then
+      if (kind)
+         expect("message 3 with a group key of index 0 is refused", !driver.fPairwiseInstalled && driver.fStation == kStationIdle &&
+            lastFrame(driver)[0] == kManagementDeauthentication);
+      else
+         expect("a group key change to index 0 is refused", driver.fRekeys == 0 && driver.sentCount == sent && driver.fStation == kStationJoined);
+      expect("and nothing is kept of it", !driver.fGroupValid[0]);
+   }
+   for (int kind = 0; kind < 2; kind++) {
+      // Given
+      OpenBCM43 driver;
+      AccessPoint ap;
+      setup(driver, ap);
       if (kind == 1) {
          memset(ap.ptk, 0, sizeof(ap.ptk));
          memset(ap.aNonce, 0, sizeof(ap.aNonce));
@@ -381,6 +409,28 @@ static void testBadMessages(void)
       // Then
       expect("message 3 before message 1 is refused", driver.sentCount == 0 && !driver.fPairwiseInstalled);
    }
+}
+
+static void testForgedVersion(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   UInt8 eapol[1024], wrapped[512];
+   setup(driver, ap);
+   sendMessage1(driver, ap, 1);
+   ap.replay = 2;
+   UInt32 bytes = keyFrame(ap, eapol, 0x13CA, ap.aNonce, wrapped, keyData(ap, wrapped, sRSN, 20, true));
+   // When
+   eapol[0] = 2;
+   driver.takeEAPOL(eapol, bytes, false);
+   // Then
+   expect("a frame with a wrong MIC does not set the version", driver.fEAPOLVersion == 1 && !driver.fPairwiseInstalled);
+   // When
+   ap.version = 2;
+   sendMessage3(driver, ap, 3);
+   // Then
+   expect("one with the right MIC does", driver.fEAPOLVersion == 2 && driver.fStation == kStationJoined && lastFrame(driver)[32] == 2);
 }
 
 static void testTransmit(void)
@@ -513,6 +563,54 @@ static void testReceive(void)
    r.driver.takeData(r.frame, 24);
    // Then
    expect("short frames do not matter", r.packets() == 3);
+}
+
+static void testFragments(void)
+{
+   for (int protect = 0; protect < 2; protect++) {
+      for (int kind = 0; kind < 4; kind++) {
+         // Given
+         Receiver r;
+         UInt32 bytes;
+         if (protect)
+            bytes = r.make(101, 0, r.ap.ptk + 32, sSelf, sAP);
+         else {
+            r.driver.fPairwiseInstalled = false;
+            r.make(101, 0, r.ap.ptk + 32, sSelf, sAP);
+            r.frame[1] &= ~kFrameProtected;
+            memcpy(r.frame + 24, "\xaa\xaa\x03\0\0\0\x88\x8e", 8);
+            bytes = 24 + keyFrame(r.ap, r.frame + 32, 0x008A, r.ap.aNonce, 0, 0, 0, false) + 8;
+         }
+         UInt32 messages = r.driver.fMessages;
+         // When
+         r.frame[1] |= kind == 1 || kind == 3 ? 0x04 : 0;
+         r.frame[22] = kind >= 2 ? 1 + kind : 0;
+         r.driver.takeData(r.frame, bytes);
+         // Then
+         static const char *names[4] = { "a whole frame is taken", "a first fragment is dropped", "a last fragment is dropped", "a middle fragment is dropped" };
+         bool taken = protect ? r.packets() == 1 && r.driver.fReceivePN == 101 : r.driver.fMessages == messages + 1;
+         expect(names[kind], taken == (kind == 0) && r.driver.fFragments == (kind == 0 ? 0u : 1u) && r.driver.fDecryptErrors == 0);
+      }
+   }
+   for (UInt32 number = 1; number < 16; number++) {
+      // Given
+      Receiver r;
+      UInt32 bytes = r.make(101, 0, r.ap.ptk + 32, sSelf, sAP);
+      // When
+      r.frame[22] = number;
+      r.driver.takeData(r.frame, bytes);
+      // Then
+      expect("every fragment number but 0 is dropped", r.packets() == 0 && r.driver.fFragments == 1);
+   }
+   // Given
+   Receiver r;
+   UInt32 bytes = r.make(101, 0, r.ap.ptk + 32, sSelf, sAP);
+   // When
+   r.frame[22] = 0xF0;
+   r.frame[23] = 0xFF;
+   r.driver.takeData(r.frame, bytes);
+   // Then
+   expect("a sequence number alone is no fragment", r.packets() == 1 && r.driver.fFragments == 0);
 }
 
 static void testReplays(void)
@@ -666,7 +764,7 @@ static void testJoin(void)
    sendMessage3(driver, ap, 2);
    // Then
    expect("it joins", driver.fStation == kStationJoined && driver.linkActive);
-   expect("a scan's command is refused while joined", driver.join((const UInt8 *)"net", 3, ap.pmk, false) == kIOReturnBusy && driver.burst(2) == kIOReturnBusy);
+   expect("a scan's command is refused while joined", driver.join((const UInt8 *)"net", 3, ap.pmk, false) == kIOReturnBusy);
    // When
    driver.leave("test");
    // Then
@@ -725,9 +823,222 @@ static void testJoinFailures(void)
    IOReturn status = driver.join((const UInt8 *)"net", 3, ap.pmk, true);
    // Then
    expect("a chip that does not start ends the join", status == kIOReturnIOError && driver.fStation == kStationIdle && !driver.fHasPMK);
+   expect("a join without a key is refused", driver.join((const UInt8 *)"net", 3, 0, false) == kIOReturnBadArgument && driver.fStation == kStationIdle);
    expect("an empty name is refused", driver.join((const UInt8 *)"", 0, ap.pmk, false) == kIOReturnBadArgument);
    driver.fEnabled = false;
    expect("an interface that is down is refused", driver.join((const UInt8 *)"net", 3, ap.pmk, false) == kIOReturnNotReady);
+}
+
+static void testCrowd(void)
+{
+   for (int kind = 0; kind < 2; kind++) {
+      // Given
+      OpenBCM43 driver;
+      AccessPoint ap;
+      attach(driver);
+      if (kind == 0)
+         driver.join((const UInt8 *)"net", 3, ap.pmk, false);
+      else
+         driver.startScan();
+      // When
+      for (int i = 0; i < 100; i++)
+         hear(driver, "other", 1, -30, 0, 0, 100 + i);
+      hear(driver, "ne", 1, -30, 0, 0, 1);
+      hear(driver, "nets", 1, -30, 0, 0, 2);
+      hear(driver, "nat", 1, -30, 0, 0, 3);
+      hear(driver, "net", 2, -60);
+      // Then
+      if (kind == 0)
+         expect("a join records only its network", driver.fNetworks == 1 && driver.fBeacons == 104 && driver.fRecorded[0].used && !driver.fRecorded[1].used);
+      else
+         expect("a scan records what fits", driver.fNetworks == kRecordedBeacons);
+      // When
+      finishScan(driver);
+      // Then
+      expect("a network behind 100 others is joined", (driver.fStation == kStationAuthenticating) == (kind == 0));
+   }
+}
+
+struct Files {
+   OSData data[3];
+   OSDictionary files, command;
+
+   Files(void) {
+      static const UInt8 sMicrocode[16] = { 'u', 5, 1, 0, 0, 0, 0, 8, 1, 2, 3, 4, 5, 6, 7, 8 };
+      static const UInt8 sValues[18] = { 'i', 5, 1, 0, 0, 0, 0, 2, 0x01, 0x20, 0xAB, 0xCD, 0x81, 0x24, 0x01, 0x02, 0x03, 0x04 };
+      static const UInt8 sBandValues[8] = { 'i', 5, 1, 0, 0, 0, 0, 0 };
+      data[0].set(sMicrocode, 16);
+      data[1].set(sValues, 18);
+      data[2].set(sBandValues, 8);
+   }
+   OSDictionary *request(void) {
+      static const char *names[3] = { "ucode5", "b0g0initvals5", "b0g0bsinitvals5" };
+      files = OSDictionary();
+      for (int i = 0; i < 3; i++)
+         files.set(names[i], &data[i]);
+      command = OSDictionary();
+      command.set("Firmware", &files);
+      return &command;
+   }
+};
+
+static void testFirmware(void)
+{
+   // Given
+   OpenBCM43 driver;
+   Files files;
+   attach(driver);
+   driver.fMicrocode = 0;
+   // When
+   IOReturn status = driver.takeProperties(files.request());
+   // Then
+   expect("firmware is kept and the chip starts", status == kIOReturnSuccess && driver.fMicrocode && driver.fValues && driver.fBandValues &&
+      driver.firmwareLoaded && driver.fWirelessOn && OSData::live == 3);
+   expect("a check of the values writes nothing", driver.writes16 == 0 && driver.writes32 == 0);
+   expect("a walk writes them", driver.walkInitialValues(driver.fValues, true) && driver.writes16 == 1 && driver.writes32 == 1 &&
+      driver.lastRegister == 0x124 && driver.lastValue == 0x01020304);
+   // When
+   status = driver.takeProperties(files.request());
+   // Then
+   expect("firmware is not replaced while the chip is on", status == kIOReturnBusy && OSData::live == 3 && driver.fWirelessOn);
+   // When
+   driver.tearDown();
+   files.data[0].bytes[8] = 99;
+   OSData *old = driver.fMicrocode;
+   status = driver.takeProperties(files.request());
+   // Then
+   expect("it is replaced while the chip is off", status == kIOReturnSuccess && OSData::live == 3 && driver.fMicrocode->bytes[8] == 99 && old);
+   // When
+   driver.tearDown();
+   driver.powerFails = true;
+   status = driver.takeProperties(files.request());
+   // Then
+   expect("a chip that does not start is reported, and takes other firmware", status == kIOReturnIOError && !driver.fWirelessOn && OSData::live == 3);
+   driver.powerFails = false;
+   expect("another upload then starts it", driver.takeProperties(files.request()) == kIOReturnSuccess && driver.fWirelessOn);
+   // When
+   driver.tearDown();
+   driver.fEnabled = false;
+   status = driver.takeProperties(files.request());
+   // Then
+   expect("an interface that is down keeps it for later", status == kIOReturnSuccess && !driver.fWirelessOn);
+   for (int i = 1; i <= 3; i++) {
+      // When
+      OSData::failAt = i;
+      status = driver.takeProperties(files.request());
+      OSData::failAt = 0;
+      // Then
+      expect("without memory nothing is kept", status == kIOReturnNoMemory && OSData::live == 0 && !driver.fMicrocode && !driver.fValues &&
+         !driver.fBandValues && !driver.firmwareLoaded);
+      expect("and an upload after it is taken", driver.takeProperties(files.request()) == kIOReturnSuccess && OSData::live == 3 && driver.firmwareLoaded);
+   }
+   // When
+   driver.releaseFirmware();
+   driver.releaseFirmware();
+   // Then
+   expect("release is complete and may be repeated", OSData::live == 0 && !driver.fMicrocode && !driver.fValues && !driver.fBandValues);
+}
+
+static void testBadFirmware(void)
+{
+   for (UInt32 bytes = 0; bytes < 18; bytes++) {
+      // Given
+      OpenBCM43 driver;
+      Files files;
+      // When
+      files.data[1].cut(bytes);
+      // Then
+      expect("a list that is cut is not read past its end", !driver.walkInitialValues(&files.data[1], true));
+   }
+   for (int kind = 0; kind < 21; kind++) {
+      // Given
+      OpenBCM43 driver;
+      Files files;
+      attach(driver);
+      driver.fMicrocode = 0;
+      UInt8 *code = files.data[0].bytes, *values = files.data[1].bytes;
+      OSDictionary *request = files.request();
+      // When
+      switch (kind) {
+         case 0: files.data[0].cut(0); break;
+         case 1: code[7] = 0; files.data[0].cut(8); break;
+         case 2: files.data[0].cut(12); break;
+         case 3: files.data[0].cut(15); break;
+         case 4: code[0] = 'i'; break;
+         case 5: code[7] = 12; break;
+         case 6: code[7] = 6; files.data[0].cut(14); break;
+         case 7: files.data[1].cut(0); break;
+         case 8: files.data[1].cut(7); break;
+         case 9: files.data[1].cut(9); break;
+         case 10: files.data[1].cut(17); break;
+         case 11: values[0] = 'u'; break;
+         case 12: values[7] = 1; break;
+         case 13: values[7] = 3; break;
+         case 14: values[4] = 0xFF; break;
+         case 15: values[8] = 0x10; break;
+         case 16: files.data[2].cut(4); break;
+         case 17: files.data[1].cut(13); break;
+         case 18: files.data[1].cut(12); break;
+         case 19: code[7] = 0; files.data[0].cut(4); break;
+         default: files.files.used = 2; break;
+      }
+      IOReturn status = driver.takeProperties(request);
+      // Then
+      char name[64];
+      snprintf(name, sizeof(name), "bad firmware %d is refused", kind);
+      expect(name, status == kIOReturnBadArgument && !driver.fMicrocode && !driver.firmwareLoaded && OSData::live == 0 && driver.powerUps == 0);
+   }
+   // Given
+   OpenBCM43 driver;
+   Files files;
+   attach(driver);
+   driver.fMicrocode = 0;
+   driver.fEnabled = false;
+   driver.takeProperties(files.request());
+   // When
+   OSDictionary *request = files.request();
+   files.data[0].cut(12);
+   // Then
+   expect("bad firmware does not displace good firmware", driver.takeProperties(request) == kIOReturnBadArgument && driver.fMicrocode && OSData::live == 3);
+   driver.releaseFirmware();
+}
+
+static void testCommands(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   OSData name("net", 3), key(ap.pmk, 32), shortKey(ap.pmk, 31), longKey("0123456789012345678901234567890123", 33);
+   attach(driver);
+   // When, Then
+   OSDictionary none, wrong, early, late, join, keep, burst, leave;
+   expect("a join without a key is refused", driver.takeProperties(&none.set("Join", &name)) == kIOReturnBadArgument);
+   expect("a key that is no data is refused", driver.takeProperties(&wrong.set("Join", &name).set("Key", &gTrue)) == kIOReturnBadArgument);
+   expect("a short key is refused", driver.takeProperties(&early.set("Join", &name).set("Key", &shortKey)) == kIOReturnBadArgument);
+   expect("a long key is refused", driver.takeProperties(&late.set("Join", &name).set("Key", &longKey)) == kIOReturnBadArgument);
+   expect("nothing is transmitted or started by them", driver.sentCount == 0 && driver.powerUps == 0 && driver.fStation == kStationIdle);
+   expect("an unknown command is refused", driver.takeProperties(&burst.set("Burst", &gTrue)) == kIOReturnBadArgument && driver.powerUps == 0);
+   expect("a join with its key starts", driver.takeProperties(&join.set("Join", &name).set("Key", &key)) == kIOReturnSuccess &&
+      driver.fStation == kStationScanning && driver.fHasPMK && !driver.fKeep && !memcmp(driver.fPMK, ap.pmk, 32));
+   leave.set("Leave", &gTrue);
+   expect("a leave ends it", driver.takeProperties(&leave) == kIOReturnSuccess && driver.fStation == kStationIdle && !driver.fHasPMK);
+   expect("a join that is kept", driver.takeProperties(&keep.set("Join", &name).set("Key", &key).set("Keep", &gTrue)) == kIOReturnSuccess && driver.fKeep);
+
+   // Given
+   OpenBCM43 stopped;
+   Files files;
+   OSDictionary scan;
+   attach(stopped);
+   reach(stopped, ap, kStationJoined, true);
+   answer(stopped, kManagementDeauthentication, 6, 0, 0);
+   expect("waiting before the driver stops", stopped.fStation == kStationWaiting);
+   // When
+   stopped.fRunning = false;
+   stopped.fStationTimer = stopped.fScanTimer = 0;
+   // Then
+   scan.set("Scan", &gTrue);
+   expect("a driver that has stopped refuses every command", stopped.takeProperties(&leave) == kIOReturnNotReady && stopped.takeProperties(&join) == kIOReturnNotReady &&
+      stopped.takeProperties(&scan) == kIOReturnNotReady && stopped.takeProperties(files.request()) == kIOReturnNotReady);
 }
 
 static void testRejoin(void)
@@ -859,12 +1170,13 @@ static void testMonitor(void)
    expect("another access point's beacons do not count", driver.fTargetBeacons == beacons);
    // When
    driver.fTransmitErrors = 5;
+   driver.fStrayInterrupts = 900;
    for (UInt32 i = 0; i < kTransmitErrorSeconds; i++) {
       hear(driver, "net", 2, -50);
       driver.stationStep();
    }
    // Then
-   expect("old transmit errors are forgotten", driver.fTransmitErrors == 0);
+   expect("old transmit errors and stray interrupts are forgotten", driver.fTransmitErrors == 0 && driver.fStrayInterrupts == 0);
    // When
    driver.fTransmitReady = false;
    driver.fTransmitBarred = true;
@@ -892,12 +1204,18 @@ static void testCountry(void)
 {
    static const UInt8 europe[6] = { 'C', 'H', ' ', 1, 13, 20 }, low[6] = { 'X', 'X', ' ', 1, 13, 5 },
       upper[6] = { 'X', 'X', ' ', 5, 7, 20 }, split[12] = { 'X', 'X', ' ', 36, 4, 23, 1, 1, 20, 2, 4, 7 },
-      first[6] = { 'X', 'X', ' ', 1, 1, 20 }, odd[9] = { 'X', 'X', ' ', 201, 1, 1, 1, 11, 30 };
+      first[6] = { 'X', 'X', ' ', 1, 1, 20 }, odd[9] = { 'X', 'X', ' ', 201, 1, 1, 1, 11, 30 },
+      lowLast[9] = { 'X', 'X', ' ', 1, 4, 7, 2, 4, 3 }, lowFirst[9] = { 'X', 'X', ' ', 1, 4, 3, 2, 4, 7 }, zero[6] = { 'X', 'X', ' ', 1, 13, 0 },
+      negative[6] = { 'X', 'X', ' ', 1, 13, 0xFD }, negativeFirst[9] = { 'X', 'X', ' ', 1, 4, 0xFD, 2, 4, 20 },
+      negativeLast[9] = { 'X', 'X', ' ', 1, 4, 20, 2, 4, 0x80 }, negativeOther[9] = { 'X', 'X', ' ', 1, 4, 20, 9, 4, 0xFD };
    static const struct { const char *name; const UInt8 *element; UInt32 bytes; bool joins; SInt32 limit; } sCases[] = {
       { "no country element", 0, 0, true, 40 }, { "a country with 20 dBm", europe, 6, true, 40 }, { "a country with 5 dBm", low, 6, true, 20 },
       { "a country without the channel", upper, 6, false, 0 }, { "a country with several ranges", split, 12, true, 28 },
       { "a country with an extension triplet", odd, 9, true, 40 }, { "an element that is cut", europe, 5, true, 40 },
-      { "a range that ends before the channel", first, 6, false, 0 } };
+      { "a range that ends before the channel", first, 6, false, 0 }, { "the lowest of two ranges, last", lowLast, 9, true, 12 },
+      { "the lowest of two ranges, first", lowFirst, 9, true, 12 }, { "a limit of 0 dBm", zero, 6, true, 0 },
+      { "a negative limit", negative, 6, false, 0 }, { "a negative limit first", negativeFirst, 9, false, 0 },
+      { "a negative limit last", negativeLast, 9, false, 0 }, { "a negative limit of another channel", negativeOther, 9, true, 40 } };
    for (UInt32 i = 0; i < sizeof(sCases) / sizeof(sCases[0]); i++) {
       // Given
       OpenBCM43 driver;
@@ -1007,7 +1325,7 @@ static void receiveOFDM(OpenBCM43 &driver, const UInt8 *to, bool ofdm)
    memset(frame, 0, sizeof(frame));
    OSWriteLittleInt16(buffer, 4, ofdm ? kReceiveOFDM : 0);
    memcpy(frame + 4, to, 6);
-   driver.countOFDM(buffer, frame);
+   driver.countReceived(buffer, frame);
 }
 
 static void testPower(void)
@@ -1057,8 +1375,18 @@ static void testPower(void)
       driver.checkPower();
       // Then
       expect(ofdm ? "a strong OFDM estimate stops the MAC at once" : "a strong CCK estimate stops the MAC at once",
-         !driver.fTransmitReady && driver.fTransmitBarred && driver.suspends == 1);
+         !driver.fTransmitReady && driver.fTransmitBarred && driver.suspends == 1 && driver.halts == 0 && driver.fSwitchOff);
    }
+   // Given
+   OpenBCM43 deaf;
+   attachPower(deaf);
+   deaf.suspendFails = true;
+   // When
+   samples(deaf, kSharedTSSICCK, 22, 22, 22, 22);
+   deaf.checkPower();
+   // Then
+   expect("a MAC that does not suspend has its microcode halted", !deaf.fTransmitReady && deaf.suspends == 1 && deaf.halts == 1 && deaf.fSwitchOff);
+
    // Given
    OpenBCM43 limit;
    attachPower(limit);
@@ -1079,21 +1407,22 @@ static void testPower(void)
    OpenBCM43 driver;
    attachPower(driver);
    // When
-   for (UInt32 i = 0; i < kOFDMSampleFrames; i++)
+   for (UInt32 i = 0; i < kSampleFrames; i++)
       receiveOFDM(driver, sSelf, true);
    // Then
-   expect("OFDM frames without samples are counted", driver.fOFDMFrames == kOFDMSampleFrames && driver.fUnmeasured == kOFDMSampleFrames && driver.fTransmitReady);
+   expect("OFDM frames without samples are counted", driver.fOFDMFrames == kSampleFrames && driver.fUnmeasuredOFDM == kSampleFrames && driver.fTransmitReady);
    // When
    samples(driver, kSharedTSSIOFDM, 26, 26, 26, 26);
-   for (UInt32 i = 0; i < kOFDMSampleFrames; i++)
+   for (UInt32 i = 0; i < kSampleFrames; i++)
       receiveOFDM(driver, sSelf, true);
    // Then
-   expect("a sample is taken while receiving and clears the count", driver.fOFDMSamples == 1 && driver.fUnmeasured == 0 && driver.fTransmitReady);
+   expect("a sample is taken while receiving and clears the count", driver.fOFDMSamples == 1 && driver.fUnmeasuredOFDM == 0 && driver.fTransmitReady);
    // When
    receiveOFDM(driver, sSelf, false);
    receiveOFDM(driver, sAP, true);
    // Then
-   expect("CCK frames and other receivers' frames do not count", driver.fOFDMFrames == 2 * kOFDMSampleFrames && driver.fUnmeasured == 0);
+   receiveOFDM(driver, sAP, false);
+   expect("a CCK frame counts apart, and other receivers' frames do not", driver.fOFDMFrames == 2 * kSampleFrames && driver.fUnmeasuredOFDM == 0 && driver.fUnmeasuredCCK == 1);
    // When
    for (UInt32 i = 0; i < kMaxUnmeasured - 1; i++)
       receiveOFDM(driver, sSelf, true);
@@ -1106,7 +1435,43 @@ static void testPower(void)
    // When
    receiveOFDM(driver, sSelf, true);
    // Then
-   expect("nothing is counted or stopped twice", driver.suspends == 1 && driver.fUnmeasured == kMaxUnmeasured);
+   expect("nothing is counted or stopped twice", driver.suspends == 1 && driver.fUnmeasuredOFDM == kMaxUnmeasured);
+
+   for (int kind = 0; kind < 3; kind++) {
+      // Given
+      OpenBCM43 cck;
+      attachPower(cck);
+      samples(cck, kSharedTSSIOFDM, 26, 26, 26, 26);
+      // When
+      for (UInt32 i = 0; i < kMaxUnmeasured - 1; i++) {
+         if (kind == 0 || (kind == 2 && i % 2))
+            cck.countSent();
+         else
+            receiveOFDM(cck, sSelf, false);
+      }
+      // Then
+      expect("31 CCK frames without an estimate are allowed", cck.fTransmitReady && cck.fUnmeasuredCCK == kMaxUnmeasured - 1);
+      // When
+      OpenBCM43 again = cck;
+      again.fStationTimer = &again.stubTimer;
+      samples(again, kSharedTSSICCK, 58, 58, 58, 58);
+      again.countSent();
+      // Then
+      expect("an estimate starts the count again", again.fTransmitReady && again.fUnmeasuredCCK == 0 && again.fPowerSamples == 1);
+      // When
+      if (kind)
+         receiveOFDM(cck, sSelf, false);
+      else
+         cck.countSent();
+      // Then
+      static const char *names[3] = { "the 32nd sent frame turns transmission off", "the 32nd received frame turns it off", "both kinds count together" };
+      expect(names[kind], !cck.fTransmitReady && cck.fTransmitBarred && cck.suspends == 1 && cck.fSwitchOff);
+      // When
+      cck.countSent();
+      receiveOFDM(cck, sSelf, false);
+      // Then
+      expect("nothing is counted after it", cck.suspends == 1 && cck.fUnmeasuredCCK == kMaxUnmeasured);
+   }
 
    // Given
    OpenBCM43 joined;
@@ -1121,7 +1486,7 @@ static void testPower(void)
    samples(joined, kSharedTSSIOFDM, 52, 52, 52, 52);
    UInt32 suspends = joined.suspends;
    // When
-   for (UInt32 i = 0; i < kOFDMSampleFrames; i++)
+   for (UInt32 i = 0; i < kSampleFrames; i++)
       receiveOFDM(joined, sSelf, true);
    joined.stationStep();
    // Then
@@ -1178,16 +1543,23 @@ static void testNoise(void)
 
 int main(void)
 {
+   gTrue.kind = gFalse.kind = OSBoolean::kKind;
    cryptoInit();
    testHandshake();
    testRepeatedMessages();
    testGroupKeys();
    testBadMessages();
+   testForgedVersion();
    testTransmit();
    testReceive();
+   testFragments();
    testReplays();
    testJoin();
    testJoinFailures();
+   testCrowd();
+   testFirmware();
+   testBadFirmware();
+   testCommands();
    testRejoin();
    testWaiting();
    testMonitor();

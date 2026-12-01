@@ -59,6 +59,8 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, SInt32 signal)
       return;
    }
    fBeacons++;
+   if (fStation == kStationScanning && (nameLength != fNameLength || memcmp(name, fName, fNameLength)))
+      return;
    for (UInt32 i = 0; i < kRecordedBeacons; i++) {
       OpenBCM43Beacon *beacon = &fRecorded[i];
       if (beacon->used && memcmp(beacon->bssid, frame + 16, 6))

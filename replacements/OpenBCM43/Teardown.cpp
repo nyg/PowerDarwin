@@ -59,7 +59,7 @@ void OpenBCM43::tearDown(void)
    fTransmitReady = false;
    disableInterrupts();
    if (selectCore(kWirelessCore)) {
-      write32(kMACControl, (read32(kMACControl) & ~(kMACMicrocodeRun | kMACOn)) | kMACMicrocodeJump0);
+      haltMicrocode();
       stopped = stopTransmit();
       stopped = stopReceive() && stopped;
       if (suspendCore(0) && coreInReset())
@@ -73,5 +73,5 @@ void OpenBCM43::tearDown(void)
       IOLog("OpenBCM43: the chip's DMA did not stop, its buffers are kept and the chip stays off\n");
       fDMAStuck = true;
    }
-   fWirelessOn = false;
+   fWirelessOn = fSwitchOff = false;
 }

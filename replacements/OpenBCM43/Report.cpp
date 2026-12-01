@@ -51,6 +51,7 @@ void OpenBCM43::publishStatistics(void)
    putNumber(dictionary, "Group Replays", fGroupReplays);
    putNumber(dictionary, "Missing", fMissing);
    putNumber(dictionary, "Plaintext Dropped", fPlaintextDropped);
+   putNumber(dictionary, "Fragments Dropped", fFragments);
    putNumber(dictionary, "Group Rekeys", fRekeys);
    setProperty("Statistics", dictionary);
    dictionary->release();

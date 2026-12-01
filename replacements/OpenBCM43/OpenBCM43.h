@@ -111,6 +111,7 @@ private:
    OSData *fMicrocode;
    OSData *fValues;
    OSData *fBandValues;
+   bool fRunning;
    bool fEnabled;
    UInt32 fInterrupts;
    UInt32 fStrayInterrupts;
@@ -139,6 +140,7 @@ private:
    bool fTransmitWanted;
    bool fTransmitReady;
    bool fTransmitBarred;
+   bool fSwitchOff;
    SInt32 fPowerLimit;
    UInt32 fStartChannel;
    OpenBCM43Buffer fTransmitRing;
@@ -155,7 +157,8 @@ private:
    SInt32 fLastPower;
    SInt32 fLastTSSI;
    UInt32 fOFDMFrames;
-   UInt32 fUnmeasured;
+   UInt32 fUnmeasuredCCK;
+   UInt32 fUnmeasuredOFDM;
    UInt32 fOFDMSamples;
    SInt32 fOFDMPower;
    SInt32 fOFDMTSSI;
@@ -208,6 +211,7 @@ private:
    UInt32 fMissing;
    UInt64 fReceiveWindow;
    UInt32 fPlaintextDropped;
+   UInt32 fFragments;
    UInt32 fRateStep;
    UInt32 fRateGood;
    UInt32 fRateBad;
@@ -255,7 +259,10 @@ private:
    UInt16 readMemory16(UInt32 space, UInt32 offset);
    void writeMemory16(UInt32 space, UInt32 offset, UInt16 value);
    bool loadMicrocode(OSData *microcode);
-   bool writeInitialValues(OSData *values);
+   static bool microcodeValid(OSData *microcode);
+   bool walkInitialValues(OSData *values, bool write);
+   void releaseFirmware(void);
+   IOReturn keepFirmware(OSDictionary *files);
    bool bringUp(OSData *microcode, OSData *values, OSData *bandValues);
    bool coreInReset(void);
    void freeDMA(void);
@@ -287,6 +294,7 @@ private:
    bool resetReceiveEngine(void);
    bool startReceive(void);
    bool stopReceive(void);
+   void offerReceiveSlots(void);
    UInt32 receivePending(void);
    void drainReceive(void);
    void receiveFrame(const UInt8 *buffer);
@@ -294,11 +302,14 @@ private:
    void handleFrame(const UInt8 *frame, UInt32 length, SInt32 signal);
    static void interruptAction(OSObject *owner, IOInterruptEventSource *source, int count);
    static void scanAction(OSObject *owner, IOTimerEventSource *timer);
+   static IOReturn stopAction(OSObject *owner, void *arg0, void *arg1, void *arg2, void *arg3);
    static IOReturn propertiesAction(OSObject *owner, void *arg0, void *arg1, void *arg2, void *arg3);
    void handleInterrupt(void);
    void enableInterrupts(void);
    void disableInterrupts(void);
-   void suspendMAC(void);
+   void switchOff(const char *why);
+   void haltMicrocode(void);
+   bool suspendMAC(void);
    void resumeMAC(void);
    bool powerUp(void);
    IOReturn takeProperties(OSDictionary *properties);
@@ -315,7 +326,9 @@ private:
    bool estimatePower(UInt32 where, SInt32 *quarterDBm, SInt32 *tssi);
    bool takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples);
    void checkPower(void);
-   void countOFDM(const UInt8 *buffer, const UInt8 *frame);
+   void countSent(void);
+   void countReceived(const UInt8 *buffer, const UInt8 *frame);
+   void barUnmeasured(void);
    void barTransmission(void);
    void setState(UInt32 state);
    static void parseRSN(const UInt8 *element, UInt32 length, OpenBCM43Beacon *beacon);
@@ -346,7 +359,6 @@ private:
    void monitor(void);
    void publishStatistics(void);
    void publishNetworks(void);
-   IOReturn burst(UInt32 channel);
    void buildHeader(UInt8 *frame, UInt8 type);
    void chooseTarget(void);
    void stationStep(void);

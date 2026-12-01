@@ -159,6 +159,36 @@ static void testPRF(void)
    check("IEEE 802.11 PRF-512", out, "\xbc\xd4\xc6\x50\xb3\x0b\x96\x84\x95\x18\x29\xe0\xd7\x5f\x9d\x54\xb8\x62\x17\x5e\xd9\xf0\x06\x06\xe1\x7d\x8d\xa3\x54\x02\xff\xee\x75\xdf\x78\xc3\xd3\x1e\x0f\x88\x9f\x01\x21\x20\xc0\x86\x2b\xeb\x67\x75\x3e\x74\x39\xae\x24\x2e\xdb\x83\x73\x69\x83\x56\xcf\x5a", 64);
 }
 
+static void testHandshakeKeys(void)
+{
+   static const CryptoByte aa[6] = { 0x02, 0x03, 0x04, 0x05, 0x06, 0xA7 }, spa[6] = { 0x0A, 0x1B, 0x2C, 0x3D, 0x4E, 0x5F };
+   static const CryptoByte expected[48] = { 0xA6, 0x7D, 0x5F, 0xD7, 0xD5, 0xF4, 0x32, 0x4D, 0x99, 0x17, 0xC8, 0xCD, 0x27, 0xD3, 0xD3, 0x1E,
+      0xAC, 0xFB, 0x02, 0xE7, 0x62, 0x04, 0x7F, 0xA4, 0xF2, 0xB9, 0x75, 0x93, 0x83, 0x1F, 0x15, 0x6D,
+      0x1B, 0x24, 0xAC, 0x99, 0x04, 0x0C, 0x45, 0x97, 0xB4, 0xCF, 0x31, 0x19, 0x68, 0x9D, 0x40, 0xC7 };
+   static const CryptoByte expectedMIC[16] = { 0x6C, 0xC7, 0x81, 0x43, 0xDC, 0xBD, 0x91, 0xB9, 0x6B, 0xB3, 0x18, 0x33, 0xE1, 0x9D, 0x08, 0x8E };
+   CryptoByte pmk[32], aNonce[32], sNonce[32], frame[121], out[48];
+   int i;
+
+   // Given
+   for (i = 0; i < 32; i++) {
+      pmk[i] = 0x40 + i;
+      aNonce[i] = 7 * i + 3;
+      sNonce[i] = 11 * i + 200;
+   }
+   for (i = 0; i < 121; i++)
+      frame[i] = 5 * i + 1;
+   for (i = 0; i < 4; i++) {
+      // When
+      cryptoPTK(pmk, i & 1 ? spa : aa, i & 1 ? aa : spa, i & 2 ? sNonce : aNonce, i & 2 ? aNonce : sNonce, out);
+      // Then
+      check("pairwise keys, computed with Python's hmac", out, expected, 48);
+   }
+   // When
+   cryptoEAPOLMIC(expected, frame, sizeof(frame), out);
+   // Then
+   check("key frame MIC, computed with Python's hmac", out, expectedMIC, 16);
+}
+
 static void testCCM(void)
 {
    unsigned i;
@@ -280,6 +310,7 @@ int main(int argc, char **argv)
    testHMAC();
    testPBKDF2();
    testPRF();
+   testHandshakeKeys();
    testCCM();
    testCCMP();
    testAAD();

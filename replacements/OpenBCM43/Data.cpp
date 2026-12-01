@@ -145,6 +145,10 @@ void OpenBCM43::takeData(UInt8 *frame, UInt32 length)
 
    if ((frame[1] & 3) != kFrameFromAP || length < headerBytes + kSNAPBytes)
       return;
+   if ((frame[1] & kFrameMoreFragments) || (frame[22] & kFrameFragment)) {
+      fFragments++;
+      return;
+   }
    if (unicast ? memcmp(frame + 4, fSPROM.address, 6) != 0 : fPairwiseInstalled && (frame[16 + 5] == fSPROM.address[5]) && !memcmp(frame + 16, fSPROM.address, 6))
       return;
    UInt8 *payload = frame + headerBytes;

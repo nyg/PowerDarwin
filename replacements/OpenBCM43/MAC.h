@@ -43,6 +43,8 @@ enum {
    kMACFilterSelect = 0x20,
    kMACFilterSelf = 0,
    kMACFilterBSSID = 3,
+   kAddressGroup = 0x01,
+   kAddressLocal = 0x02,
    kRadioControl = 0x3F6,
    kRadioDataHigh = 0x3F8,
    kRadioDataLow = 0x3FA,

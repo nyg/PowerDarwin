@@ -86,9 +86,14 @@ bool OpenBCM43::startReceive(void)
       ((ring >> 30) << kDMAAddressExtensionShift);
    write32(kDMAReceiveControl, control);
    write32(kDMAReceiveRing, (ring & kDMAAddressMask) | kDMAClientWindow);
-   write32(kDMAReceiveIndex, kReceiveSlots * kDMADescriptorBytes);
    fReceiveSlot = 0;
+   offerReceiveSlots();
    return true;
+}
+
+void OpenBCM43::offerReceiveSlots(void)
+{
+   write32(kDMAReceiveIndex, (fReceiveSlot + kReceiveSlots - 1) % kReceiveSlots * kDMADescriptorBytes);
 }
 
 UInt32 OpenBCM43::receivePending(void)
@@ -110,7 +115,7 @@ void OpenBCM43::drainReceive(void)
       writeReceiveDescriptor(slot);
       fReceiveSlot = (slot + 1) % kReceiveSlots;
    }
-   write32(kDMAReceiveIndex, fReceiveSlot * kDMADescriptorBytes);
+   offerReceiveSlots();
    flushInput();
 }
 
@@ -139,6 +144,8 @@ void OpenBCM43::receiveFrame(const UInt8 *buffer)
    UInt32 headerBytes = kPLCPBytes + (status & kReceivePadding ? 2 : 0);
    if (length < headerBytes + 24 + 4)
       return;
-   countOFDM(buffer, frame);
+   countReceived(buffer, frame);
+   if (fSwitchOff)
+      return;
    handleFrame(frame, length - headerBytes - 4, signalOf(buffer));
 }

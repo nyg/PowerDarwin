@@ -165,6 +165,8 @@ void OpenBCM43::drainTransmitStatus(void)
       fTransmitTries += (status >> 12) & 0xF;
       if (fStation == kStationJoined)
          learnRate((status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
-      checkPower();
+      countSent();
+      if (fSwitchOff)
+         return;
    }
 }
