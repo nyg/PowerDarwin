@@ -56,7 +56,11 @@ The release's `gcc` 4.0, run from its Root, compiles all of it, and also preproc
 
 ### The chip answers by itself
 
-A limit on the transmit power has to cover everything that leaves the antenna. The driver sends its own frames with CCK only, and its first check of the power read only the detector's CCK words. But the microcode acknowledges each frame it receives, in the modulation in which it came, and an access point sends data with OFDM to a station that offers it. So the chip also sends OFDM, which the driver does not ask for frame by frame. The driver reads the OFDM detector as well, every fourth such frame, and stops transmitting when 32 have passed without a reading ([The limits on transmitting](../synthesis/openbcm43.md#the-limits-on-transmitting)).
+A limit on the transmit power has to cover everything that leaves the antenna. The driver sends its own frames with CCK only, and its first check of the power read only the detector's CCK words. But the microcode acknowledges each frame it receives, in the modulation in which it came, and an access point sends data with OFDM to a station that offers it. So the chip also sends OFDM, which the driver does not ask for frame by frame. The driver reads the OFDM detector as well, every fourth such frame, and it counts the frames of each modulation, sent or answered, that pass without a reading: at 32 it switches the chip off ([The limits on transmitting](../synthesis/openbcm43.md#the-limits-on-transmitting)).
+
+### A full ring that looked empty
+
+The chip says which receive buffer it will fill next, and the driver reads up to there. The driver used to offer the chip all 32 buffers. When it was held up for as long as 32 frames take, the chip filled every one and came round to where the driver stood, so the ring looked empty: reception hung until the station missed its beacons for 6 seconds and joined again. With the driver held up for 4 seconds on purpose on the iMac, that happened each time. The driver now keeps one buffer back from the chip, and after the same 4 seconds it goes on receiving.
 
 ### A repeated message
 
@@ -66,45 +70,65 @@ The tests of the supplicant found that when the access point repeated the handsh
 
 ### The build and the image
 
-OpenBCM43 builds in 11 seconds with the release's `gcc` 4.0, with no warning under `-Werror`. `check-image` found that of the image's 29,606 files only those that `make-test-image` writes, and the documents, came from outside the Roots.
+OpenBCM43 builds in 14 seconds with the release's `gcc` 4.0, with no warning under `-Werror`. The image was made with the driver of commit [`db03c2f`](https://github.com/nyg/PowerDarwin/commit/db03c2f), and the driver's later versions were put on the installed partition in its place. `check-image` found that of the image's 29,606 files only those that `make-test-image` writes, and the documents, came from outside the Roots.
 
-### On any computer
+### Without the chip
 
-`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, with the address and undefined-behaviour sanitisers: 93 and 186 checks, with no failure. Another 29 check, against a mock chip whose engines stop or do not, the order in which the driver switches it off. They test nothing of the chip.
+`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, with the address and undefined-behaviour sanitisers, any report of which fails the run: 98 and 307 checks, with no failure. Another 53 check the interrupts, the receive ring and the stops of transmission against a mock chip, and 29 the order in which the driver switches it off, with engines that stop or do not. The same checks pass, without the sanitisers, on the iMac under Leopard, whose processor is big-endian. They test nothing of the chip.
 
 ### In QEMU
 
-QEMU has no Broadcom Wi-Fi chip. The image boots in `mac99` to a single-user shell and to the first-boot prompt. `kextload` links and loads the kext on PowerDarwin's kernel, where nothing attaches. `wifi status` and `wifi scan` say that there is no Wi-Fi interface, `wifi start` does nothing without a settings file, and `system.log` has nothing from the job or the kext.
+QEMU has no Broadcom Wi-Fi chip. The image, with the driver of `db03c2f`, boots in `mac99` to a single-user shell and to the first-boot prompt. `kextload` links and loads the kext on PowerDarwin's kernel, where nothing attaches. `wifi status` and `wifi scan` say that there is no Wi-Fi interface, `wifi start` does nothing without a settings file, and `system.log` has nothing from the job or the kext.
 
 ### On the iMac
 
-The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP:
+The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP. These ran with the driver of commit [`f7613e2`](https://github.com/nyg/PowerDarwin/commit/f7613e2):
 
 | Check | Result |
 |---|---|
 | the driver | loads from kextd, attaches `en1`; Ethernet stays `en0` |
-| `wifi scan` | 9 networks heard, with nothing transmitted |
-| `wifi start` | joined in 3 seconds, address by DHCP on `en1` |
-| pings over `en1` | 96 of 100 of 56 bytes and 49 of 50 of 1,400 bytes |
-| a download over `en1` | 10,485,760 bytes at 691 kB/s |
-| frames after these | 5,375 sent, all acknowledged; no transmit, receive or decryption error |
+| at boot | joined by itself at each of 3 boots, 11 and 13 seconds after the kernel started at the two that were timed |
+| `wifi scan` | 9 networks heard in 130 ms on each channel, with nothing transmitted; no byte outside ASCII printed |
+| pings over `en1` | 48 of 50 |
+| 2 downloads of 10,485,760 bytes over `en1` | 856 and 752 kB/s; 9,529 of 9,530 frames acknowledged; no transmit, receive or decryption error |
+| a join without a key, or with one that is not 32 bytes of data, and an unknown command | refused, the state unchanged, nothing sent |
+| firmware cut short: the microcode, and each list of values | refused; whole files are refused while the chip is on and taken while it is off, twice in a row, and the next join works |
+| `wifi leave` | idle, nothing sent after it |
+| `ifconfig en1 down` and `up`, 20 times, done twice | joined again every time; 64 and 73 of 100 pings sent within seconds of the join |
+| the kext unloaded and loaded, 3 times | joined again every time; while it is joined, `kextunload` has to be run twice |
+| the kext stopped while a program held it and then sent it commands | the commands fail, no panic |
+| 2 restarts with the network joined | no hang, no panic, 47 and 50 of 50 pings after them |
+| 20 minutes at one ping per second | 1,138 of 1,200 answered, 1 join, 0 losses, 1,256 of 1,261 frames acknowledged, no error |
+| the group key | changed once by the access point in those 20 minutes, accepted, and the link held |
+| the power estimates | CCK 2.5 dBm throughout; OFDM 2.5 dBm, and 3.5 dBm after some joins; the limit is 10 dBm |
+
+A build of the same commit with switches for tests, loaded by hand, tripped what does not happen by itself:
+
+| Check | Result |
+|---|---|
+| the attenuation, read back from the chip | baseband 11 and radio 15 with the interface up, during a scan and once joined; during the first two the address filter holds a local address that is not a group's |
+| the driver held up for 4 seconds, twice | 31 frames waiting each time; reception goes on, the network is kept, 92 and 95 of 100 pings |
+| the same with the driver of commit [`5a21204`](https://github.com/nyg/PowerDarwin/commit/5a21204), which offered the chip all 32 buffers | reception hangs, the network is lost by missing beacons and joined again, both times |
+| 1,000 interrupts without a cause | the chip is off, the state is idle; a new join works |
+| no CCK estimate any more | after 32 frames the chip is off in the same interrupt, with a MAC that says it has stopped and with one that does not, whose microcode is halted; a new join works |
+| the network's beacons not counted any more | lost after 6 seconds, looked for again 2 seconds later and joined |
+
+These ran with the driver of commit `5a21204` and were not repeated:
+
+| Check | Result |
+|---|---|
+| pings of 1,400 bytes | 49 of 50 |
 | `wifi join`, typed | joined 2 seconds after the passphrase, 17 of 20 pings |
 | `wifi save`, typed, into a file given with `-c` | the file equals the one that `wifi start` joins from, belongs to root with mode 600; `wifi start` joins from it, and refuses it with mode 644 |
-| `wifi leave` | idle, nothing sent in the next 10 seconds, the address gone within 20 |
 | the access point's network switched off and on, 5 minutes apart | the access point ended the association; the driver looked for the network again after 2, 4, 8, 16, 32 and then 60 seconds, and joined it within 2 seconds of hearing it, on the other channel that the access point had chosen; 19 of 20 pings |
-| `ifconfig en1 down` and `up`, 20 times | joined again every time, 78 of 100 pings sent within seconds of the join |
-| the kext unloaded and loaded, 3 times | joined again every time; `kextunload` has to be run twice |
-| 5 restarts with the network joined | no hang, no panic; joined at boot about 8 seconds after the kernel started; 45 to 49 of 50 pings |
-| 2 downloads of 10,485,760 bytes over `en1` | 484 and 610 kB/s, 9,971 of 9,971 frames acknowledged, no error |
 | 70 minutes at one ping per second | 3,988 of 4,200 answered, 1 join, 0 losses, 4,393 of 4,393 frames acknowledged, no error |
-| the group key | changed once by the access point in those 70 minutes, accepted, and the link held |
-| the power estimates | CCK 2.5 dBm throughout; OFDM 2.5 dBm, and 3.5 dBm after two of the restarts; the limit is 10 dBm |
 
-Between 3% and 8% of the pings of each five-minute round were lost. The cause is not established.
+Between 1% and 8% of the pings of each five-minute round were lost. The cause is not established.
 
 ## What is still missing
 
-- Not tested: a loss by missing beacons, since the access point of the test ended the association itself; `wifi save` onto `/etc/wifi.conf`; the decryption of a group frame with a changed group key; a run of more than about 75 minutes.
+- Not tested: `wifi save` onto `/etc/wifi.conf`; the decryption of a group frame with a changed group key; a run of more than about 75 minutes.
+- Met only in the tests without the chip: a frame in fragments, a group key of index 0, a beacon with several limits or a negative one for its country, more than 64 networks at once, and a driver without memory for the firmware.
 - WPA2 with a pre-shared key and CCMP is all there is, on channels 1 to 11; [OpenBCM43](../synthesis/openbcm43.md#what-is-not-done-and-not-tested) lists what that leaves out.
 - The radio's local oscillator is not calibrated, the transmit power stays at the lowest the driver can set, and what it reports is an estimate from the chip's detector that no instrument has checked.
 - Only the iMac G5 has run it. Other PowerPC Macs carry other Wi-Fi chips, or this one on another board.
