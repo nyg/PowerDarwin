@@ -133,5 +133,5 @@ Some of these could come back as open parts, on the model of OpenSMU, OpenOnyx, 
 
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): every driver of the iMac G5, open and closed.
 - [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md): the `closed-replacement` and `closed-dependency` rows.
-- [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md): rule 5, and "Hardware", whose machine pages in `hardware/` list the drivers with no published source.
+- [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md): rule 5, and "Supported hardware", whose machine pages in `hardware/` list the drivers with no published source.
 - [What Darwin is](../background/what-darwin-is.md), for the layers; [The rules](../method/rules.md), for rule 5; [Kinds of deviation](kinds-of-deviation.md), for the causes behind the rows; [What's next](../steps/whats-next.md), for what could be opened.

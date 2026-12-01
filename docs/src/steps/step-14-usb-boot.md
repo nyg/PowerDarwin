@@ -109,7 +109,7 @@ The rest was the system that the internal disk starts. `en0` came up at 1000base
 
 ## Where to look
 
-- README.md: Step 14, and "Install it", for writing the key and starting from it.
+- README.md: "Install it", for writing the key and starting from it.
 - [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu): the EHCI controller in slot `0x11`.
 - In BootX 81: `bootx.tproj/sl.subproj/main.c`, which sets `boot-uuid`.
 - In xnu 1228.15.4: `iokit/bsddev/IOKitBSDInit.cpp`, `IOFindBSDRoot` and `boot-uuid-media`.
