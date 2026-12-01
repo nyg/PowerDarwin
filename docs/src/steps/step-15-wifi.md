@@ -82,7 +82,7 @@ QEMU has no Broadcom Wi-Fi chip. The image, with the driver of `db03c2f`, boots 
 
 ### On the iMac
 
-The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP. These ran with the driver of commit [`f7613e2`](https://github.com/nyg/PowerDarwin/commit/f7613e2):
+The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP. These ran with the driver of commit [`f7613e2`](https://github.com/nyg/PowerDarwin/commit/f7613e2) and the `wifi` of [`f4d3787`](https://github.com/nyg/PowerDarwin/commit/f4d3787):
 
 | Check | Result |
 |---|---|
@@ -113,15 +113,15 @@ A build of the same commit with switches for tests, loaded by hand, tripped what
 | no CCK estimate any more | after 32 frames the chip is off in the same interrupt, with a MAC that says it has stopped and with one that does not, whose microcode is halted; a new join works |
 | the network's beacons not counted any more | lost after 6 seconds, looked for again 2 seconds later and joined |
 
-These ran with the driver of commit `5a21204` and were not repeated:
+These ran with earlier versions of the driver and were not repeated:
 
-| Check | Result |
-|---|---|
-| pings of 1,400 bytes | 49 of 50 |
-| `wifi join`, typed | joined 2 seconds after the passphrase, 17 of 20 pings |
-| `wifi save`, typed, into a file given with `-c` | the file equals the one that `wifi start` joins from, belongs to root with mode 600; `wifi start` joins from it, and refuses it with mode 644 |
-| the access point's network switched off and on, 5 minutes apart | the access point ended the association; the driver looked for the network again after 2, 4, 8, 16, 32 and then 60 seconds, and joined it within 2 seconds of hearing it, on the other channel that the access point had chosen; 19 of 20 pings |
-| 70 minutes at one ping per second | 3,988 of 4,200 answered, 1 join, 0 losses, 4,393 of 4,393 frames acknowledged, no error |
+| Check | Driver | Result |
+|---|---|---|
+| pings of 1,400 bytes | [`db03c2f`](https://github.com/nyg/PowerDarwin/commit/db03c2f) | 49 of 50 |
+| `wifi join`, typed | [`5a21204`](https://github.com/nyg/PowerDarwin/commit/5a21204) | joined 2 seconds after the passphrase, 17 of 20 pings |
+| `wifi save`, typed, into a file given with `-c` | [`5a21204`](https://github.com/nyg/PowerDarwin/commit/5a21204) | the file equals the one that `wifi start` joins from, belongs to root with mode 600; `wifi start` joins from it, and refuses it with mode 644 |
+| the access point's network switched off and on, 5 minutes apart | [`5a21204`](https://github.com/nyg/PowerDarwin/commit/5a21204) | the access point ended the association; the driver looked for the network again after 2, 4, 8, 16, 32 and then 60 seconds, and joined it within 2 seconds of hearing it, on the other channel that the access point had chosen; 19 of 20 pings |
+| 70 minutes at one ping per second | [`db03c2f`](https://github.com/nyg/PowerDarwin/commit/db03c2f) | 3,988 of 4,200 answered, 1 join, 0 losses, 4,393 of 4,393 frames acknowledged, no error |
 
 Between 1% and 8% of the pings of each five-minute round were lost. The cause is not established.
 
