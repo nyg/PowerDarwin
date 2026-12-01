@@ -9,7 +9,7 @@
 
 ## The goal
 
-On the iMac G5, PowerDarwin joins a WPA2 network through its built-in AirPort Extreme, at boot, and gets an address by DHCP.
+Step 15's goal is: "On the iMac G5, PowerDarwin joins a WPA2 network through its built-in AirPort Extreme, at boot, and gets an address by DHCP."
 
 Until this step the image's only network was Ethernet ([Step 3, part 2](step-3-network-and-ssh.md)). The firmware on the image is open and built from its source in the build, as rule 5 asks of everything there.
 

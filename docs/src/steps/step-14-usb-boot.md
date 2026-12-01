@@ -9,7 +9,7 @@
 
 ## The goal
 
-README.md sets it as: "A USB key holding the image boots the iMac G5 to the same system, with no internal disk involved."
+Step 14's goal is: "A USB key holding the image boots the iMac G5 to the same system, with no internal disk involved."
 
 Until this step, an iMac G5 (`PowerMac12,1`) started the image only from a partition of its internal disk, restored there with `asr` from Leopard on another partition ([How testing is done](../method/testing.md)). A key carries the whole system on its own: BootX, the kernel, the driver cache and the root volume.
 
@@ -109,7 +109,7 @@ The rest was the system that the internal disk starts. `en0` came up at 1000base
 
 ## Where to look
 
-- README.md: Step 14, and "Install it", for writing the key and starting from it.
+- README.md: "Install it", for writing the key and starting from it.
 - [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu): the EHCI controller in slot `0x11`.
 - In BootX 81: `bootx.tproj/sl.subproj/main.c`, which sets `boot-uuid`.
 - In xnu 1228.15.4: `iokit/bsddev/IOKitBSDInit.cpp`, `IOFindBSDRoot` and `boot-uuid-media`.

@@ -10,9 +10,9 @@
 
 ## The goal
 
-README.md sets it as: "OpenSMU drives the fans from the SMU's temperature sensors, and the machine is as quiet at idle as under Leopard."
+Step 7's goal is: "OpenSMU drives the fans from the SMU's temperature sensors, and the machine is as quiet at idle as under Leopard."
 
-"As quiet" was checked in two ways: by ear at the machine, and by the fans' speeds against Leopard's, read on the same iMac on the same day.
+Of the five sensors, one is read through the SMU and four over I²C. "As quiet" was checked in two ways: by ear at the machine, and by the fans' speeds against Leopard's, read on the same iMac on the same day.
 
 ## Background: heat, sensors and fans
 
@@ -76,7 +76,7 @@ A zone ties one sensor to one fan, with two temperatures. Below the lower one, t
 | Optical drive (`ODD Temp`) | ODD, CPU | ODD | 45 to 55 °C | 50 °C |
 | North bridge (`NB Temp`) | ODD, CPU | ODD | 85 to 95 °C | 85 °C |
 
-After the tests below, OpenSMU came closer to the profile. The optical drive and the north bridge now drive only the ODD fan, and the CPU fan's target is never set more than 500 rpm below the ODD fan's, as the rubber band does. OpenSMU also reads the byte that tells the two models apart, as Apple's plug-in does: byte 4 of the SMU's SDB partition `0x25`, 2 for the 17-inch and 3 for the 20-inch. It drives the fans only on model 2, and leaves them to the SMU on the other.
+After the tests below, OpenSMU came closer to the profile. The optical drive and the north bridge now drive only the ODD fan, and the CPU fan's target is never set more than 500 rpm below the ODD fan's, as the rubber band does. OpenSMU also reads the byte that tells the two models apart, as Apple's published thermal profile, in AppleMacRISC4PE 186.3.1, does: byte 4 of the SMU's SDB partition `0x25`, 2 for the 17-inch and 3 for the 20-inch. It drives the fans only on model 2, and leaves them to the SMU on the other.
 
 ### The fail-safe
 
@@ -104,7 +104,7 @@ In the ninth boot test on the iMac G5, OpenSMU loaded and logged:
 OpenSMU: no CPU diode calibration, the SMU keeps the fans
 ```
 
-The SMU keeps its own data in numbered blocks that NetBSD calls SDB partitions, and the CPU diode's slope and offset are in partition `0x18`. On Leopard, the IORegistry shows that partition as a property of the `smu` node, `sdb-partition-18`, and the first version of the loop read it from there. But the property is not Open Firmware's: Apple's AppleSMU copies the SDB partitions into the node when it starts. Without AppleSMU, the node has none, and the fans stayed with the SMU's firmware.
+The SMU keeps its own data in numbered blocks, which NetBSD calls partitions and Linux SDB partitions, and the CPU diode's slope and offset are in partition `0x18`. On Leopard, the IORegistry shows that partition as a property of the `smu` node, `sdb-partition-18`, and the first version of the loop read it from there. But on this iMac the property is not Open Firmware's: Apple's AppleSMU copies the SDB partitions into the node when it starts. Without AppleSMU, the node has none, and the fans stayed with the SMU's firmware.
 
 So OpenSMU now asks the SMU itself, as NetBSD's `smu.c` does: command `0x3e` returns where partition `0x18` is, and command `0xee` reads its bytes. In the tenth boot test on the iMac G5, OpenSMU logged three fans, five zones and the diode's slope and offset, the same values AppleSMU puts in Leopard's registry. Within seconds came:
 
@@ -154,7 +154,7 @@ xychart-beta
 
 Leopard's speeds are what its plug-in reports; Darwin 9's are read back from the SMU, within 5 rpm of what OpenSMU set.
 
-Every Darwin 9 temperature but the CPU's is higher. On Leopard, the GPU has its closed driver, `ATIRadeon9700`; on the image no driver managed it, and it ran warmer, 81.6 °C against 72, and warmed its neighbours, the north bridge among them. [Step 13](step-13-gpu-idle-heat.md) later measured both systems again in one afternoon, once their temperatures had settled: the image's GPU was 2.9 °C warmer than Leopard's and its north bridge 1.8 °C cooler, and with OpenRadeonPM both run cooler than under Leopard. The north bridge's zone starts at 85 °C, so after 30 minutes, holding at 85.1 to 85.4 °C, it lifted the two fans it then drove just above their minimum: the ODD fan to 1050 to 1160 rpm and the CPU fan to 1240 to 1330 rpm, within about 50 rpm of Leopard's idle targets. Heard at the machine, the iMac was quiet, where the SMU's own control had been loud.
+Every Darwin 9 temperature but the CPU's is higher. On Leopard, the GPU has its closed driver, `ATIRadeon9700`; on the image no driver managed it, and it ran warmer, 81.6 °C against 72, and warmed its neighbours, the north bridge among them. [Step 13](step-13-gpu-idle-heat.md) later measured both systems again in one afternoon, once their temperatures had settled: the image's GPU was 2.9 °C warmer than Leopard's and its north bridge 1.8 °C cooler, and with OpenRadeonPM both run cooler than under Leopard. The north bridge's zone starts at 85 °C, so after 30 minutes, holding at 85.1 to 85.4 °C, it lifted the two fans it then drove just above their minimum: the ODD fan to 1050 to 1160 rpm and the CPU fan to 1240 to 1330 rpm, within about 80 rpm of Leopard's idle targets. Heard at the machine, the iMac was quiet, where the SMU's own control had been loud.
 
 ### Under load
 
@@ -171,7 +171,7 @@ On Darwin 9, the CPU's zone sped up the CPU fan, which also cooled the north bri
 
 ### The version after the tests
 
-The version with the rubber band and the model check was booted in the Step 10 boot test on the iMac G5. In both boots, OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU. About 10 and 12 minutes after boot, every sensor read below its zone, the north bridge at 82.8 °C, and the three fans ran at their minimum, read back within 2 rpm. Two `yes` for 2 minutes took the CPU to 60.7 °C, below the 65 °C where its zone starts, so the CPU fan stayed at 1200 rpm.
+The version with the rubber band and the model check was booted in the twenty-fourth and twenty-fifth boot tests on the iMac G5, Step 10's. In both boots, OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU. About 10 and 12 minutes after boot, every sensor read below its zone, the north bridge at 82.8 °C, and the three fans ran at their minimum, read back within 2 rpm. Two `yes` for 2 minutes took the CPU to 60.7 °C, below the 65 °C where its zone starts, so the CPU fan stayed at 1200 rpm.
 
 ## What is still missing
 

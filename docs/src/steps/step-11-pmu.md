@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets it as: "In QEMU `mac99`, an open driver for the PMU reads the clock from the hardware at boot, `reboot` restarts the machine, `shutdown -h now` switches it off, and the network comes up without a 60-second wait."
+Step 11's goal is: "In QEMU `mac99`, an open driver for the PMU reads the clock from the hardware at boot, `reboot` restarts the machine, `shutdown -h now` switches it off, and the network comes up without a 60-second wait."
 
 It is Step 5 and part of Step 8 again, for the other kind of power controller. [Step 5](step-5-clock-and-power.md) wrote OpenSMU for the iMac G5's SMU; QEMU's `mac99`, like the G4 Macs and the first G5s, has a PMU instead ([PowerPC Macs](../background/powerpc-macs.md)), whose driver, ApplePMU, is closed. QEMU is the machine anyone can run, so this step also lets anyone check Steps 5 and 8 without an iMac.
 
@@ -200,7 +200,6 @@ OpenPMU was not loaded on the iMac, and nothing here shows it running there. It 
 ## Where to look
 
 - [replacements/OpenPMU/](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenPMU/), and [D118](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d118), its row in DEVIATIONS.md.
-- README.md, "Steps": Step 11's goal.
 - [hardware/qemu-mac99.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/qemu-mac99.md), [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu) (`via=pmu`).
 - [RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md): NetBSD's `pmu.c`.
 - In AppleMacRISC2PE-187.0.5: `MacRISC2CPU.cpp` (the wait, `quiesceCPU`, `performPMUSpeedChange`). In AppleVIA-151.0.1: `AppleVIA.cpp` and `AppleVIA.h`. In AppleMacRISC4PE-204.0.9: `MacRISC4CPU.cpp`. In IOGraphics-305.14: `IOGraphicsFamily/IOFramebuffer.cpp` (`IOGetHardwareClamshellState`). In IOI2CFamily-111.0.2: `I2CControllers/IOI2CControllerPMU.cpp`. In AppleI2C-400.0.3: `PPCI2CInterface.cpp`. In xnu-1228.15.4: `iokit/Kernel/IOPMrootDomain.cpp`, `iokit/Kernel/IOStartIOKit.cpp`, `iokit/Drivers/platform/drvApplePlatformExpert/ApplePlatformExpert.cpp`. In xnu-123.5 to xnu-344.49: `iokit/Drivers/platform/drvApplePMU/`.

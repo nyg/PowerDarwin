@@ -6,7 +6,7 @@ PowerDarwin is a bootable Darwin 9.8 for PowerPC Macs: the open core of Mac OS X
 
 Apple's last bootable Darwin was 8.0.1, in 2005; after that, Apple published sources only. The earlier Darwin 9 builds we know of either target Intel machines or stop before a bootable system. PowerDarwin:
 
-- builds every file on the image from source: Apple's published sources, at the exact versions of Mac OS X 10.5.8, the project's own code, and one open firmware;
+- builds the image from Apple's published sources, at the exact versions of Mac OS X 10.5.8, or, where Apple published none at that version, from another Apple release's source or from code written for PowerDarwin, plus one open firmware;
 - changes those sources as little as possible, and lists every change with its reason in [DEVIATIONS.md](DEVIATIONS.md);
 - writes open drivers where Apple's are closed and the system cannot do without them, such as [OpenSMU](docs/src/synthesis/opensmu.md) for the iMac G5's system management unit;
 - keeps the scripts that repeat the build.
@@ -15,7 +15,7 @@ The rules below give the details.
 
 ## Rules
 
-1. **Apple's release, as published.** Projects and versions are those of darwinbuild's `9L30` build list ([manifest/9L30.tsv](manifest/9L30.tsv)), plus open firmware, with its assembler, for a device whose own is closed. Sources are fetched as published, checked by their SHA-256 ([manifest/9L30.sha256](manifest/9L30.sha256)), and never edited in place. A project changes version only to take Apple's own fix from a later release, or, when Apple never published 9L30's version, to build the nearest one it did publish.
+1. **Apple's release, as published.** Projects and versions are those of darwinbuild's `9L30` build list, its file of the release's projects and their versions ([manifest/9L30.tsv](manifest/9L30.tsv)), plus open firmware, with its assembler, for a device whose own is closed. Sources are fetched as published, checked by their SHA-256 ([manifest/9L30.sha256](manifest/9L30.sha256)), and never edited in place. A project changes version only to take Apple's own fix from a later release, or, when Apple never published 9L30's version, to build the nearest one it did publish.
 2. **The smallest fix, in this order.** Change the build environment; failing that, take Apple's fix from another release; only then write a new patch, as small as possible, with no reformatting or unrelated change. Where the missing part is closed, leave out the feature that needs it, or write an open replacement in `replacements/`.
 3. **Every change documented.** Every patch, build-environment workaround and replacement is listed in [DEVIATIONS.md](DEVIATIONS.md). The files that `scripts/make-test-image` writes or edits on the image are listed in the book's [Making the image](docs/src/method/making-the-image.md).
 4. **The release's own toolchain.** Builds use `gcc` 5465, `gcc_42` 5531, `cctools` 667.3 and `ld64` 77.1.
@@ -29,7 +29,7 @@ The rules below give the details.
 - Mounts internal partitions, USB disks and CDs as they appear, and `bless` sets the startup disk.
 - Starts the iMac G5 from a USB key that holds the image, with nothing taken from its internal disk.
 - Reads the clock from the hardware at boot, restarts and powers off, through open drivers for the iMac G5's SMU and QEMU's PMU.
-- On the iMac G5: plays sound through the built-in audio, drives the fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does.
+- On the iMac G5: plays sound through the built-in audio, drives the 17-inch model's fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does.
 - On the iMac G5: joins a WPA2 network at boot over the built-in AirPort Extreme, with our own driver, its command `wifi` and an open firmware.
 - On the iMac G5: takes keys from a Bluetooth keyboard paired under Leopard, through the module's HID mode, with no Bluetooth code.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` shows no errors.
@@ -39,8 +39,8 @@ Not yet: Wi-Fi beyond WPA2 with a pre-shared key, Bluetooth beyond a keyboard pa
 ## Credits
 
 - Apple, for publishing Darwin's sources ([apple-oss-distributions](https://github.com/apple-oss-distributions)) and darwinbuild ([macosforge/darwinbuild](https://github.com/macosforge/darwinbuild)), whose `Darwin9` branch builds every project here, unchanged.
-- The [Internet Archive](https://web.archive.org/), whose Wayback Machine still serves darwinbuild's Roots and the opensource.apple.com tarballs that GitHub lacks, and ArchiveBot, whose 2014 crawl of src.macosforge.org holds those Roots.
-- Andrew-R, whose [darwinbuild work on Darwin 9 for PowerPC](https://forums.macrumors.com/threads/building-with-darwinbuild-for-darwin9-ppc-in-2026-wip.2485638/) built 100 of its projects on a Leopard PowerPC Mac in 2026.
+- The [Internet Archive](https://web.archive.org/), whose Wayback Machine still serves darwinbuild's Roots, the prebuilt results of Apple's projects, and the opensource.apple.com tarballs that GitHub lacks, and ArchiveBot, whose 2014 crawl of src.macosforge.org holds those Roots.
+- Andrew-R, whose [darwinbuild work on Darwin 9 for PowerPC](https://forums.macrumors.com/threads/building-with-darwinbuild-for-darwin9-ppc-in-2026-wip.2485638/) built 102 of its projects on a Leopard PowerPC Mac in 2026.
 - [barracuda156](https://github.com/barracuda156) and the [macos-powerpc](https://github.com/macos-powerpc) organisation, who keep darwinbuild and Apple's projects building for PowerPC.
 - NetBSD's macppc drivers, [`smu.c`](https://github.com/NetBSD/src/blob/trunk/sys/arch/macppc/dev/smu.c), [`fancontrol.c`](https://github.com/NetBSD/src/blob/trunk/sys/arch/macppc/dev/fancontrol.c) and [`pmu.c`](https://github.com/NetBSD/src/blob/trunk/sys/arch/macppc/dev/pmu.c), whose SMU protocol and fan zones OpenSMU follows, and whose PMU protocol OpenPMU follows, FreeBSD's [`onyx.c`](https://github.com/freebsd/freebsd-src/blob/main/sys/dev/sound/macio/onyx.c), whose codec settings OpenOnyx uses, and Linux's [`smu.c`](https://github.com/torvalds/linux/blob/master/drivers/macintosh/smu.c) and [`windfarm_pm121.c`](https://github.com/torvalds/linux/blob/master/drivers/macintosh/windfarm_pm121.c), read for facts about the SMU and the fans.
 - X.Org's [xf86-video-ati](https://gitlab.freedesktop.org/xorg/driver/xf86-video-ati), whose clock-gating sequence for ATI's RV350 family OpenRadeonPM follows, and Linux's [`radeonfb`](https://github.com/torvalds/linux/tree/master/drivers/video/fbdev/aty), read for facts about the same chips.
@@ -131,4 +131,4 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 
 What this project writes is under the MIT licence, in [LICENSE](LICENSE), unless a file or its folder says otherwise. Each patch is under the licence of the files it changes, the APSL 2.0 for most of Apple's projects. The image holds the licences and notices of every project built in `/usr/share/doc/PowerDarwin`, and each release holds the source of every binary on it. The book's [What the licences ask](docs/src/method/making-the-image.md#what-the-licences-ask) gives the details.
 
-PowerDarwin is not affiliated with, endorsed or sponsored by Apple Inc. Apple, Mac, Mac OS, iMac and Power Mac are trademarks of Apple Inc., and PowerPC is a trademark of IBM.
+PowerDarwin is not affiliated with, endorsed or sponsored by Apple Inc. Apple, Mac, Mac OS, iMac and Power Mac are trademarks of Apple Inc., and PowerPC is a trademark of IBM; the other names belong to their owners.

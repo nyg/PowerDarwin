@@ -1,10 +1,10 @@
 # PowerDarwin
 
-A guide for coding agents working in this repo. The project's goal, rules and steps are in [README.md](README.md).
+A guide for coding agents working in this repo. What the project is and its rules are in [README.md](README.md), and its steps in the book, in [docs/src/steps/](docs/src/steps/).
 
 ## Read first
 
-- [README.md](README.md): the goal, the rules every change follows, and the steps.
+- [README.md](README.md): what the project is, the rules every change follows, and how to build and install it.
 - [DEVIATIONS.md](DEVIATIONS.md): every change from Apple's sources and build, one row each.
 - [hardware/](hardware/): the machines tested, and the drivers each one needs.
 - The book in [docs/src/](docs/src/): the method, and how each step was reached.

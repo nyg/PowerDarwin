@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets Step 1 as: "A disk image whose files all come from this repo's builds boots to a single-user root shell (`-v -s`) in QEMU `mac99` and on an iMac G5."
+Step 1's goal is: "A disk image whose files all come from this repo's builds boots to a single-user root shell (`-v -s`) in QEMU `mac99` and on an iMac G5."
 
 At the end of [part 1](step-1-kernel-and-userland.md), the kernel and every program on the image were ours, and QEMU booted it to a root shell. BootX and all 38 drivers that QEMU loaded were still Leopard's. This part replaces them, then proves the step on the iMac.
 
@@ -97,7 +97,7 @@ AppleMacRISC4PE is the platform driver of G5 Macs. Among other things it drives 
 MacRISC4PE.cpp:183: error: 'kUniNRevision3_2_1' was not declared in this scope
 ```
 
-and 68 other undeclared names in `MacRISC4PE.cpp`, `MacRISC4CPU.cpp` and `U3.cpp`: 66 register offsets, bit masks, shifts and version tests, and three local variables of `U3.cpp`, `syndromes`, `upperSyndrome` and `lowerSyndrome`, assigned but never declared. No header of the published source defines the constants. 15 are in the `U3.h` of AppleMacRISC4PE 101.2.3, from Mac OS X 10.2.7, whose later versions dropped them, and 2 are in AppleMacRISC2PE's `UniN.h`. The other 49 are mostly for ECC, the memory's error correction, and for the DART, the north bridge's table that translates the addresses devices use for DMA. Linux defines 13 of them with the same values in `cpc925_edac.c`, its driver for IBM's CPC925, which Apple calls the U3, and its `dart.h` has the DART's exception register of each bridge. Apple's source export removed them, as it removed a declaration from IOUSBFamily ([D35](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d35), below).
+and 68 other undeclared names in `MacRISC4PE.cpp`, `MacRISC4CPU.cpp` and `U3.cpp`: 66 register offsets, bit masks, shifts and version tests, and three local variables of `U3.cpp`, `syndromes`, `upperSyndrome` and `lowerSyndrome`, assigned but never declared. No header of the published source defines the constants. 15 are in the `U3.h` of AppleMacRISC4PE 101.2.3, from Mac OS X 10.2.7, whose later versions dropped them, and 2 are in AppleMacRISC2PE's `UniN.h`. The other 49 are mostly for ECC, the memory's error correction, and for the DART, the north bridge's table that translates the addresses devices use for DMA. Linux defines 13 of them with the same values in `cpc925_edac.c`, its driver for IBM's CPC925, which Apple calls the U3, and its `dart.h` has the DART's exception register of each bridge. The published source lacks them, as it lacks a declaration of IOUSBFamily ([D35](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d35), below).
 
 [D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39)'s [patch](https://github.com/nyg/PowerDarwin/blob/master/patches/AppleMacRISC4PE-204.0.9/0001-define-u3-and-u4-registers.patch) adds all 66 to `U3.h` and declares the three locals.
 
@@ -157,7 +157,7 @@ IOUSBWorkLoop.cpp:62: error: 'fLockGroup' was not declared in this scope
 
 ## How it was proved
 
-In QEMU, the twelfth boot test on 20 November 2026 booted the image to the single-user shell, its root disk reached through our `IOATABlockStorageDriver`. Checked by MD5 against the folder of the first chroot tests and the Roots that make-test-image copied, every one of the image's 6,763 files came from our builds, except the two the script writes: `com.apple.Boot.plist` and the `Extensions.mkext` that our kextcache makes.
+In QEMU, the twelfth boot test on 20 November 2026 booted the image to the single-user shell, its root disk reached through our `IOATABlockStorageDriver`. Checked by MD5 against the project's builds, every one of the image's 6,763 files came from our builds, except the two the script writes: `com.apple.Boot.plist` and the `Extensions.mkext` that our kextcache makes.
 
 On the iMac, the first boot test came a little earlier, with Leopard's IOATABlockStorage still on the image. The image was restored with `asr` onto `Darwin9`, a 2.1 GB partition of the internal disk, and started from Open Firmware's prompt with `setenv boot-args -v -s` and `boot sata/k2-sata@0/@0:4,\\:tbxi`: partition 4 of the SATA disk, and the file of type `tbxi` in its blessed folder ([the boot chain](../background/boot-chain.md)). Our BootX loaded our kernel and driver cache, and the iMac reached the same shell (`BSD root: disk0s4`), its disk reached through our AppleMacRISC4PE, AppleMacRiscHT, IOPCI2PCIBridge, AppleK2SATARoot and AppleK2SATA. Our AppleKauaiATA, the optical drive's bus, started (`AppleKauaiATA shasta-ata features enabled`), and AppleMacRISC4PE turned on the U4's DART (`DART enabled`). Without AppleSMU, the kernel waited about 30 seconds for the clock and went on without it, as QEMU did without ApplePMU.
 

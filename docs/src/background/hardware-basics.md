@@ -182,9 +182,9 @@ That is DMA, a physical address, cache flushes and polling in one short function
 
 An IOMMU does for devices what the MMU does for the processor: it translates the addresses a device uses into physical addresses, page by page, from tables the kernel writes. With one, a device that takes 32-bit addresses can reach a buffer anywhere in memory, a scattered buffer can look contiguous to the device, and a device can reach only the pages the kernel mapped for it.
 
-The iMac's U4 holds one, the DART. Its driver, AppleDART, part of the AppleMacRiscPCI project, logs `DART enabled` when it turns it on at boot; the first boot test on the iMac shows that line from our build of it. In IOKit's terms the DART is a mapper, through which drivers get the addresses they hand their devices. QEMU's `mac99` has none.
+The iMac's U4 holds one, the DART. Its driver, AppleDART, part of the AppleMacRiscPCI project, logs `DART enabled` when it turns it on at boot, as our build of it does on the iMac. In IOKit's terms the DART is a mapper, through which drivers get the addresses they hand their devices. QEMU's `mac99` has none.
 
-Where Darwin uses this: [Step 5](../steps/step-5-clock-and-power.md) and [OpenSMU](../synthesis/opensmu.md) for DMA, flushes and polling; [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) for D39, the register offsets of the U4 that AppleMacRISC4PE uses and Apple's published headers lack.
+Where Darwin uses this: [Step 5](../steps/step-5-clock-and-power.md) and [OpenSMU](../synthesis/opensmu.md) for DMA, flushes and polling; [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) for D39, the register offsets of the U4 that AppleMacRISC4PE uses and the headers of its release lack.
 
 ## Buses
 
@@ -236,7 +236,7 @@ At boot, the kernel knows which devices exist, from the device tree and from wal
 
 In IOKit, each device the kernel finds is represented by an object called a nub: a node of the device tree, a PCI device, a disk on a SATA port. Each driver's `Info.plist` holds one or more personalities, each a short description of the nubs the driver can drive: the class of nub it attaches to (`IOProviderClass`), and something to compare, such as the device's name in the device tree (`IONameMatch`) or its PCI numbers (`IOPCIMatch`). When a nub appears, IOKit compares it with every personality, lets each candidate driver look at the device itself (its probe), and starts the one with the best score (`IOProbeScore`).
 
-The first match on any Mac is the platform driver, the driver of the machine itself, which matches the root of the device tree. The iMac's root node has the compatible names `PowerMac12,1`, `MacRISC4` and `Power Macintosh`. In Apple's AppleMacRISC4PE 204.0.9, the personality of the G5 platform driver is, in short:
+The first match on any Mac is the platform driver, the driver of the machine itself, which matches the root of the device tree. The iMac's root node has the compatible names `PowerMac12,1`, `MacRISC4` and `Power Macintosh`. In the source of AppleMacRISC4PE 204.0.9, the personality of the G5 platform driver is, in short:
 
 ```xml
 <key>IONameMatch</key>
@@ -287,7 +287,7 @@ The value `0x74627869` in the picture is the four characters `t`, `b`, `x`, `i`:
 Byte order matters wherever bytes cross between two machines or two parts of one:
 
 - Files and network packets have a byte order of their own, fixed by their format. A program that writes a 32-bit number to a file on PowerPC and reads it on x86 gets a different number unless the format says which order it uses. Network protocols use big-endian, so PowerPC needs no swapping there.
-- Devices have one too. PCI is little-endian, so a PowerPC driver swaps the bytes of most PCI registers it reads or writes; IOKit's headers have helpers for it, such as `OSSwapLittleToHostInt32`.
+- Devices have one too. PCI is little-endian, so a PowerPC driver swaps the bytes of most PCI registers it reads or writes; libkern's headers have helpers for it, such as `OSSwapLittleToHostInt32`.
 - Code compiled for one processor holds its constants in that processor's order. A Mach-O file, Darwin's format for programs and libraries, says in its header which processor it is for.
 
 ### Word size
@@ -365,7 +365,7 @@ Where Darwin uses this: [PowerPC Macs](powerpc-macs.md) for the trees of the two
 
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md), the drivers an iMac G5 loads, and [reference/imacg5/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/kextstat.txt), Leopard's list of them.
 - [reference/imacg5/boot-kernel-log.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/boot-kernel-log.txt), Leopard's kernel log on the iMac, with the boot device's path.
-- [reference/qemu-userland-test/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/kextstat.txt), the drivers QEMU's `mac99` loads.
+- [reference/qemu-userland-test/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/kextstat.txt), the drivers, all Leopard's, that QEMU's `mac99` loaded in the third boot test.
 - [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81) and [replacements/OpenSMU/OpenSMU.cpp](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/OpenSMU.cpp), the worked example of DMA, cache flushes and polling.
 - [D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), Panther's IOATABlockStorage in the root-disk stack.
 - In AppleMacRISC4PE 204.0.9 and AppleMacRISC2PE 187.0.5: the personalities in each project's `project.pbxproj`.

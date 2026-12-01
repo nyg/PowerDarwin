@@ -134,7 +134,7 @@ The first of those words is the ID of the blessed folder: the folder that holds 
 bless --folder $mount/System/Library/CoreServices --bootinfo $mount/usr/standalone/ppc/bootx.bootinfo
 ```
 
-which copies our BootX into the folder as `BootX`, sets its type and creator, and writes the folder's ID into the volume header. The eighth boot test in QEMU checked the result: `BootX`, type `tbxi`, creator `chrp`.
+which copies our BootX into the folder as `BootX`, sets its type and creator, and writes the folder's ID into the volume header. A boot test in QEMU checked the result: `BootX`, type `tbxi`, creator `chrp`.
 
 ### What Open Firmware loads
 
@@ -211,7 +211,7 @@ A kext is a bundle, a folder such as `AppleK2SATA.kext`, with the driver's code 
 | `Local-Root` | to reach a local root disk | yes |
 | `Network-Root` | to boot from the network | no |
 | `Console` | for the console's keyboard and screen | yes |
-| `Safe Boot` | only in a safe boot, and then by kextd | no |
+| `Safe Boot` | in any boot, a safe one included, by kextd | no |
 | none | not at boot | no |
 
 In kext_tools 117.4's `kextcache_main.c`, `-l` takes `Root`, `Console` and `Local-Root` kexts. In BootX's `drivers.c`, a kext loaded from the folder must have `OSBundleRequired` and must not be `Safe Boot`. OpenSMU, for example, is `Root`, so it is in the cache and starts before the kernel first asks for the time ([Step 5](../steps/step-5-clock-and-power.md)). IOGraphics' kexts are `Safe Boot`, so they stay out, as they do in Leopard's own driver cache, and a single-user shell keeps the firmware's framebuffer ([hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md)).
