@@ -311,7 +311,7 @@ After each pass, OpenSMU sets three properties on its own registry entry, which 
 
 ### What the tests showed, and what is still to test
 
-Step 7's tests, the tenth and eleventh boot tests on the iMac G5, were of the version before this one, whose optical drive and north bridge zones also drove the CPU fan, without the rubber band or the thermal-model check; it held the fans within about 50 rpm of Leopard's idle targets ([Step 7](../steps/step-7-fans.md) gives the numbers).
+Step 7's tests, the tenth and eleventh boot tests on the iMac G5, were of the version before this one, whose optical drive and north bridge zones also drove the CPU fan, without the rubber band or the thermal-model check; it held the fans within about 80 rpm of Leopard's idle targets ([Step 7](../steps/step-7-fans.md) gives the numbers).
 
 The version this chapter describes, with Apple's pairs, the rubber band and the thermal-model check, was booted in the twenty-fourth and twenty-fifth boot tests on the iMac G5, Step 10's. Both times OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU's firmware. About 10 and 12 minutes after boot, `ioreg` showed `Failsafe` false and every sensor below its zone: the CPU at 55.3 and 56.0 °C, the disk at 43.5, the GPU at 83.1, the optical drive at 41.5 and 42.0, and the north bridge at 82.8. The three fans ran at their lowest speeds, ODD 1,000, HDD 1,200 and CPU 1,200 rpm, read back within 2 rpm: the CPU fan no longer follows the north bridge. Two `yes > /dev/null` for 2 minutes took the CPU to 60.7 °C, still below the 65 °C where its zone starts, so the CPU fan stayed at 1,200 rpm.
 
