@@ -88,8 +88,14 @@ The image was installed on an internal partition with `install-image`, and the n
 | pings over `en1` | 96 of 100 of 56 bytes and 49 of 50 of 1,400 bytes |
 | a download over `en1` | 10,485,760 bytes at 691 kB/s |
 | frames after these | 5,375 sent, all acknowledged; no transmit, receive or decryption error |
-| `ifconfig en1 down` and `up`, 3 times | joined again after 5 seconds each time |
-| 3 restarts with the network joined | no hang, no panic; joined at boot about 8 seconds after the kernel started; 49, 47 and 45 of 50 pings |
+| `wifi join`, typed | joined 2 seconds after the passphrase, 17 of 20 pings |
+| `wifi save`, typed, into a file given with `-c` | the file equals the one that `wifi start` joins from, belongs to root with mode 600; `wifi start` joins from it, and refuses it with mode 644 |
+| `wifi leave` | idle, nothing sent in the next 10 seconds, the address gone within 20 |
+| the access point's network switched off and on, 5 minutes apart | the access point ended the association; the driver looked for the network again after 2, 4, 8, 16, 32 and then 60 seconds, and joined it within 2 seconds of hearing it, on the other channel that the access point had chosen; 19 of 20 pings |
+| `ifconfig en1 down` and `up`, 20 times | joined again every time, 78 of 100 pings sent within seconds of the join |
+| the kext unloaded and loaded, 3 times | joined again every time; `kextunload` has to be run twice |
+| 5 restarts with the network joined | no hang, no panic; joined at boot about 8 seconds after the kernel started; 45 to 49 of 50 pings |
+| 2 downloads of 10,485,760 bytes over `en1` | 484 and 610 kB/s, 9,971 of 9,971 frames acknowledged, no error |
 | 70 minutes at one ping per second | 3,988 of 4,200 answered, 1 join, 0 losses, 4,393 of 4,393 frames acknowledged, no error |
 | the group key | changed once by the access point in those 70 minutes, accepted, and the link held |
 | the power estimates | CCK 2.5 dBm throughout; OFDM 2.5 dBm, and 3.5 dBm after two of the restarts; the limit is 10 dBm |
@@ -98,11 +104,11 @@ Between 3% and 8% of the pings of each five-minute round were lost. The cause is
 
 ## What is still missing
 
-- `wifi join`, `wifi save` and `wifi leave` were not run on PowerDarwin: the settings file of these tests was copied onto it. Nor was an access point that goes away and comes back, the decryption of a group frame with a changed group key, or a run of more than about 75 minutes.
+- Not tested: a loss by missing beacons, since the access point of the test ended the association itself; `wifi save` onto `/etc/wifi.conf`; the decryption of a group frame with a changed group key; a run of more than about 75 minutes.
 - WPA2 with a pre-shared key and CCMP is all there is, on channels 1 to 11; [OpenBCM43](../synthesis/openbcm43.md#what-is-not-done-and-not-tested) lists what that leaves out.
 - The radio's local oscillator is not calibrated, the transmit power stays at the lowest the driver can set, and what it reports is an estimate from the chip's detector that no instrument has checked.
 - Only the iMac G5 has run it. Other PowerPC Macs carry other Wi-Fi chips, or this one on another board.
-- `build-image` has not been run from an empty folder with the new steps; each was run on its own.
+- `build-image` has not finished a run from an empty folder with the new steps; each was run on its own.
 
 ## Where to look
 

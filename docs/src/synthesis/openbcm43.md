@@ -144,12 +144,11 @@ OpenBCM43 is the project's own code under the MIT licence, with parts that follo
 
 ## What the tests showed
 
-[Step 15](../steps/step-15-wifi.md#how-it-was-proved) gives the tests and their results: the build, the tests that run on any computer, QEMU, and the iMac, where the driver joined a WPA2 network by itself at boot, three times of three, and held it for 70 minutes.
+[Step 15](../steps/step-15-wifi.md#how-it-was-proved) gives the tests and their results: the build, the tests that run on any computer, QEMU, and the iMac, where the driver joined a WPA2 network by itself at every boot, held it for 70 minutes, and joined again when the access point's network was switched off and on.
 
 ## What is not done, and not tested
 
-- `wifi join`, `wifi save` and `wifi leave` were not run on PowerDarwin: the settings file of the tests was copied onto it.
-- The loss of the network by missing beacons, and the rejoin after it, are tested in the station's program and not on PowerDarwin.
+- The loss of the network by missing beacons is tested in the station's program and not on PowerDarwin; a network that the access point ends, and that comes back, is.
 - The decryption of a group frame with a changed group key, and more than about 75 minutes of use in one run, are not tested.
 - The power limit's reaction to a real rise in power cannot be tested without exceeding it.
 - WPA2 only, with CCMP for pairwise and group keys: no WPA, WPA3, TKIP, WEP, open or hidden networks, and no 802.1X.
