@@ -6,6 +6,7 @@ manifest="$root/manifest/9L30.tsv"
 sums="$root/manifest/9L30.sha256"
 export wayback_fetch="$root/scripts/wayback-fetch"
 export mirror="https://github.com/nyg/PowerDarwin-roots/releases/download/sources-9L30"
+export firmware_mirror="https://github.com/nyg/PowerDarwin-roots/releases/download/sources-openfwwf-5.2"
 export dest="$root/sources"
 record=
 [[ ${1:-} == --record ]] && { record=1; shift; }
@@ -14,10 +15,15 @@ mkdir -p "$dest"
 sha256() { if command -v shasum > /dev/null; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
 
 fetch() {
-   local project=$1 version=$2 source=$3 url
+   local project=$1 version=$2 source=$3 url copy
    local file="$dest/$project-$version.tar.gz"
    [[ -s $file ]] && return 0
-   if [[ $source == archive ]] && curl -fsL --retry 3 -o "$file.part" "$mirror/$project-$version.tar.gz"; then
+   case $source in
+      archive) copy=$mirror ;;
+      b43-tools|openfwwf) copy=$firmware_mirror ;;
+      *) copy= ;;
+   esac
+   if [[ -n $copy ]] && curl -fsL --retry 3 -o "$file.part" "$copy/$project-$version.tar.gz"; then
       mv "$file.part" "$file"
       return 0
    fi
