@@ -40,7 +40,7 @@ A guide for coding agents working in this repo. What the project is and its rule
 
 - `docs/src/count.js` is an unmodified copy of one of GoatCounter's numbered `count.vN.js` files. The `Update GoatCounter script` workflow opens a pull request with the newest one every month; never edit the file.
 - `docs/theme/head.hbs` loads it on every page of the book, points it at the Worker's `/hit` endpoint, and swaps `sendBeacon` for `fetch`, because blockers drop third-party beacons. `count.js` does not count pages served from `localhost`.
-- The Worker in `worker/` accepts only `POST /hit` from `ALLOWED_ORIGIN`, and forwards the hit with the visitor's IP address, user agent and language. `GOATCOUNTER_TOKEN` is a Wrangler secret (`worker/.dev.vars` locally), never committed. Deploying the Worker is a manual `pnpm run deploy` in `worker/`: the Book workflow does not touch it.
+- The Worker in `worker/` accepts only `POST /hit` from `ALLOWED_ORIGIN`, and forwards the hit with the visitor's country, user agent and language, never the IP address. GoatCounter cannot group hits by visitor without it, so every page view counts as a visit. `GOATCOUNTER_TOKEN` is a Wrangler secret (`worker/.dev.vars` locally), never committed. Deploying the Worker is a manual `pnpm run deploy` in `worker/`: the Book workflow does not touch it.
 
 ## Commits and documents
 

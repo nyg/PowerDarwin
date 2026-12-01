@@ -1,4 +1,6 @@
-const toHit = (params, headers) => ({
+const toLocation = country => (['XX', 'T1'].includes(country) ? '' : country ?? '')
+
+const toHit = (params, { headers, cf }) => ({
    path: params.get('p'),
    title: params.get('t') ?? '',
    ref: params.get('r') ?? '',
@@ -6,7 +8,7 @@ const toHit = (params, headers) => ({
    event: params.get('e') === 'true',
    bot: Number(params.get('b') ?? 0),
    size: params.get('s') || undefined,
-   ip: headers.get('CF-Connecting-IP'),
+   location: toLocation(cf?.country),
    user_agent: headers.get('User-Agent') ?? '',
    language: headers.get('Accept-Language')?.split(/[,;]/)[0] ?? '',
 })
@@ -18,7 +20,7 @@ const forward = async (hit, env) => {
          'Content-Type': 'application/json',
          Authorization: `Bearer ${env.GOATCOUNTER_TOKEN}`,
       },
-      body: JSON.stringify({ hits: [hit] }),
+      body: JSON.stringify({ no_sessions: true, hits: [hit] }),
    })
    if (!response.ok) {
       console.error(`GoatCounter responded ${response.status}: ${await response.text()}`)
@@ -41,7 +43,7 @@ export default {
          return new Response(null, { status: 400 })
       }
 
-      ctx.waitUntil(forward(toHit(url.searchParams, request.headers), env))
+      ctx.waitUntil(forward(toHit(url.searchParams, request), env))
       return new Response(null, { status: 204 })
    },
 }
