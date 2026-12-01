@@ -326,21 +326,3 @@ void OpenBCM43::initMAC(void)
    setAddressFilter(kMACFilterSelf, sNoAddress);
    setAddressFilter(kMACFilterBSSID, sNoAddress);
 }
-
-void OpenBCM43::tearDown(void)
-{
-   if (!fWirelessOn || !fRegisters)
-      return;
-   if (fScanTimer)
-      fScanTimer->cancelTimeout();
-   fScanChannel = 0;
-   fTransmitReady = false;
-   disableInterrupts();
-   if (selectCore(kWirelessCore)) {
-      write32(kMACControl, (read32(kMACControl) & ~(kMACMicrocodeRun | kMACOn)) | kMACMicrocodeJump0);
-      stopTransmit();
-      stopReceive();
-      suspendCore(0);
-   }
-   fWirelessOn = false;
-}

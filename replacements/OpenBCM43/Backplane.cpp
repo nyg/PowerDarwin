@@ -65,7 +65,7 @@ void OpenBCM43::restoreConfig(void)
    fPCI->configWrite32(kConfigCoreWindow, fSavedWindow);
    fPCI->configWrite32(kConfigGPIOOut, fSavedGPIOOut);
    fPCI->configWrite32(kConfigGPIOOutEnable, fSavedGPIOOutEnable);
-   fPCI->configWrite16(kIOPCIConfigCommand, fSavedCommand);
+   fPCI->configWrite16(kIOPCIConfigCommand, fDMAStuck ? fSavedCommand & ~kIOPCICommandBusMaster : fSavedCommand);
    fConfigSaved = false;
 }
 

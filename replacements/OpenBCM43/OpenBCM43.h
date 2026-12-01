@@ -227,6 +227,7 @@ private:
    UInt32 fOtherFrames;
    OpenBCM43Beacon fRecorded[kRecordedBeacons];
    bool fWirelessOn;
+   bool fDMAStuck;
    UInt16 fMicrocodeRevision;
    UInt16 fMicrocodePatch;
 
@@ -256,6 +257,8 @@ private:
    bool loadMicrocode(OSData *microcode);
    bool writeInitialValues(OSData *values);
    bool bringUp(OSData *microcode, OSData *values, OSData *bandValues);
+   bool coreInReset(void);
+   void freeDMA(void);
    void tearDown(void);
 
    UInt16 readPHY(UInt32 reg);
@@ -283,7 +286,7 @@ private:
    void writeReceiveDescriptor(UInt32 slot);
    bool resetReceiveEngine(void);
    bool startReceive(void);
-   void stopReceive(void);
+   bool stopReceive(void);
    UInt32 receivePending(void);
    void drainReceive(void);
    void receiveFrame(const UInt8 *buffer);
@@ -304,7 +307,7 @@ private:
    void reportScan(void);
    void initTransmit(void);
    bool startTransmit(void);
-   void stopTransmit(void);
+   bool stopTransmit(void);
    void writeTransmitDescriptor(UInt32 slot, UInt32 address, UInt32 bytes, UInt32 flags);
    bool mayTransmit(void);
    bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate);

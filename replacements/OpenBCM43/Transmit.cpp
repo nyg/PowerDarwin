@@ -4,10 +4,6 @@
 #include <IOKit/IOLib.h>
 #include <libkern/OSByteOrder.h>
 
-enum {
-   kStopTries = 10
-};
-
 static const UInt8 sCCKRates[4][2] = { { 2, 0x0A }, { 4, 0x14 }, { 11, 0x37 }, { 22, 0x6E } };
 static const UInt8 sOFDMRates[8][2] = { { 12, 0xB }, { 18, 0xF }, { 24, 0xA }, { 36, 0xE }, { 48, 0x9 }, { 72, 0xD }, { 96, 0x8 }, { 108, 0xC } };
 
@@ -85,25 +81,6 @@ bool OpenBCM43::startTransmit(void)
    write32(kTransmitControl, kTransmitEnable | kDMAParityDisable | ((ring >> 30) << kDMAAddressExtensionShift));
    write32(kTransmitRing, (ring & kDMAAddressMask) | kDMAClientWindow);
    return true;
-}
-
-void OpenBCM43::stopTransmit(void)
-{
-   if (!fRegisters)
-      return;
-   if (fTransmitRing.memory) {
-      for (UInt32 i = 0; i < kStopTries; i++) {
-         UInt32 state = read32(kTransmitStatus) & kTransmitState;
-         if (state == 0 || state == kTransmitStateIdle || state == kTransmitStateStopped)
-            break;
-         IODelay(1000);
-      }
-      write32(kTransmitControl, 0);
-      for (UInt32 i = 0; i < kStopTries && (read32(kTransmitStatus) & kTransmitState); i++)
-         IODelay(1000);
-   }
-   freeBuffer(&fTransmitRing);
-   freeBuffer(&fTransmitBuffers);
 }
 
 void OpenBCM43::writeTransmitDescriptor(UInt32 slot, UInt32 address, UInt32 bytes, UInt32 flags)

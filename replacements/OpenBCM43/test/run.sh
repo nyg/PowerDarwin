@@ -26,3 +26,8 @@ r $work/methods.h
 cc -O1 -g $check -c -o "$work/Crypto.o" "$work/Crypto.c"
 c++ -O1 -g -Wall -Wno-unused $check -I"$PWD/test/include" -I"$work" -o "$work/host" "$work/Supplicant.cpp" "$work/Data.cpp" "$work/Station.cpp" "$work/Scan.cpp" "$work/Power.cpp" "$work/HostTest.cpp" "$work/Crypto.o"
 "$work/host"
+mkdir -p "$work/teardown/IOKit"
+: > "$work/teardown/IOKit/IOLib.h"
+cp Teardown.cpp Backplane.h MAC.h DMA.h Transmit.h test/TeardownTest.cpp test/teardown/OpenBCM43.h "$work/teardown"
+c++ -O1 -g -Wall -Wno-unused $check -I"$work/teardown" -o "$work/stop" "$work/teardown/Teardown.cpp" "$work/teardown/TeardownTest.cpp"
+"$work/stop"

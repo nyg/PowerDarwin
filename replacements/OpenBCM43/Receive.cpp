@@ -91,21 +91,6 @@ bool OpenBCM43::startReceive(void)
    return true;
 }
 
-void OpenBCM43::stopReceive(void)
-{
-   if (!fRegisters)
-      return;
-   if (!fReceiveRing.memory) {
-      freeBuffer(&fReceiveRing);
-      freeBuffer(&fReceiveBuffers);
-      return;
-   }
-   resetReceiveEngine();
-   fPCI->setBusMasterEnable(false);
-   freeBuffer(&fReceiveRing);
-   freeBuffer(&fReceiveBuffers);
-}
-
 UInt32 OpenBCM43::receivePending(void)
 {
    return (read32(kDMAReceiveStatus) & kDMAReceivePointer) / kDMADescriptorBytes;

@@ -205,7 +205,7 @@ bool OpenBCM43::powerUp(void)
 {
    if (fWirelessOn)
       return true;
-   if (!fMicrocode || !fValues)
+   if (!fMicrocode || !fValues || fDMAStuck)
       return false;
    if (!bringUp(fMicrocode, fValues, fBandValues)) {
       tearDown();
