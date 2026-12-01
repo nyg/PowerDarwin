@@ -6,7 +6,7 @@ PowerDarwin is a bootable Darwin 9.8 for PowerPC Macs: the open core of Mac OS X
 
 Apple's last bootable Darwin was 8.0.1, in 2005; after that, Apple published sources only. The earlier Darwin 9 builds we know of either target Intel machines or stop before a bootable system. PowerDarwin:
 
-- builds every file on the image from Apple's published sources, at the exact versions of Mac OS X 10.5.8;
+- builds every file on the image from source: Apple's published sources, at the exact versions of Mac OS X 10.5.8, the project's own code, and one open firmware;
 - changes those sources as little as possible, and lists every change with its reason in [DEVIATIONS.md](DEVIATIONS.md);
 - writes open drivers where Apple's are closed and the system cannot do without them, such as [OpenSMU](docs/src/synthesis/opensmu.md) for the iMac G5's system management unit;
 - keeps the scripts that repeat the build.
@@ -15,7 +15,7 @@ The rules below give the details.
 
 ## Rules
 
-1. **Apple's release, as published.** Projects and versions are those of darwinbuild's `9L30` build list ([manifest/9L30.tsv](manifest/9L30.tsv)). Sources are fetched as Apple published them, checked by their SHA-256 ([manifest/9L30.sha256](manifest/9L30.sha256)), and never edited in place. A project changes version only to take Apple's own fix from a later release, or, when Apple never published 9L30's version, to build the nearest one it did publish.
+1. **Apple's release, as published.** Projects and versions are those of darwinbuild's `9L30` build list ([manifest/9L30.tsv](manifest/9L30.tsv)), plus open firmware, with its assembler, for a device whose own is closed. Sources are fetched as published, checked by their SHA-256 ([manifest/9L30.sha256](manifest/9L30.sha256)), and never edited in place. A project changes version only to take Apple's own fix from a later release, or, when Apple never published 9L30's version, to build the nearest one it did publish.
 2. **The smallest fix, in this order.** Change the build environment; failing that, take Apple's fix from another release; only then write a new patch, as small as possible, with no reformatting or unrelated change. Where the missing part is closed, leave out the feature that needs it, or write an open replacement in `replacements/`.
 3. **Every change documented.** Every patch, build-environment workaround and replacement is listed in [DEVIATIONS.md](DEVIATIONS.md). The files that `scripts/make-test-image` writes or edits on the image are listed in the book's [Making the image](docs/src/method/making-the-image.md).
 4. **The release's own toolchain.** Builds use `gcc` 5465, `gcc_42` 5531, `cctools` 667.3 and `ld64` 77.1.
