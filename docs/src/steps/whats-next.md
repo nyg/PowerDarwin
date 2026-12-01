@@ -6,7 +6,7 @@
 - What each open item would take, from what the repo already records.
 - Which closed parts stand behind most of them.
 
-Steps 1 to 10, 13 and 14 are reached on the iMac G5 (`PowerMac12,1`), with Step 9's CDs tested through a USB drive, Step 11 is reached in QEMU's `mac99`, and Step 12 is defined ([Step 9](step-9-disks-and-devices.md), [Step 10](step-10-working-unix.md), [Step 11](step-11-pmu.md), [Step 13](step-13-gpu-idle-heat.md), [Step 14](step-14-usb-boot.md)). This chapter lists what would remain after them. One of its driver items is now a step in README.md, FireWire Step 12, and it leaves this chapter when its step is reached, as the PMU's item did with Step 11 and the GPU's with Step 13. Every other item is an idea, not a commitment. The chapter changes whenever README.md gains a step.
+Steps 1 to 10, 13 and 14 are reached on the iMac G5 (`PowerMac12,1`), with Step 9's CDs tested through a USB drive, Step 11 is reached in QEMU's `mac99`, and Step 12 is defined ([Step 9](step-9-disks-and-devices.md), [Step 10](step-10-working-unix.md), [Step 11](step-11-pmu.md), [Step 13](step-13-gpu-idle-heat.md), [Step 14](step-14-usb-boot.md)). This chapter lists what would remain after them. One of its driver items is a step of the book, FireWire's Step 12, and it leaves this chapter when its step is reached, as the PMU's item did with Step 11 and the GPU's with Step 13. Every other item is an idea, not a commitment. The chapter changes whenever the book gains a step.
 
 ## Drivers
 
@@ -17,6 +17,10 @@ FireWire disks needed `AppleFWOHCI`, the driver of the iMac's FireWire controlle
 ### Bluetooth
 
 A keyboard paired under Leopard types on the console of an iMac G5, because the Bluetooth module starts in a mode in which it acts as a USB keyboard. Pairing a new one without Leopard, and everything but keyboards and mice, need code that does not exist, while pairing under Leopard needs none. [Bluetooth](../synthesis/bluetooth.md) says what each route would take: the smallest is a program that switches the module to HCI mode, pairs a keyboard and switches it back, with no firmware, no kernel code and no exception to the rules.
+
+### Sleep
+
+The iMac does not sleep. On Leopard that is AppleSMU's work, which is closed, and neither OpenSMU nor OpenPMU has any code for it ([What stays closed](../synthesis/what-stays-closed.md)).
 
 ### What Step 9 leaves
 
@@ -82,7 +86,7 @@ A `deferred` deviation turns a feature off until the open project it needs is bu
 
 ### Darwin 10 for PowerPC
 
-Mac OS X 10.6 dropped PowerPC, though Darwin 10's kernel source still has it. Others have started on it: macos-powerpc's darwinbuild has a `Darwin10` branch that adds PowerPC to the `10A432` build list, and a group built `10A432`'s kernel, `xnu-1456.1.26`, for PowerPC from source ([the history](../background/history.md)). This project could serve as a base: its method and rules, its deviations as a list of what to expect, its open drivers, and Panther's stand-ins. It would take a Darwin 10 build list with PowerPC, a toolchain for it, and every deviation checked again.
+Mac OS X 10.6 dropped PowerPC, though Darwin 10's kernel source still has it. Others have started on it: macos-powerpc's darwinbuild has a `Darwin10` branch that adds PowerPC to the `10A432` build list, and the Snow Leopard group on MacRumors built `10A432`'s kernel, `xnu-1456.1.26`, for PowerPC from source ([the history](../background/history.md)). This project could serve as a base: its method and rules, its deviations as a list of what to expect, its open drivers, and Panther's stand-ins. It would take a Darwin 10 build list with PowerPC, a toolchain for it, and every deviation checked again.
 
 ## Distribution
 
@@ -101,6 +105,7 @@ mindmap
       open AppleFWOHCI
       audio CDs, line input, DSP, UDF
       Bluetooth pairing
+      sleep
       unpublished sources
     Machines
       other PowerPC Macs

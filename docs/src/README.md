@@ -29,9 +29,9 @@ Steps 1 to 10, 13 and 14 are reached, with Step 9's CDs tested through a USB dri
 
 ## What makes it different
 
-Apple's last bootable Darwin was 8.0.1, in 2005; after that, Apple published sources only. The earlier Darwin 9 builds we know of either target Intel machines or stop before a bootable system ([the history](background/history.md)). This project:
+Apple's last bootable Darwin was [8.0.1](https://opensource.apple.com/static/iso/release-notes-8.0.1.txt), in 2005; after that, Apple published sources only. The earlier Darwin 9 builds we know of either target Intel machines or stop before a bootable system ([the history](background/history.md)). This project:
 
-- builds every file on the image from Apple's published sources, at the exact versions of Mac OS X 10.5.8;
+- builds the image from Apple's published sources, at the exact versions of Mac OS X 10.5.8, or, where Apple published none at that version, from another Apple release's source or from code written for PowerDarwin;
 - changes those sources as little as possible, and lists every change with its reason;
 - writes open drivers where Apple's are closed and the system cannot do without them, such as [OpenSMU](synthesis/opensmu.md) for the iMac G5's system management unit;
 - keeps the scripts that repeat the build.

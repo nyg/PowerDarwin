@@ -38,7 +38,7 @@ There are two kinds. G4 Macs and the first G5s have a PMU, a power management un
 
 ### Which Mac has which
 
-Apple's AppleMacRISC4PE 204.0.9, the platform driver of the G5 Macs, names every G5 model in its `IOPlatformPluginTable`, with the closed platform plug-in that Leopard runs on each. Linux's [`drivers/macintosh/Kconfig`](https://github.com/torvalds/linux/blob/master/drivers/macintosh/Kconfig) says, in its options for each model's thermal driver, which of them has a PMU and which an SMU. Together:
+The source of AppleMacRISC4PE 204.0.9, the platform driver of the G5 Macs, names every G5 model in its `IOPlatformPluginTable`, with the closed platform plug-in that Leopard runs on each. Linux's [`drivers/macintosh/Kconfig`](https://github.com/torvalds/linux/blob/master/drivers/macintosh/Kconfig) says, in its options for each model's thermal driver, which of them has a PMU and which an SMU. Together:
 
 | Model identifiers | Mac | Power controller | Platform driver | Leopard's platform plug-in |
 |---|---|---|---|---|
@@ -66,11 +66,11 @@ The fans are a second closed piece on the G5s. Leopard's platform plug-ins, the 
 
 xnu does not know how a given Mac's interrupts are wired, which bridge is where, how many processors it has, or how it sleeps. It leaves all of that to the platform expert: a part of the kernel, `ApplePlatformExpert`, plus a platform driver that matches the root of the device tree and knows one family of boards ([Hardware and boot basics](hardware-basics.md) shows the match). Apple's README for the platform plug-ins, in AppleMacRISC4PE 204.0.9's `IOPlatformPlugins/PlatformPlugin-README`, puts the split in one line: "AppleMacRISC2PE for G3/G4/UniNorth/KeyLargo-based systems, AppleMacRISC4PE for G5/U3/K2-based systems". The plug-ins then add what belongs to a single model, such as its fans.
 
-Each platform driver also starts the drivers of its processors (`MacRISC2CPU`, `MacRISC4CPU`), and of its north bridge: AppleMacRISC4PE's `AppleU3` drives the U3 and U4. That is where the project met D39: the U4's register offsets that AppleMacRISC4PE uses are in none of Apple's published headers, so a patch defines them ([D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), told in [Step 1, part 2](../steps/step-1-drivers-and-bootx.md)).
+Each platform driver also starts the drivers of its processors (`MacRISC2CPU`, `MacRISC4CPU`), and of its north bridge: AppleMacRISC4PE's `AppleU3` drives the U3 and U4. That is where the project met D39: of the 66 register offsets, masks and version tests that AppleMacRISC4PE uses and its release's headers lack, older Apple headers have only 16 with the same values, so a patch defines them ([D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), told in [Step 1, part 2](../steps/step-1-drivers-and-bootx.md)).
 
 ### Both on the image
 
-Both platform drivers are open, and the image carries both: AppleMacRISC2PE, which runs in QEMU, and AppleMacRISC4PE, which runs on the iMac. Each finds nothing to match on the other machine: the tenth boot test in QEMU added AppleMacRISC4PE, which found nothing to match on `mac99`, a MacRISC2 machine.
+Both platform drivers are open, and the image carries both: AppleMacRISC2PE, which runs in QEMU, and AppleMacRISC4PE, which runs on the iMac. Each finds nothing to match on the other machine: `mac99` is a MacRISC2 machine, and the iMac a MacRISC4 one.
 
 ## The slices of a fat binary
 
@@ -104,7 +104,7 @@ QEMU's `mac99` runs OpenBIOS, an open-source Open Firmware, which builds its dev
 
 ### What it can and cannot test
 
-QEMU runs on any current computer, can be reset at will, and can be typed into and photographed through its monitor ([How testing is done](../method/testing.md)). The kernel, the userland, launchd's startup, the console login and the network stack of Steps 1 to 4 were proved there first, through QEMU's ATA disk, its USB keyboard and its `sungem` card, which our AppleGMACEthernet drives. So were Step 9's CDs and USB disks, plugged in while QEMU runs, the USB disks on an EHCI controller added for the test, since QEMU's OHCI model stops about 90 seconds after boot ([Step 9](../steps/step-9-disks-and-devices.md)).
+QEMU runs on any current computer, can be reset at will, and can be typed into and photographed through its monitor ([How testing is done](../method/testing.md)). The kernel, the userland, launchd's startup, the console login and the network stack of Steps 1 to 4 were proved there first, through QEMU's ATA disk, its USB keyboard and its `sungem` card, which our AppleGMACEthernet drives. So were Step 9's CDs and USB disks, plugged in while QEMU runs, the USB disks on an EHCI controller added for the test, since QEMU's OHCI model stops about 90 seconds after boot under our drivers ([Step 9](../steps/step-9-disks-and-devices.md)).
 
 It cannot test what it does not imitate, and that is most of what makes a G5 Mac a G5 Mac:
 
@@ -114,7 +114,7 @@ It cannot test what it does not imitate, and that is most of what makes a G5 Mac
 - It has no I²C sensors, fans or audio codec.
 - Its processor is a G4, so `qemu-system-ppc` never runs 64-bit code.
 
-That is why every step is proved on real hardware as well, here on an iMac G5.
+That is why the steps are proved on real hardware as well, here on an iMac G5, but for Step 11, which is proved in QEMU alone, and Step 12, not proved yet.
 
 ## The iMac G5
 
@@ -200,7 +200,7 @@ A single-user shell needs the rows from the processor down to SATA, and USB for 
 
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): the drivers the iMac G5 loads under Leopard, with their projects and whether each is open.
 - [reference/imacg5/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/kextstat.txt), [loaded-kexts.tsv](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/loaded-kexts.tsv), [extensions.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/extensions.txt) and [boot-kernel-log.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/boot-kernel-log.txt): Leopard on the iMac.
-- [reference/qemu-userland-test/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/kextstat.txt): the drivers QEMU's `mac99` loads.
+- [reference/qemu-userland-test/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/kextstat.txt): the drivers, all Leopard's, that QEMU's `mac99` loaded in the third boot test.
 - [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu): how QEMU is started.
 - [D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), [D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), [D85](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d85), [D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94).
 - In AppleMacRISC4PE 204.0.9: the `IOPlatformPluginTable` in `AppleMacRISC4PE.xcodeproj/project.pbxproj`, `MacRISC4PE.cpp` (its `smu` and `pmu` branches) and `IOPlatformPlugins/PlatformPlugin-README`. In AppleMacRISC2PE 187.0.5: its personality, in `AppleMacRISC2PE.xcodeproj/project.pbxproj`.

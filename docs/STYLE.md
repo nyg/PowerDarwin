@@ -10,7 +10,7 @@ The reader knows Unix: a shell, `make`, a C compiler, the split between a kernel
 
 - The title is the one in `SUMMARY.md`, as the chapter's only `#` heading.
 - `## What you will learn` comes first: three to five items.
-- Step chapters then have, in order: `## The goal` (README.md's words, quoted), the background the step needs, what was built, what broke and how it was fixed, `## How it was proved`, `## What is still missing`. Other chapters choose their own sections.
+- Step chapters then have, in order: `## The goal` (which opens with "Step N's goal is:" and the goal, quoted), the background the step needs, what was built, what broke and how it was fixed, `## How it was proved`, `## What is still missing`. Other chapters choose their own sections.
 - `## Where to look` comes last: the repo files, deviations and commits the chapter drew on.
 - A long chapter is better split by `##` headings than by more files.
 

@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets Step 3 as: "On the iMac G5, the image brings up its Ethernet port and accepts SSH logins."
+Step 3's goal is: "On the iMac G5, the image brings up its Ethernet port and accepts SSH logins."
 
 [Part 1](step-3-security-and-daemons.md) built Security, the missing pieces of CF, configd, notifyd and DiskArbitration. This part adds what sits on top: the Ethernet driver, the DHCP client and the network tools, DirectoryService with the libraries it needs, and OpenSSH. It then proves the step, first in QEMU's `mac99`, then on an iMac G5 (`PowerMac12,1`).
 
@@ -56,9 +56,11 @@ sequenceDiagram
     X->>X: accepts the connection
     X->>S: sshd-keygen-wrapper runs sshd -i
     S->>DS: may root use SSH? mbr_user_name_to_uuid
-    S->>P: auth phase: pam_unix
-    P->>DS: getpwnam("root"), through Libinfo
-    S->>P: account phase: pam_unix, D80
+    S->>P: auth phase: pam_securityserver
+    P->>DS: checks root's password, through securityd
+    P->>DS: if that fails, pam_unix: getpwnam("root"), through Libinfo
+    S->>P: account phase: pam_securityserver
+    P->>DS: is root's account disabled, or its shell /usr/bin/false?
     S->>P: session phase: pam_launchd
     S->>C: root's shell
 ```
@@ -71,7 +73,7 @@ On 21 November 2026, after part 1:
 
 - IONetworkingFamily 47.3 and AppleGMACEthernet 159.3.1: each exports and imports the same symbols as Apple's 10.5.8 kext.
 - network_cmds (`ifconfig`, `ping`, `netstat`, `route` and 20 more, each importing exactly what Apple's does), OpenSSL 0.9.7, ipsec's `libipsec`, libresolv and tcp_wrappers.
-- bootp 170.1: `IPConfiguration.bundle`, `ipconfig` and the BSDP client, which looks for NetBoot servers, without the DHCP server.
+- bootp 170.1: `IPConfiguration.bundle`, `ipconfig` and the BSDP client, which looks for NetBoot servers. `bootpd`, the DHCP and NetBoot server, is built too, after OpenDirectory ([D66](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d66)).
 - The directory stack: Kerberos, tcl, SQLite, Cyrus SASL from passwordserver_sasl and passwordserver_saslkerberos, PasswordServer.framework from DSPasswordServerFramework, LDAP.framework from LDAPFramework, then DirectoryService and its daemon. `/usr/sbin/DirectoryService` imports 857 of the 864 symbols of Leopard's, also 514.25, and none other.
 - OpenSSH 95.1.5, which is OpenSSH 5.1p1: its tools import and export exactly Apple's symbols; its `sshd_config` sets the same options as Leopard's, which is 10.5.0's file, left in place by later updates, and differs from ours only in comments.
 
@@ -172,7 +174,7 @@ From another Mac on the network, a current OpenSSH client logged in as root, wit
 
 ## What is still missing
 
-- The clock read 31 December 1969, since nothing sets it without AppleSMU; ntpd comes in [Step 4](step-4-everyday-commands.md), the hardware clock in [Step 5](step-5-clock-and-power.md).
+- The clock started at 1 January 1970 UTC, since nothing sets it without AppleSMU; ntpd comes in [Step 4](step-4-everyday-commands.md), the hardware clock in [Step 5](step-5-clock-and-power.md).
 - SSH logins get no security session of their own until [Step 6](step-6-securityd.md), where launchproxy's `SessionCreate()` starts to succeed.
 - The 60-second wait before `en0` is named remains until [Step 8](step-8-clean-boot.md) on the iMac, and in QEMU until an open driver for its PMU exists ([What's next](whats-next.md)).
 - The DHCP client has no Wi-Fi support ([D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69)).
@@ -181,7 +183,7 @@ From another Mac on the network, a current OpenSSH client logged in as root, wit
 ## Where to look
 
 - DEVIATIONS.md, [D63](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d63) to [D80](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d80), and [D96](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d96).
-- [patches/DirectoryService-514.25/](https://github.com/nyg/PowerDarwin/blob/master/patches/DirectoryService-514.25/), [patches/pam-32.1/](https://github.com/nyg/PowerDarwin/blob/master/patches/pam-32.1/), [patches/Kerberos-75.10.11/](https://github.com/nyg/PowerDarwin/blob/master/patches/Kerberos-75.10.11/), [patches/bootp-170.1/](https://github.com/nyg/PowerDarwin/blob/master/patches/bootp-170.1/), [patches/passwordserver_sasl-118.1/](https://github.com/nyg/PowerDarwin/blob/master/patches/passwordserver_sasl-118.1/).
+- [patches/DirectoryService-514.25/](https://github.com/nyg/PowerDarwin/blob/master/patches/DirectoryService-514.25/), [patches/pam_modules-36.2/0002-build-pam-securityserver-with-opendirectory.patch](https://github.com/nyg/PowerDarwin/blob/master/patches/pam_modules-36.2/0002-build-pam-securityserver-with-opendirectory.patch), [patches/Kerberos-75.10.11/](https://github.com/nyg/PowerDarwin/blob/master/patches/Kerberos-75.10.11/), [patches/passwordserver_sasl-118.1/](https://github.com/nyg/PowerDarwin/blob/master/patches/passwordserver_sasl-118.1/).
 - [env/CoreServices/](https://github.com/nyg/PowerDarwin/blob/master/env/CoreServices/), [env/ApplicationServices/](https://github.com/nyg/PowerDarwin/blob/master/env/ApplicationServices/), [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist).
 - [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu) (the `sungem` card and the forwarded SSH port) and [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image) (`root.plist` and `ssh.plist`).
 - In OpenSSH-95.1.5: `launchd-ssh.plist`, `sshd-keygen-wrapper` and `openssh/auth-pam.c`. In launchd-258.25: `launchd/src/launchproxy.c`. In pam-32.1: `pam.d/sshd` and `pam/libpam/pam_dispatch.c`. In DirectoryService-514.25: `PlugIns/BSD/FlatFileNode.cpp`.
