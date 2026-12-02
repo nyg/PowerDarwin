@@ -54,18 +54,18 @@
 <rect x="485" y="398" width="85" height="50" rx="4" fill="#4a7fd9" fill-opacity="0.28" stroke="#8a8a8a" stroke-width="1.5"/>
 <text x="527.5" y="419.0" text-anchor="middle" font-size="12.5">FireWire</text>
 <text x="527.5" y="436.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">OpenFWOHCI</text>
-<rect x="580" y="398" width="145" height="50" rx="4" fill="#d9534f" fill-opacity="0.20" stroke="#8a8a8a" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect x="580" y="398" width="145" height="50" rx="4" fill="#4a7fd9" fill-opacity="0.28" stroke="#8a8a8a" stroke-width="1.5"/>
 <text x="652.5" y="419.0" text-anchor="middle" font-size="12.5">AirPort</text>
-<text x="652.5" y="436.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">AppleAirPortBrcm4311</text>
+<text x="652.5" y="436.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">OpenBCM43</text>
 <rect x="35" y="490" width="255" height="50" rx="4" fill="#4a7fd9" fill-opacity="0.28" stroke="#8a8a8a" stroke-width="1.5"/>
 <text x="162.5" y="511.0" text-anchor="middle" font-size="12.5">SMU: clock, power, fans</text>
 <text x="162.5" y="528.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">OpenSMU</text>
 <rect x="300" y="490" width="200" height="50" rx="4" fill="#3c9a5f" fill-opacity="0.22" stroke="#8a8a8a" stroke-width="1.5"/>
 <text x="400.0" y="511.0" text-anchor="middle" font-size="12.5">Boot ROM and NVRAM</text>
 <text x="400.0" y="528.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">AppleFlashNVRAM</text>
-<rect x="510" y="490" width="215" height="50" rx="4" fill="#d9534f" fill-opacity="0.20" stroke="#8a8a8a" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="617.5" y="511.0" text-anchor="middle" font-size="12.5">Bluetooth, on USB</text>
-<text x="617.5" y="528.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">IOBluetoothFamily</text>
+<rect x="510" y="490" width="215" height="50" rx="4" fill="#3c9a5f" fill-opacity="0.22" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="617.5" y="511.0" text-anchor="middle" font-size="12.5">Bluetooth in HID mode, on USB</text>
+<text x="617.5" y="528.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">IOUSBHIDDriver</text>
 <rect x="20" y="565" width="22" height="16" rx="4" fill="#3c9a5f" fill-opacity="0.22" stroke="#8a8a8a" stroke-width="1.5"/>
 <text x="50" y="578" font-size="11.5">built here from Apple’s source</text>
 <rect x="350" y="565" width="22" height="16" rx="4" fill="#4a7fd9" fill-opacity="0.28" stroke="#8a8a8a" stroke-width="1.5"/>

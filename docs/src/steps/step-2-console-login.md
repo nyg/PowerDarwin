@@ -10,7 +10,7 @@
 
 ## The goal
 
-README.md sets Step 2 as: "The same image, booted without `-s`, runs launchd's multi-user startup to a `login:` prompt on the console, where root logs in."
+Step 2's goal is: "The same image, booted without `-s`, runs launchd's multi-user startup to a `login:` prompt on the console, where root logs in."
 
 Without `-s`, launchd does not stop at a shell: it checks and mounts the disk, then starts the system's daemons, one of which offers a login. Leopard's own login screen is loginwindow, a closed graphical program, so the image needs the older Unix way: a text `login:` prompt on the console.
 
@@ -25,11 +25,9 @@ launchd is process 1 of Mac OS X since 10.4. It replaces `init`, `rc` and `inetd
 3. runs the few `rc` scripts that still exist, such as `/etc/security/rc.audit`;
 4. loads every job in `/System/Library/LaunchDaemons`, `/Library/LaunchDaemons` and `/etc/mach_init.d`.
 
-Each job is a property list. system_cmds' `com.apple.getty.plist` is the whole of one:
+Each job is a property list. In system_cmds 433.8, `com.apple.getty.plist`, labelled `com.apple.getty`, says what to run and when:
 
 ```xml
-<key>Label</key>
-<string>com.apple.getty</string>
 <key>ProgramArguments</key>
 <array>
         <string>/usr/libexec/getty</string>
@@ -46,15 +44,13 @@ Each job is a property list. system_cmds' `com.apple.getty.plist` is the whole o
 
 ### A console login
 
-getty opens the console, prints a banner and `login:`, reads a name, and runs `login` with it. login asks for the password and hands both to PAM, the pluggable authentication modules: a library that reads a policy file per service, here `/etc/pam.d/login`, and calls the modules it lists in four phases. Apple's file for `login` reads:
+getty opens the console, prints a banner and `login:`, reads a name, and runs `login` with it. login asks for the password and hands both to PAM, the pluggable authentication modules: a library that reads a policy file per service, here `/etc/pam.d/login`, and calls the modules it lists in four phases. Apple's file for `login`, in pam 32.1, has these lines for the `auth` and `session` phases; the `account` phase calls `pam_permit` and the `password` phase `pam_deny`:
 
 ```text
 auth       required       pam_nologin.so
 auth       sufficient     pam_securityserver.so
 auth       sufficient     pam_unix.so
 auth       required       pam_deny.so
-account    required       pam_permit.so
-password   required       pam_deny.so
 session    required       pam_launchd.so
 session    required       pam_uwtmp.so
 ```

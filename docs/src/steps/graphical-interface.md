@@ -23,7 +23,7 @@ Checked in QEMU's `mac99`, with the Step 9 image started to multi-user: kextd lo
 
 ### Input
 
-The image has IOHIDFamily 258.14 and IOUSBFamily 349.4.3, so USB keyboards and mice reach IOHIDSystem, which hands keys to the console while no program reads its events ([Step 2](step-2-console-login.md)). Checked in QEMU, in the same start: QEMU's USB keyboard and mouse attach as `IOHIDKeyboard` and `IOHIDPointing` under `IOHIDSystem`. On the iMac the USB keyboard types at the console; a USB mouse has had no use there and was not looked at. The ADB drivers of the build list, IOADBFamily 6, AppleADBKeyboard 239.1 and AppleADBMouse 212, are not built, and on a PMU Mac the ADB bus goes through ApplePMU, which is closed: OpenPMU has no ADB ([Step 11](step-11-pmu.md)).
+The image has IOHIDFamily 258.14 and IOUSBFamily 349.4.3, so USB keyboards and mice reach IOHIDSystem, which hands keys to the console while no program reads its events ([Step 2](step-2-console-login.md)). Checked in QEMU, in the same start: QEMU's USB keyboard and mouse attach as `IOHIDKeyboard` and `IOHIDPointing` under `IOHIDSystem`. On the iMac the USB keyboard types at the console; a USB mouse has had no use there and was not looked at. The iMac's Bluetooth module, in its HID mode, shows itself as a USB keyboard and mouse that attach as `IOHIDKeyboard` and `IOHIDPointing` under `IOHIDSystem`, so a keyboard paired under Leopard types at the console too; no Bluetooth mouse was tried ([Bluetooth](../synthesis/bluetooth.md)). The ADB drivers of the build list, IOADBFamily 6, AppleADBKeyboard 239.1 and AppleADBMouse 212, are not built, and on a PMU Mac the ADB bus goes through ApplePMU, which is closed: OpenPMU has no ADB ([Step 11](step-11-pmu.md)).
 
 ### What a window server needs from it
 
@@ -169,9 +169,9 @@ Two ideas this chapter started from do not exist for this release: Leopard's X11
 
 ## Decisions for the owner
 
-1. Whether a graphical interface becomes a step in README.md, such as "On the iMac G5, an X server shows twm and xterm on the screen, with a USB keyboard and mouse", or stays an idea in [What's next](whats-next.md).
+1. Whether a graphical interface becomes a step of the book, such as "On the iMac G5, an X server shows twm and xterm on the screen, with a USB keyboard and mouse", or stays an idea in [What's next](whats-next.md).
 2. For option 3, which form, if any: (a) a patch to X11server 48.7 that imports about 5,300 lines of X.Org's `hw/darwin`, recorded in DEVIATIONS.md, though rule 2 asks for the smallest patch, or the same code kept in `replacements/` as an open replacement for the closed window server, though the project did not write it; (b) X.Org's xorg-server 1.4.2 as a project outside the build list, which rule 1 forbids today; or (c) Apple's Tiger X11 beside Leopard's.
-3. Whether rule 1 admits open projects from outside Apple's release, which options 2, 4 with a toolkit, and 5 need for a VNC server, WindowMaker, or GNUstep with its runtime and libtiff; and if so, how they are listed apart from the 9L30 projects.
+3. Whether rule 1, which admits from outside Apple's release only open firmware for a device whose own is closed, admits other open projects, which options 2, 4 with a toolkit, and 5 need for a VNC server, WindowMaker, or GNUstep with its runtime and libtiff; and if so, how they are listed apart from the 9L30 projects.
 4. Whether X11 goes onto every image, or onto a larger image of its own: Leopard's `/usr/X11` takes about 180 MB.
 5. For OpenGL: whether to leave it out, or to build Mesa's software `libGL` in place of Apple's, which re-exports the closed OpenGL.framework.
 

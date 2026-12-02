@@ -33,6 +33,7 @@ for arg; do
 done
 device=${device#/dev/}
 minimum=$((2 * 1024 * 1024 * 1024))
+set_root_password=$(cd "$(dirname "$0")/.." && pwd)/overlay/usr/libexec/set-root-password
 
 die() { echo "install-image: $*" >&2; exit 1; }
 info() { diskutil info "$1" 2>/dev/null | sed -n "s|^ *$2: *||p" | head -1; }
@@ -82,6 +83,7 @@ check_not_in_use() {
 
 [[ $(id -u) -eq 0 ]] || die "run it as root: sudo $0"
 [[ $(sw_vers -productVersion) == 10.5* ]] || die "it runs under Mac OS X 10.5 Leopard"
+[[ -x $set_root_password ]] || die "no $set_root_password: run it from a clone of the repo or an unpacked kit"
 [[ -f $image ]] || die "no image at $image: make it with build-image, or give --image"
 
 if [[ -z $mode ]]; then
@@ -136,7 +138,7 @@ read -r -s -p "root's password on PowerDarwin: " password || die "no password gi
 read -r -s -p "the same again: " again || die "no password given"; echo
 [[ -n $password ]] || die "root needs a password to log in"
 [[ $password == "$again" ]] || die "the two passwords differ"
-[[ ${#password} -le 8 ]] || echo "install-image: only its first 8 characters count, as Darwin 9 keeps root's password as a DES crypt hash"
+[[ ${#password} -le 127 ]] || die "the password is longer than 127 characters"
 [[ -n $startup ]] || case $(ask "make PowerDarwin the startup disk (y or n)" n) in y|Y|yes) startup=yes ;; *) startup=no ;; esac
 
 echo
@@ -220,9 +222,14 @@ vsdbutil -a "$mount_point"
 ln -sfh "/usr/share/zoneinfo/$zone" "$mount_point/private/etc/localtime"
 echo "server $ntp_server" > "$mount_point/private/etc/ntp.conf"
 chmod 644 "$mount_point/private/etc/ntp.conf"
-hash=$(printf '%s\n' "$password" | openssl passwd -crypt -stdin)
-sed -i '' "s|^root:[^:]*:|root:$hash:|" "$mount_point/private/etc/master.passwd"
-/usr/libexec/PlistBuddy -c "Set :passwd:0 $hash" "$mount_point/private/var/db/dslocal/nodes/Default/users/root.plist"
+if [[ -f $mount_point/usr/lib/pam/pam_securityserver.so ]]; then
+   printf '%s\n' "$password" | "$set_root_password" "$mount_point"
+else
+   echo "this image has no pam_securityserver: only the first 8 characters of root's password count"
+   hash=$(printf '%s\n' "$password" | openssl passwd -crypt -stdin)
+   sed -i '' "s|^root:[^:]*:|root:$hash:|" "$mount_point/private/etc/master.passwd"
+   /usr/libexec/PlistBuddy -c "Set :passwd:0 $hash" "$mount_point/private/var/db/dslocal/nodes/Default/users/root.plist"
+fi
 echo "making the SSH host keys"
 make_host_keys "$mount_point/private/etc"
 

@@ -141,6 +141,13 @@ run_prepare() {
    fi
 }
 
+run_firmware() {
+   local gcc out=$folder/Roots/$1/$1-$2.root~1
+   gcc=$(ls -d "$folder"/Roots/gcc/gcc-*.root~* | sort -t~ -k2 -n | tail -1)
+   "$root/scripts/assemble-openfwwf" "$gcc" "$root/sources" "$out/usr/share/firmware/$1" 2>&1 | sed 's/^/   /' | tee -a "$log" || return 1
+   chown -R root:wheel "$out"
+}
+
 check_machine
 install_darwinbuild
 init_folder
@@ -177,6 +184,7 @@ while read -r kind rest; do
    case $kind in
       build) run_build "$number" $rest || exit 1 ;;
       prepare) run_prepare $rest || exit 1 ;;
+      firmware) run_firmware $rest || exit 1 ;;
       *) die "unknown step in manifest/build-order: $kind $rest" ;;
    esac
    printf '%s\t%s %s\n' "$number" "$kind" "$rest" >> "$progress"

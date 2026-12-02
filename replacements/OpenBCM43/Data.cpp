@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: MIT
+
+#include "OpenBCM43.h"
+#include <IOKit/IOLib.h>
+#include <libkern/OSByteOrder.h>
+
+enum {
+   kCCMPBytes = 8,
+   kMICBytes = 8,
+   kSNAPBytes = 8,
+   kEthernetBytes = 14,
+   kMaxEthernet = 1514,
+   kProtectedBytes = kManagementHeaderBytes + kCCMPBytes + kSNAPBytes + kMICBytes,
+   kRateSteps = 4,
+   kRateUpAfter = 12,
+   kRateDownAfter = 3
+};
+
+static const UInt8 sSNAP[6] = { 0xAA, 0xAA, 0x03, 0x00, 0x00, 0x00 };
+static const UInt8 sRateSteps[kRateSteps] = { 2, 4, 11, 22 };
+
+void OpenBCM43::resetRates(void)
+{
+   fRateStep = 1;
+   fRateGood = fRateBad = 0;
+}
+
+void OpenBCM43::learnRate(bool acked, UInt32 tries)
+{
+   if (acked && tries <= 1) {
+      fRateBad = 0;
+      if (++fRateGood >= kRateUpAfter && fRateStep < kRateSteps - 1) {
+         fRateStep++;
+         fRateGood = 0;
+      }
+   } else {
+      fRateGood = 0;
+      if (++fRateBad >= kRateDownAfter && fRateStep > 0) {
+         fRateStep--;
+         fRateBad = 0;
+      }
+   }
+}
+
+void OpenBCM43::buildDataHeader(UInt8 *frame, const UInt8 *destination, bool protect)
+{
+   bzero(frame, kManagementHeaderBytes);
+   frame[0] = kDataFrame;
+   frame[1] = 0x01 | (protect ? kFrameProtected : 0);
+   OSWriteLittleInt16(frame, 2, kACKDuration);
+   bcopy(fTarget.bssid, frame + 4, 6);
+   bcopy(fSPROM.address, frame + 10, 6);
+   bcopy(destination, frame + 16, 6);
+}
+
+bool OpenBCM43::sendProtected(const UInt8 *destination, UInt8 typeHigh, UInt8 typeLow, UInt32 payload, UInt8 rate)
+{
+   UInt8 *frame = fFrame, *cipher = frame + kManagementHeaderBytes, *body = cipher + kCCMPBytes, aad[32], nonce[13];
+
+   bcopy(sSNAP, body, 6);
+   body[6] = typeHigh;
+   body[7] = typeLow;
+   buildDataHeader(frame, destination, true);
+   fTransmitPN++;
+   cipher[0] = fTransmitPN;
+   cipher[1] = fTransmitPN >> 8;
+   cipher[2] = 0;
+   cipher[3] = 0x20;
+   cipher[4] = fTransmitPN >> 16;
+   cipher[5] = fTransmitPN >> 24;
+   cipher[6] = fTransmitPN >> 32;
+   cipher[7] = fTransmitPN >> 40;
+   UInt32 aadBytes = cryptoCCMPAAD(frame, kManagementHeaderBytes, aad, nonce, fTransmitPN);
+   cryptoCCMEncrypt(&fPairwise, nonce, aad, aadBytes, body, kSNAPBytes + payload, body + kSNAPBytes + payload);
+   return sendFrame(frame, kProtectedBytes + payload, rate);
+}
+
+bool OpenBCM43::sendEAPOL(const UInt8 *eapol, UInt32 bytes, bool protect)
+{
+   UInt8 *frame = fFrame;
+
+   if (protect) {
+      bcopy(eapol, frame + kManagementHeaderBytes + kCCMPBytes + kSNAPBytes, bytes);
+      return sendProtected(fTarget.bssid, 0x88, 0x8E, bytes, kRateManagement);
+   }
+   buildDataHeader(frame, fTarget.bssid, false);
+   bcopy(sSNAP, frame + kManagementHeaderBytes, 6);
+   frame[kManagementHeaderBytes + 6] = 0x88;
+   frame[kManagementHeaderBytes + 7] = 0x8E;
+   bcopy(eapol, frame + kManagementHeaderBytes + kSNAPBytes, bytes);
+   return sendFrame(frame, kManagementHeaderBytes + kSNAPBytes + bytes, kRateManagement);
+}
+
+UInt32 OpenBCM43::outputPacket(mbuf_t packet, void *param)
+{
+   UInt32 bytes = mbuf_pkthdr_len(packet);
+   UInt8 ethernet[kEthernetBytes];
+
+   if (fStation != kStationJoined || !fPairwiseInstalled || bytes < kEthernetBytes || bytes > kMaxEthernet || !mayTransmit()) {
+      fOutputDropped++;
+      fNetworkStats->outputErrors++;
+      freePacket(packet);
+      return kIOReturnOutputDropped;
+   }
+   if (fTransmitBusy[fTransmitNext]) {
+      fOutputStalled = true;
+      return kIOReturnOutputStall;
+   }
+   mbuf_copydata(packet, 0, kEthernetBytes, ethernet);
+   UInt32 payload = bytes - kEthernetBytes;
+   mbuf_copydata(packet, kEthernetBytes, payload, fFrame + kManagementHeaderBytes + kCCMPBytes + kSNAPBytes);
+   bool sent = sendProtected(ethernet, ethernet[12], ethernet[13], payload, sRateSteps[fRateStep]);
+   freePacket(packet);
+   if (!sent) {
+      fOutputDropped++;
+      fNetworkStats->outputErrors++;
+      return kIOReturnOutputDropped;
+   }
+   fDataSent++;
+   fNetworkStats->outputPackets++;
+   return kIOReturnOutputSuccess;
+}
+
+void OpenBCM43::countReplay(const UInt8 *frame, bool unicast, UInt64 number)
+{
+   fReplays++;
+   if (!unicast) {
+      fGroupReplays++;
+      return;
+   }
+   UInt64 age = fReceivePN - number;
+   if (age < 64 && !((fReceiveWindow >> age) & 1)) {
+      fOutOfOrder++;
+      return;
+   }
+   fDuplicates++;
+   if (frame[1] & kFrameRetry)
+      fRetryDuplicates++;
+}
+
+void OpenBCM43::takeData(UInt8 *frame, UInt32 length)
+{
+   UInt32 headerBytes = kManagementHeaderBytes + ((frame[0] & 0x80) ? 2 : 0);
+   bool unicast = !(frame[4] & 1);
+
+   if ((frame[1] & 3) != kFrameFromAP || length < headerBytes + kSNAPBytes)
+      return;
+   if ((frame[1] & kFrameMoreFragments) || (frame[22] & kFrameFragment)) {
+      fFragments++;
+      return;
+   }
+   if (unicast ? memcmp(frame + 4, fSPROM.address, 6) != 0 : fPairwiseInstalled && (frame[16 + 5] == fSPROM.address[5]) && !memcmp(frame + 16, fSPROM.address, 6))
+      return;
+   UInt8 *payload = frame + headerBytes;
+   UInt32 bytes = length - headerBytes;
+   if (frame[1] & kFrameProtected) {
+      UInt8 aad[32], nonce[13];
+      if (!fPairwiseInstalled || bytes < kCCMPBytes + kSNAPBytes + kMICBytes || !(payload[3] & 0x20)) {
+         fDecryptErrors++;
+         fNetworkStats->inputErrors++;
+         return;
+      }
+      UInt8 index = payload[3] >> 6;
+      UInt64 number = payload[0] | ((UInt64)payload[1] << 8) | ((UInt64)payload[4] << 16) | ((UInt64)payload[5] << 24) |
+         ((UInt64)payload[6] << 32) | ((UInt64)payload[7] << 40);
+      const CryptoAES *key = 0;
+      UInt64 *last = 0;
+      if (unicast && index == 0) {
+         key = &fPairwise;
+         last = &fReceivePN;
+      } else if (!unicast && index >= 1 && index <= 3 && fGroupValid[index]) {
+         key = &fGroup[index];
+         last = &fGroupPN[index];
+      }
+      if (!key) {
+         fDecryptErrors++;
+         fNetworkStats->inputErrors++;
+         return;
+      }
+      if (number <= *last) {
+         countReplay(frame, unicast, number);
+         return;
+      }
+      UInt32 textBytes = bytes - kCCMPBytes - kMICBytes;
+      UInt32 aadBytes = cryptoCCMPAAD(frame, headerBytes, aad, nonce, number);
+      if (!cryptoCCMDecrypt(key, nonce, aad, aadBytes, payload + kCCMPBytes, textBytes, payload + kCCMPBytes + textBytes)) {
+         fDecryptErrors++;
+         fNetworkStats->inputErrors++;
+         return;
+      }
+      if (unicast) {
+         UInt64 step = number - *last;
+         fMissing += step - 1;
+         fReceiveWindow = step < 64 ? (fReceiveWindow << step) | 1 : 1;
+      }
+      *last = number;
+      payload += kCCMPBytes;
+      bytes = textBytes;
+   } else if (fPairwiseInstalled && (bytes < kSNAPBytes || memcmp(payload, sSNAP, 6) || payload[6] != 0x88 || payload[7] != 0x8E)) {
+      fPlaintextDropped++;
+      return;
+   }
+   if (bytes < kSNAPBytes || memcmp(payload, sSNAP, 6))
+      return;
+   if (payload[6] == 0x88 && payload[7] == 0x8E) {
+      if (unicast && !memcmp(frame + 10, fTarget.bssid, 6))
+         takeEAPOL(payload + kSNAPBytes, bytes - kSNAPBytes, frame[1] & kFrameProtected);
+      return;
+   }
+   if (fStation != kStationJoined || !fPairwiseInstalled)
+      return;
+   UInt32 total = bytes - kSNAPBytes + kEthernetBytes;
+   mbuf_t packet = allocatePacket(total);
+   if (!packet)
+      return;
+   UInt8 ethernet[kEthernetBytes];
+   bcopy(frame + 4, ethernet, 6);
+   bcopy(frame + 16, ethernet + 6, 6);
+   ethernet[12] = payload[6];
+   ethernet[13] = payload[7];
+   if (mbuf_copyback(packet, 0, kEthernetBytes, ethernet, MBUF_DONTWAIT) ||
+         mbuf_copyback(packet, kEthernetBytes, bytes - kSNAPBytes, payload + kSNAPBytes, MBUF_DONTWAIT)) {
+      freePacket(packet);
+      return;
+   }
+   fDataReceived++;
+   fNetworkStats->inputPackets++;
+   fInterface->inputPacket(packet, total, IONetworkInterface::kInputOptionQueuePacket);
+   fInputQueued = true;
+}
+
+void OpenBCM43::flushInput(void)
+{
+   if (!fInputQueued)
+      return;
+   fInputQueued = false;
+   fInterface->flushInputQueue();
+}

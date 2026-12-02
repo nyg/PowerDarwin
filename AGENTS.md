@@ -1,10 +1,10 @@
 # PowerDarwin
 
-A guide for coding agents working in this repo. The project's goal, rules and steps are in [README.md](README.md).
+A guide for coding agents working in this repo. What the project is and its rules are in [README.md](README.md), and its steps in the book, in [docs/src/steps/](docs/src/steps/).
 
 ## Read first
 
-- [README.md](README.md): the goal, the rules every change follows, and the steps.
+- [README.md](README.md): what the project is, the rules every change follows, and how to build and install it.
 - [DEVIATIONS.md](DEVIATIONS.md): every change from Apple's sources and build, one row each.
 - [hardware/](hardware/): the machines tested, and the drivers each one needs.
 - The book in [docs/src/](docs/src/): the method, and how each step was reached.
@@ -38,9 +38,9 @@ A guide for coding agents working in this repo. The project's goal, rules and st
 
 ## Page views
 
-- `docs/src/count.js` is an unmodified copy of GoatCounter's `count.v4.js`. Replace it with a newer upstream copy, never edit it.
+- `docs/src/count.js` is an unmodified copy of one of GoatCounter's numbered `count.vN.js` files. The `Update GoatCounter script` workflow opens a pull request with the newest one every month; never edit the file.
 - `docs/theme/head.hbs` loads it on every page of the book, points it at the Worker's `/hit` endpoint, and swaps `sendBeacon` for `fetch`, because blockers drop third-party beacons. `count.js` does not count pages served from `localhost`.
-- The Worker in `worker/` accepts only `POST /hit` from `ALLOWED_ORIGIN`, and forwards the hit with the visitor's IP address, user agent and language. `GOATCOUNTER_TOKEN` is a Wrangler secret (`worker/.dev.vars` locally), never committed. Deploying the Worker is a manual `pnpm run deploy` in `worker/`: the Book workflow does not touch it.
+- The Worker in `worker/` accepts only `POST /hit` from `ALLOWED_ORIGIN`, and forwards the hit with the visitor's country, user agent and language, never the IP address. GoatCounter cannot group hits by visitor without it, so every page view counts as a visit. `GOATCOUNTER_TOKEN` is a Wrangler secret (`worker/.dev.vars` locally), never committed. Deploying the Worker is a manual `pnpm run deploy` in `worker/`: the Book workflow does not touch it.
 
 ## Commits and documents
 

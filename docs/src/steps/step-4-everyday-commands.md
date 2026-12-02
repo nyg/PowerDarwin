@@ -9,7 +9,7 @@
 
 ## The goal
 
-README.md sets it as: "Over SSH, everyday commands work: `grep`, `ps`, `less` and `vi` run, syslogd writes `/var/log/system.log`, and ntpd sets the clock from the network."
+Step 4's goal is: "Over SSH, everyday commands work: `grep`, `ps`, `less` and `vi` run, syslogd writes `/var/log/system.log`, and ntpd sets the clock from the network."
 
 By Step 3 an iMac G5 (`PowerMac12,1`) took SSH logins from another Mac, but the image held little beyond a shell, the core file and text tools, and the daemons that bring up the network. Step 4 adds what a user expects to find after logging in, and the first log file, which turned out to show what the earlier steps could not see.
 
@@ -84,7 +84,7 @@ Three other lines of that first log are told in later chapters:
 
 ## How it was proved
 
-In QEMU's `mac99`, in the fourth multi-user boot test, syslogd started, printed messages on the console and wrote them to `/var/log/system.log`. Over SSH, `grep`, `ps`, `less` and `vi` ran. ntpd set the clock from 1969 to the right date some minutes after boot. With `Darwin.paths` in place, dyld's job built its cache once.
+In QEMU's `mac99`, in the fourth multi-user boot test, syslogd started, printed messages on the console and wrote them to `/var/log/system.log`. Over SSH, `grep`, `ps`, `less` and `vi` ran. ntpd set the clock from 1970 to the right date some minutes after boot. With `Darwin.paths` in place, dyld's job built its cache once.
 
 On the iMac, in the sixth boot test on the iMac G5, the same image was restored onto the `Darwin9` partition and chosen in the Startup Manager by holding Option at power-on, with the kernel still started with `-v` for a verbose boot. Over SSH from another Mac:
 

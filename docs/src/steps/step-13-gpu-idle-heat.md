@@ -9,7 +9,7 @@
 
 ## The goal
 
-README.md sets it as: "On the iMac G5, the GPU and the north bridge are as cool at idle as under Leopard."
+Step 13's goal is: "On the iMac G5, the GPU and the north bridge are as cool at idle as under Leopard."
 
 [Step 7](step-7-fans.md) measured the GPU at 81.6 °C against 72 under Leopard, and the north bridge at 84.2 °C against 79, both 16 minutes after boot. The north bridge's zone starts at 85 °C, so after 30 minutes it lifted the fans a little above their minimum. "As cool" was checked with the same five sensors that OpenSMU reads, at idle, with the screen on, against Leopard on the same day.
 

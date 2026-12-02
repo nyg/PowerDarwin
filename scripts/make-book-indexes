@@ -17,7 +17,8 @@ way when it was first built; a new build adds its row by hand.'''
 REPO_URL = 'https://github.com/nyg/PowerDarwin'
 STEP_SUBJECT = re.compile(r'reach Step (\d+)( except)?')
 # Commits that reached a step without saying so in their subject.
-STEP_COMMITS = {'build: log in on the console and build Security, configd, notifyd and DiskArbitration': 2}
+STEP_COMMITS = {'build: log in on the console and build Security, configd, notifyd and DiskArbitration': 2,
+                'feat: add OpenBCM43, an open Wi-Fi driver for the iMac G5 (#33)': 15}
 ROW = re.compile(r'^\| (.+) \|$', re.M)
 ANCHOR = re.compile(r'<a id="d\d+"></a>')
 LINK = re.compile(r'\[([^\]]*)\]\([^)]*\)')

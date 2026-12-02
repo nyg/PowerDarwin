@@ -36,10 +36,10 @@ def line(x1, y1, x2, y2, label=None):
     return out
 
 
-def legend(y, width):
+def legend(y, width, kinds=('open', 'ours', 'closed', 'none')):
     items = [('open', 'built here from Apple\u2019s source'), ('ours', 'written by this project'), ('closed', 'Apple\u2019s closed driver, not on the image'), ('none', 'no driver of its own')]
     out = []
-    for i, (kind, text) in enumerate(items):
+    for i, (kind, text) in enumerate(item for item in items if item[0] in kinds):
         x = 20 + (i % 2) * 330
         yy = y + (i // 2) * 24
         out += box(x, yy, 22, 16, '', '', kind)[:1]
@@ -74,11 +74,11 @@ def mac99():
     p += box(35, 318, 150, 50, 'OpenPIC: interrupts', 'AppleMPIC', 'open')
     p += box(200, 318, 170, 50, 'ATA ×2: disk, CD', 'KeyLargoATA', 'open')
     p += box(385, 318, 140, 50, 'VIA', 'AppleVIA', 'open')
-    p += box(540, 318, 185, 50, 'PMU: clock, power', 'ApplePMU', 'closed')
+    p += box(540, 318, 185, 50, 'PMU: clock, power', 'OpenPMU', 'ours')
     p += box(35, 383, 170, 50, 'NVRAM', 'AppleCore99NVRAM', 'open')
     p += box(220, 383, 150, 50, 'GPIO', 'AppleGPIO', 'open')
     p += box(385, 383, 160, 50, 'Media bay', 'AppleMediaBay', 'open')
-    p += legend(470, 760)
+    p += legend(470, 760, ('open', 'ours', 'none'))
     return svg(760, 522, 'Block diagram of QEMU’s mac99 with the driver of each block', p)
 
 
@@ -105,11 +105,11 @@ def imac():
     p += box(565, 333, 160, 50, 'USB: OHCI, EHCI', 'IOUSBFamily', 'open')
     p += box(35, 398, 240, 50, 'mac-io: MPIC, GPIO, I²C, I²S', 'AppleKeyLargo, AppleGPIO, AppleI2S', 'open')
     p += box(285, 398, 190, 50, 'Audio: PCM3052 codec', 'AppleOnboardAudio, OpenOnyx', 'ours')
-    p += box(485, 398, 85, 50, 'FireWire', 'AppleFWOHCI', 'closed')
-    p += box(580, 398, 145, 50, 'AirPort', 'AppleAirPortBrcm4311', 'closed')
+    p += box(485, 398, 85, 50, 'FireWire', 'OpenFWOHCI', 'ours')
+    p += box(580, 398, 145, 50, 'AirPort', 'OpenBCM43', 'ours')
     p += box(35, 490, 255, 50, 'SMU: clock, power, fans', 'OpenSMU', 'ours')
     p += box(300, 490, 200, 50, 'Boot ROM and NVRAM', 'AppleFlashNVRAM', 'open')
-    p += box(510, 490, 215, 50, 'Bluetooth, on USB', 'IOBluetoothFamily', 'closed')
+    p += box(510, 490, 215, 50, 'Bluetooth in HID mode, on USB', 'IOUSBHIDDriver', 'open')
     p += legend(565, 760)
     return svg(760, 617, 'Block diagram of the iMac G5 with the driver of each block', p)
 

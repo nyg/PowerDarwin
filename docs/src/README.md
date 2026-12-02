@@ -25,13 +25,13 @@ timeline
     A Unix system : Step 10, a working Unix system
 ```
 
-Steps 1 to 10, 13 and 14 are reached, with Step 9's CDs tested through a USB drive, and Step 11 is reached in QEMU's `mac99`. The image boots to a login prompt, brings up Ethernet and takes SSH logins, runs everyday commands, keeps the time, restarts and switches off, runs securityd, drives the iMac's fans as quietly as Leopard does, and boots with nothing in its log but what Apple's own files or the missing closed parts cause. It also mounts its disks and USB keys as they appear, makes a partition the startup disk with bless, and plays sound. It compiles and links C and C++ programs with the release's own compilers, built from source, runs Perl, Python and Ruby, and shares a folder with another Mac through Samba. On the iMac, an open kext gates the GPU's clocks and lets its PCI Express link idle, so the GPU and the north bridge run cooler than under Leopard, and the iMac starts from a USB key that holds the image, without its internal disk. In QEMU's `mac99`, an open driver for its PMU keeps the clock, restarts and switches off, as OpenSMU does on the iMac. Step 12 is defined: FireWire disks.
+Steps 1 to 10 and 13 to 15 are reached, with Step 9's CDs tested through a USB drive, and Step 11 is reached in QEMU's `mac99`. The image boots to a login prompt, brings up Ethernet and takes SSH logins, runs everyday commands, keeps the time, restarts and switches off, runs securityd, drives the iMac's fans as quietly as Leopard does, and boots with nothing in its log but what Apple's own files or the missing closed parts cause. It also mounts its disks and USB keys as they appear, makes a partition the startup disk with bless, and plays sound. It compiles and links C and C++ programs with the release's own compilers, built from source, runs Perl, Python and Ruby, and shares a folder with another Mac through Samba. On the iMac, an open kext gates the GPU's clocks and lets its PCI Express link idle, so the GPU and the north bridge run cooler than under Leopard and the iMac starts from a USB key that holds the image, without its internal disk. It joins a WPA2 Wi-Fi network at boot, through an open driver and an open firmware for the iMac's AirPort Extreme. In QEMU's `mac99`, an open driver for its PMU keeps the clock, restarts and switches off, as OpenSMU does on the iMac. Step 12 is defined: FireWire disks.
 
 ## What makes it different
 
-Apple's last bootable Darwin was 8.0.1, in 2005; after that, Apple published sources only. The earlier Darwin 9 builds we know of either target Intel machines or stop before a bootable system ([the history](background/history.md)). This project:
+Apple's last bootable Darwin was [8.0.1](https://opensource.apple.com/static/iso/release-notes-8.0.1.txt), in 2005; after that, Apple published sources only. The earlier Darwin 9 builds we know of either target Intel machines or stop before a bootable system ([the history](background/history.md)). This project:
 
-- builds every file on the image from Apple's published sources, at the exact versions of Mac OS X 10.5.8;
+- builds the image from Apple's published sources, at the exact versions of Mac OS X 10.5.8, or, where Apple published none at that version, from another Apple release's source or from code written for PowerDarwin;
 - changes those sources as little as possible, and lists every change with its reason;
 - writes open drivers where Apple's are closed and the system cannot do without them, such as [OpenSMU](synthesis/opensmu.md) for the iMac G5's system management unit;
 - keeps the scripts that repeat the build.
@@ -41,7 +41,7 @@ Apple's last bootable Darwin was 8.0.1, in 2005; after that, Apple published sou
 - **Background**: what Darwin is, its history, the hardware and boot ideas the rest of the book uses, PowerPC Macs and QEMU, and the boot chain from power-on to `login:`.
 - **Method**: where the sources come from, how darwinbuild builds them, the project's rules, how the disk image is made, and how it is tested.
 - **The steps**: one chapter per step, two for Steps 1 and 3, each with its goal, what was built, what broke, how it was fixed, and how the step was proved.
-- **Synthesis**: the kinds of change the project had to make, OpenSMU in full, and what stays closed.
+- **Synthesis**: the kinds of change the project had to make, OpenSMU and OpenBCM43 in full, the Wi-Fi around it, and what stays closed.
 - **Reference**: the glossary and indexes of deviations, projects and commits.
 
 ## Three ways to read it
