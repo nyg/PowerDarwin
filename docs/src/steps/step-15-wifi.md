@@ -2,14 +2,14 @@
 
 ## What you will learn
 
-- What stands between an iMac G5 (`PowerMac12,1`) and a Wi-Fi network once every closed part is left out.
+- What stands between PowerDarwin and a Wi-Fi network once every closed part is left out.
 - How the image gets a firmware for the Wi-Fi chip from source, with an assembler built for the purpose.
 - What failed on the way, in the build and in the design, and how each was settled.
 - How the step was proved in QEMU and on the iMac, and what no test has covered.
 
 ## The goal
 
-Step 15's goal is: "On the iMac G5, PowerDarwin joins a WPA2 network through its built-in AirPort Extreme, at boot, and gets an address by DHCP."
+Step 15's goal is: "PowerDarwin supports Wi-Fi: it joins a WPA2 network at boot and gets an address by DHCP."
 
 Until this step the image's only network was Ethernet ([Step 3, part 2](step-3-network-and-ssh.md)). The firmware on the image is open and built from its source in the build, as rule 5 asks of everything there.
 

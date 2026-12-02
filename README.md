@@ -6,7 +6,7 @@ PowerDarwin is a bootable Darwin 9.8 for PowerPC Macs: the open core of Mac OS X
 
 Apple's last bootable Darwin was 8.0.1, in 2005; after that, Apple published sources only. The earlier Darwin 9 builds we know of either target Intel machines or stop before a bootable system. PowerDarwin:
 
-- builds the image from Apple's published sources, at the exact versions of Mac OS X 10.5.8, or, where Apple published none at that version, from another Apple release's source or from code written for PowerDarwin, plus one open firmware;
+- builds the image from Apple's published sources, at the exact versions of Mac OS X 10.5.8, or, where Apple published none at that version, from another Apple release's source or from code written for PowerDarwin;
 - changes those sources as little as possible, and lists every change with its reason in [DEVIATIONS.md](DEVIATIONS.md);
 - writes open drivers where Apple's are closed and the system cannot do without them, such as [OpenSMU](docs/src/synthesis/opensmu.md) for the iMac G5's system management unit;
 - keeps the scripts that repeat the build.
@@ -30,11 +30,11 @@ The rules below give the details.
 - Starts the iMac G5 from a USB key that holds the image, with nothing taken from its internal disk.
 - Reads the clock from the hardware at boot, restarts and powers off, through open drivers for the iMac G5's SMU and QEMU's PMU.
 - On the iMac G5: plays sound through the built-in audio, drives the 17-inch model's fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does.
-- On the iMac G5: joins a WPA2 network at boot over the built-in AirPort Extreme, with our own driver, its command `wifi` and an open firmware.
+- Joins a WPA2 Wi-Fi network at boot, and `wifi` scans, joins and saves networks, through an open driver and an open firmware for the iMac G5's AirPort Extreme.
 - On the iMac G5: takes keys from a Bluetooth keyboard paired under Leopard, through the module's HID mode, with no Bluetooth code.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` shows no errors.
 
-Not yet: Wi-Fi beyond WPA2 with a pre-shared key, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `od`, `bc`, `sudo` and `zsh`.
+Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `od`, `bc`, `sudo` and `zsh`.
 
 ## Credits
 
@@ -83,12 +83,6 @@ ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group
 ### On a PowerPC Mac
 
 From Leopard, with a clone of this repo, run `sudo scripts/install-image --image=PowerDarwin-<name>.img`. It puts PowerDarwin on a new partition taken from a Journaled HFS+ volume, Leopard's own included, on an existing partition or on a whole disk; asks for the time zone, the NTP server and root's password; and shows what it will do before it changes anything. Hold Option at power-on to start PowerDarwin; `bless --mount /Volumes/<Leopard volume> --setOF` and `reboot` go back to Leopard. SSH takes root's password: keep the Mac on a network you trust.
-
-### Wi-Fi on the iMac G5
-
-Nothing is transmitted until a network is joined. As root, `wifi scan` lists the networks, `wifi join` joins one and `wifi save` writes it to `/etc/wifi.conf`, from which it is joined at every boot; remove the file to stop that.
-
-**Warning:** the Wi-Fi chip runs OpenFWWF, which was tested on 802.11 cores of revision 5. Its notes warn that on other revisions it could damage the hardware or break the radio rules. The iMac G5's core is revision 9, and the transmit power that the driver keeps low is an estimate that no instrument has checked. Use it at your own risk, and only where channels 1 to 11 of the 2.4 GHz band are allowed.
 
 ### On a USB key
 
