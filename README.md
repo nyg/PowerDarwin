@@ -29,9 +29,9 @@ The rules below give the details.
 - Mounts internal partitions, USB disks and CDs as they appear, and `bless` sets the startup disk.
 - Starts the iMac G5 from a USB key that holds the image, with nothing taken from its internal disk.
 - Reads the clock from the hardware at boot, restarts and powers off, through open drivers for the iMac G5's SMU and QEMU's PMU.
-- On the iMac G5: plays sound through the built-in audio, drives the 17-inch model's fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does.
+- Plays sound through the built-in audio, drives the fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does, on the iMac G5 (the fans on the 17-inch model only).
 - Joins a WPA2 Wi-Fi network at boot, and `wifi` scans, joins and saves networks, through an open driver and an open firmware for the iMac G5's AirPort Extreme.
-- On the iMac G5: takes keys from a Bluetooth keyboard paired under Leopard, through the module's HID mode, with no Bluetooth code.
+- Takes keys from a Bluetooth keyboard paired under Leopard, through the HID mode of the iMac G5's Bluetooth module, with no Bluetooth code.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` shows no errors.
 
 Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `od`, `bc`, `sudo` and `zsh`.
