@@ -6,7 +6,7 @@
 - What each open item would take, from what the repo already records.
 - Which closed parts stand behind most of them.
 
-Steps 1 to 10, 13 and 14 are reached on the iMac G5 (`PowerMac12,1`), with Step 9's CDs tested through a USB drive, Step 11 is reached in QEMU's `mac99`, and Step 12 is defined ([Step 9](step-9-disks-and-devices.md), [Step 10](step-10-working-unix.md), [Step 11](step-11-pmu.md), [Step 13](step-13-gpu-idle-heat.md), [Step 14](step-14-usb-boot.md)). This chapter lists what would remain after them. One of its driver items is a step of the book, FireWire's Step 12, and it leaves this chapter when its step is reached, as the PMU's item did with Step 11 and the GPU's with Step 13. Every other item is an idea, not a commitment. The chapter changes whenever the book gains a step.
+Steps 1 to 10 and 13 to 15 are reached on the iMac G5 (`PowerMac12,1`), with Step 9's CDs tested through a USB drive, Step 11 is reached in QEMU's `mac99`, and Step 12 is defined ([Step 9](step-9-disks-and-devices.md), [Step 10](step-10-working-unix.md), [Step 11](step-11-pmu.md), [Step 13](step-13-gpu-idle-heat.md), [Step 14](step-14-usb-boot.md), [Step 15](step-15-wifi.md)). This chapter lists what would remain after them. One of its driver items is a step of the book, FireWire's Step 12, and it leaves this chapter when its step is reached, as the PMU's item did with Step 11 and the GPU's with Step 13. Every other item is an idea, not a commitment. The chapter changes whenever the book gains a step.
 
 ## Drivers
 
@@ -17,6 +17,10 @@ FireWire disks needed `AppleFWOHCI`, the driver of the iMac's FireWire controlle
 ### Bluetooth
 
 A keyboard paired under Leopard types on the console of an iMac G5, because the Bluetooth module starts in a mode in which it acts as a USB keyboard. Pairing a new one without Leopard, and everything but keyboards and mice, need code that does not exist, while pairing under Leopard needs none. [Bluetooth](../synthesis/bluetooth.md) says what each route would take: the smallest is a program that switches the module to HCI mode, pairs a keyboard and switches it back, with no firmware, no kernel code and no exception to the rules.
+
+### Wi-Fi
+
+[Step 15](step-15-wifi.md) adds Wi-Fi: PowerDarwin joins a WPA2 network at boot. What is left: a loss by missing beacons, and use over days; roaming between access points of one network; WPA3, hidden networks, networks with a TKIP group key, and 802.1X; and the calibration of the radio's local oscillator, without which the driver keeps to the lowest power it can set. An open library with the four Apple80211 calls that bootp makes would give IPConfiguration the network's name back and drop [D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69); with the rest of Apple80211's calls, eap8021x 49.9, Leopard's 802.1X, could serve WPA2-Enterprise. bwn drives the BCM4306 of other Macs' AirPort Extreme cards with the same code, so OpenBCM43 could be extended to those whose 802.11 core is of revision 5 or later; [Wi-Fi](../synthesis/wifi.md) lists which Macs carry what, and the ways that were compared.
 
 ### Sleep
 
@@ -104,6 +108,7 @@ mindmap
     Drivers
       open AppleFWOHCI
       audio CDs, line input, DSP, UDF
+      Wi-Fi roaming, WPA3, calibration
       Bluetooth pairing
       sleep
       unpublished sources
@@ -124,6 +129,7 @@ mindmap
 
 ## Where to look
 
+- [OpenBCM43](../synthesis/openbcm43.md): the Wi-Fi driver, and what it does not do.
 - README.md: "Features", which ends with what does not work yet, among it the commands still missing.
 - DEVIATIONS.md: the `deferred` rows [D42](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d42), [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44) and [D72](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d72), the `closed-*` rows, among them [D126](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d126) and [D127](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d127) for OpenDirectory, [D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), [D85](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d85), [D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94) and [D95](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d95), Step 10's [D102](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d102), [D103](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d103), [D108](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d108), [D109](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d109), [D111](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d111), [D112](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d112) and [D113](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d113), and [D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), a `bug` row, for AppleMacRISC4PE's register values.
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): the closed drivers of the iMac G5.

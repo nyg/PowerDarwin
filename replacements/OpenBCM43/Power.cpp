@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: MIT AND BSD-2-Clause
+
+#include "OpenBCM43.h"
+#include <IOKit/IOLib.h>
+#include <libkern/OSByteOrder.h>
+
+enum {
+   kTSSIUnset = 0x7F,
+   kTSSICCKBoost = 13
+};
+
+void OpenBCM43::barTransmission(void)
+{
+   if (fTransmitReady && !suspendMAC())
+      haltMicrocode();
+   fTransmitReady = false;
+   fTransmitBarred = true;
+   fSwitchOff = true;
+}
+
+bool OpenBCM43::estimatePower(UInt32 where, SInt32 *quarterDBm, SInt32 *tssi)
+{
+   UInt16 low = readMemory16(kMemoryShared, where), high = readMemory16(kMemoryShared, where + 2);
+   UInt8 samples[4] = { (UInt8)(low & 0xFF), (UInt8)(low >> 8), (UInt8)(high & 0xFF), (UInt8)(high >> 8) };
+   bool ofdm = where == kSharedTSSIOFDM;
+   SInt32 sum = 2;
+
+   for (UInt32 i = 0; i < 4; i++) {
+      if (samples[i] == 0 || samples[i] == kTSSIUnset)
+         return false;
+      sum += ofdm ? (samples[i] + 32) & 0x3F : samples[i];
+   }
+   *tssi = sum / 4;
+   if (ofdm && (readMemory16(kMemoryShared, kSharedHostFlagsLow) & kHostFlagCCKBoost))
+      *tssi = *tssi > kTSSICCKBoost ? *tssi - kTSSICCKBoost : 0;
+   SInt32 index = (SInt32)fSPROM.idleTSSI - (SInt32)fIdleTSSI + *tssi;
+   if (index < 0)
+      index = 0;
+   if (index > 63)
+      index = 63;
+   *quarterDBm = fPowerTable[index];
+   return true;
+}
+
+bool OpenBCM43::takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples)
+{
+   if (!estimatePower(where, power, tssi))
+      return false;
+   writeMemory16(kMemoryShared, where, 0x7F7F);
+   writeMemory16(kMemoryShared, where + 2, 0x7F7F);
+   (*samples)++;
+   if (*power > fPowerLimit) {
+      IOLog("OpenBCM43: estimated %s power %d quarter dBm is above the limit, transmission off\n",
+         where == kSharedTSSIOFDM ? "OFDM" : "CCK", (int)*power);
+      barTransmission();
+   }
+   return true;
+}
+
+void OpenBCM43::checkPower(void)
+{
+   if (takePower(kSharedTSSICCK, &fLastPower, &fLastTSSI, &fPowerSamples)) {
+      fUnmeasuredCCK = 0;
+      setProperty("Transmit Power Estimate", (UInt64)(UInt32)fLastPower, 32);
+   }
+   if (takePower(kSharedTSSIOFDM, &fOFDMPower, &fOFDMTSSI, &fOFDMSamples)) {
+      fUnmeasuredOFDM = 0;
+      setProperty("OFDM Power Estimate", (UInt64)(UInt32)fOFDMPower, 32);
+   }
+}
+
+void OpenBCM43::barUnmeasured(void)
+{
+   if (fUnmeasuredCCK < kMaxUnmeasured && fUnmeasuredOFDM < kMaxUnmeasured)
+      return;
+   IOLog("OpenBCM43: %u CCK and %u OFDM frames without a power estimate, transmission off\n",
+      (unsigned)fUnmeasuredCCK, (unsigned)fUnmeasuredOFDM);
+   barTransmission();
+}
+
+void OpenBCM43::countSent(void)
+{
+   if (!fTransmitReady)
+      return;
+   fUnmeasuredCCK++;
+   checkPower();
+   barUnmeasured();
+}
+
+void OpenBCM43::countReceived(const UInt8 *buffer, const UInt8 *frame)
+{
+   if (!fTransmitReady || memcmp(frame + 4, fSPROM.address, 6))
+      return;
+   bool ofdm = OSReadLittleInt16(buffer, 4) & kReceiveOFDM;
+   if (ofdm)
+      fOFDMFrames++;
+   if (++(ofdm ? fUnmeasuredOFDM : fUnmeasuredCCK) % kSampleFrames == 0)
+      checkPower();
+   barUnmeasured();
+}

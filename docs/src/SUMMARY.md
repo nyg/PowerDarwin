@@ -36,6 +36,7 @@
 - [Step 12: FireWire](steps/step-12-firewire.md)
 - [Step 13: the GPU at idle](steps/step-13-gpu-idle-heat.md)
 - [Step 14: booting from a USB key](steps/step-14-usb-boot.md)
+- [Step 15: Wi-Fi](steps/step-15-wifi.md)
 - [What's next](steps/whats-next.md)
 
 # Synthesis
@@ -43,6 +44,8 @@
 - [Kinds of deviation, with worked examples](synthesis/kinds-of-deviation.md)
 - [OpenSMU](synthesis/opensmu.md)
 - [What stays closed, and why](synthesis/what-stays-closed.md)
+- [OpenBCM43: Wi-Fi](synthesis/openbcm43.md)
+- [Wi-Fi: the chips, the closed parts and the open ones](synthesis/wifi.md)
 - [Bluetooth: what works and what more would take](synthesis/bluetooth.md)
 
 # Reference

@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: MIT
+
+#include "OpenBCM43.h"
+
+static int sFailures, sChecks;
+
+static void expect(const char *name, bool condition)
+{
+   sChecks++;
+   if (!condition) {
+      sFailures++;
+      printf("FAIL %s\n", name);
+   }
+}
+
+bool OpenBCM43::receiveOne(bool mine, bool ofdm)
+{
+   if (chip.receiveSlot * kDMADescriptorBytes == chip.receiveIndex)
+      return false;
+   UInt8 *buffer = fReceiveBuffers.bytes + chip.receiveSlot * kReceiveBufferBytes;
+   OSWriteLittleInt16(buffer, 0, 200);
+   OSWriteLittleInt16(buffer, 4, ofdm ? kReceiveOFDM : 0);
+   memset(buffer + kReceiveHeaderOffset, 0, 64);
+   if (mine)
+      memcpy(buffer + kReceiveHeaderOffset + kPLCPBytes + 4, fSPROM.address, 6);
+   chip.receiveSlot = (chip.receiveSlot + 1) % kReceiveSlots;
+   chip.dmaReason |= kDMAReasonReceived;
+   chip.reason |= kInterruptDMA;
+   return true;
+}
+
+void OpenBCM43::finish(bool known)
+{
+   UInt8 frame[64];
+
+   memset(frame, 0, sizeof(frame));
+   UInt32 index = fTransmitNext;
+   sendFrame(frame, sizeof(frame), 2);
+   lastCookie = ((kTransmitEngine + 1) << 28) | (((known ? index : 40) * 2 + 1) << 16);
+   chip.statuses++;
+   chip.reason |= kInterruptTransmitted;
+   if (chip.samplesCCK)
+      memset((UInt8 *)chip.shared + kSharedTSSICCK, 58, 4);
+}
+
+void OpenBCM43::report(bool known)
+{
+   finish(known);
+   handleInterrupt();
+}
+
+static UInt32 fill(OpenBCM43 &driver, UInt32 frames)
+{
+   UInt32 taken = 0;
+
+   while (taken < frames && driver.receiveOne(false, false))
+      taken++;
+   return taken;
+}
+
+static void testReceiveRing(void)
+{
+   for (UInt32 before = 0; before < kReceiveSlots; before += 7) {
+      // Given
+      OpenBCM43 driver;
+      driver.startReceive();
+      UInt32 drained = fill(driver, before);
+      if (drained)
+         driver.handleInterrupt();
+      // When
+      UInt32 taken = fill(driver, 100);
+      driver.handleInterrupt();
+      // Then
+      expect("the chip never gets the last free slot", taken == kReceiveSlots - 1);
+      expect("a full ring is drained", driver.handled == before + taken);
+      // When
+      UInt32 again = fill(driver, 100);
+      driver.handleInterrupt();
+      // Then
+      expect("reception goes on after a full ring", again == kReceiveSlots - 1 && driver.handled == before + taken + again);
+   }
+}
+
+static void testLongReception(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startReceive();
+   UInt32 sent = 0;
+   // When
+   for (UInt32 i = 0; i < 1000; i++) {
+      sent += fill(driver, 1 + i % 40);
+      driver.handleInterrupt();
+   }
+   // Then
+   expect("every frame the chip took arrives once", driver.handled == sent && driver.fReceived == sent && driver.fReceiveErrors == 0);
+}
+
+static void testStrayInterrupts(void)
+{
+   for (int kind = 0; kind < 2; kind++) {
+      // Given
+      OpenBCM43 driver;
+      driver.chip.gone = kind == 1;
+      // When
+      for (int i = 0; i < 999; i++)
+         driver.handleInterrupt();
+      // Then
+      expect("999 stray interrupts change nothing", driver.fWirelessOn && driver.fTransmitReady && driver.left == 0);
+      // When
+      driver.handleInterrupt();
+      // Then
+      expect("the 1,000th switches the chip off", !driver.fWirelessOn && driver.tornDown == 1 && driver.left == 1 && driver.fTransmitBarred);
+      // When
+      driver.handleInterrupt();
+      // Then
+      expect("nothing after it", driver.tornDown == 1 && driver.chip.touchedOff == 0);
+   }
+   // Given
+   OpenBCM43 idle;
+   idle.fStation = kStationIdle;
+   // When
+   for (int i = 0; i < 1000; i++)
+      idle.handleInterrupt();
+   // Then
+   expect("without a network too", !idle.fWirelessOn && idle.tornDown == 1 && idle.left == 0);
+}
+
+static void testDMAError(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.chip.reason = kInterruptDMA;
+   driver.chip.dmaReason = 0x1000;
+   // When
+   driver.handleInterrupt();
+   // Then
+   expect("a DMA error switches the chip off", !driver.fWirelessOn && driver.fTransmitBarred && driver.left == 1 && driver.chip.touchedOff == 0);
+}
+
+static void testTransmitErrors(void)
+{
+   // Given
+   OpenBCM43 driver;
+   // When
+   for (int i = 0; i < 7; i++) {
+      driver.chip.reason = kInterruptPHYTransmitError;
+      driver.handleInterrupt();
+   }
+   // Then
+   expect("7 transmit errors are allowed", driver.fTransmitReady && driver.left == 0);
+   // When
+   driver.chip.reason = kInterruptPHYTransmitError;
+   driver.handleInterrupt();
+   // Then
+   expect("the 8th switches the chip off", !driver.fWirelessOn && driver.fTransmitBarred && driver.left == 1);
+}
+
+static void testBar(void)
+{
+   for (int kind = 0; kind < 3; kind++) {
+      // Given
+      OpenBCM43 driver;
+      driver.chip.deaf = kind == 1;
+      driver.chip.gone = kind == 2;
+      // When
+      driver.barTransmission();
+      // Then
+      bool running = driver.chip.control & kMACMicrocodeRun;
+      expect(kind == 0 ? "a MAC that suspends is left suspended" : "a MAC that does not suspend has its microcode halted", running == (kind == 0));
+      expect("nothing may be sent", !driver.mayTransmit() && driver.fTransmitBarred && driver.fSwitchOff);
+      expect("the chip is still on, for what is under way", driver.fWirelessOn && driver.tornDown == 0);
+      // When
+      driver.chip.control = kMACMicrocodeRun | kMACOn;
+      driver.barTransmission();
+      // Then
+      expect("it is stopped once", driver.chip.control == (UInt32)(kMACMicrocodeRun | kMACOn));
+   }
+}
+
+static void testBarWhileDraining(void)
+{
+   for (int kind = 0; kind < 2; kind++) {
+      // Given
+      OpenBCM43 driver;
+      driver.startTransmit();
+      driver.startReceive();
+      driver.chip.deaf = kind == 1;
+      driver.fPowerTable[58] = 41;
+      fill(driver, 5);
+      // When
+      driver.finish(true);
+      driver.finish(true);
+      driver.handleInterrupt();
+      // Then
+      expect("a report above the limit switches the chip off in the same interrupt", !driver.fWirelessOn && driver.fTransmitBarred && driver.left == 1 &&
+         driver.tornDown == 1 && !strcmp(driver.why, "transmission is off"));
+      expect("no report and no frame is taken after it", driver.fTransmitReports == 1 && driver.fReceived == 0 && driver.handled == 0);
+      expect("no register is touched after the chip is off", driver.chip.touchedOff == 0);
+      expect("the chip could send nothing while it was switched off", !(driver.chip.control & kMACOn) && (kind == 0 || !(driver.chip.control & kMACMicrocodeRun)));
+   }
+}
+
+static void testBarWhileReceiving(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startReceive();
+   driver.chip.deaf = true;
+   driver.fUnmeasuredOFDM = kMaxUnmeasured - 3;
+   // When
+   for (int i = 0; i < 10; i++)
+      driver.receiveOne(true, true);
+   driver.handleInterrupt();
+   // Then
+   expect("reception stops at the frame that bars", driver.handled == 2 && !driver.fWirelessOn && driver.left == 1);
+   expect("and no register is touched after it", driver.chip.touchedOff == 0);
+}
+
+static void testUnmeasuredReports(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   // When
+   for (int i = 0; i < 200; i++)
+      driver.report(true);
+   // Then
+   expect("reports with estimates go on", driver.fTransmitReady && driver.fPowerSamples == 200 && driver.fUnmeasuredCCK == 0);
+   // When
+   driver.chip.samplesCCK = false;
+   for (int i = 0; i < kMaxUnmeasured - 1; i++)
+      driver.report(true);
+   // Then
+   expect("31 reports without an estimate are allowed", driver.fTransmitReady && driver.fUnmeasuredCCK == kMaxUnmeasured - 1);
+   // When
+   driver.report(true);
+   // Then
+   expect("the 32nd switches the chip off", !driver.fWirelessOn && driver.fTransmitBarred && driver.left == 1 && driver.chip.touchedOff == 0);
+
+   // Given
+   OpenBCM43 half;
+   half.startTransmit();
+   half.chip.samplesCCK = false;
+   memset((UInt8 *)half.chip.shared + kSharedTSSICCK, 58, 3);
+   // When
+   for (int i = 0; i < kMaxUnmeasured; i++)
+      half.report(true);
+   // Then
+   expect("one sample of four that stays unset is no estimate", !half.fWirelessOn && half.left == 1);
+}
+
+static void testStrangeReports(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   // When
+   for (int i = 0; i < 100; i++)
+      driver.report(false);
+   // Then
+   expect("reports of unknown frames leave the ring full", driver.fTransmitStrange == 100 && driver.fTransmitQueued == kTransmitFrames);
+}
+
+int main(void)
+{
+   testReceiveRing();
+   testLongReception();
+   testStrayInterrupts();
+   testDMAError();
+   testTransmitErrors();
+   testBar();
+   testBarWhileDraining();
+   testBarWhileReceiving();
+   testUnmeasuredReports();
+   testStrangeReports();
+   printf("%d checks, %d failures\n", sChecks, sFailures);
+   return sFailures != 0;
+}

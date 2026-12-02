@@ -54,9 +54,9 @@
 <rect x="485" y="398" width="85" height="50" rx="4" fill="#4a7fd9" fill-opacity="0.28" stroke="#8a8a8a" stroke-width="1.5"/>
 <text x="527.5" y="419.0" text-anchor="middle" font-size="12.5">FireWire</text>
 <text x="527.5" y="436.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">OpenFWOHCI</text>
-<rect x="580" y="398" width="145" height="50" rx="4" fill="#d9534f" fill-opacity="0.20" stroke="#8a8a8a" stroke-width="1.5" stroke-dasharray="5 3"/>
+<rect x="580" y="398" width="145" height="50" rx="4" fill="#4a7fd9" fill-opacity="0.28" stroke="#8a8a8a" stroke-width="1.5"/>
 <text x="652.5" y="419.0" text-anchor="middle" font-size="12.5">AirPort</text>
-<text x="652.5" y="436.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">AppleAirPortBrcm4311</text>
+<text x="652.5" y="436.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">OpenBCM43</text>
 <rect x="35" y="490" width="255" height="50" rx="4" fill="#4a7fd9" fill-opacity="0.28" stroke="#8a8a8a" stroke-width="1.5"/>
 <text x="162.5" y="511.0" text-anchor="middle" font-size="12.5">SMU: clock, power, fans</text>
 <text x="162.5" y="528.0" text-anchor="middle" font-size="11" font-family="Menlo, Consolas, monospace">OpenSMU</text>

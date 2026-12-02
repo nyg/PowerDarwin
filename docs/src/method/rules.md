@@ -16,13 +16,15 @@ Building Darwin 9 means building some four hundred projects that Apple never bui
 
 ### Rule 1: Apple's release, as published
 
-> Projects and versions are those of darwinbuild's `9L30` build list (`manifest/9L30.tsv`). Sources are fetched as Apple published them, checked by their SHA-256 (`manifest/9L30.sha256`), and never edited in place. A project changes version only to take Apple's own fix from a later release, or, when Apple never published 9L30's version, to build the nearest one it did publish.
+> Projects and versions are those of darwinbuild's `9L30` build list (`manifest/9L30.tsv`), plus open firmware, with its assembler, for a device whose own is closed. Sources are fetched as published, checked by their SHA-256 (`manifest/9L30.sha256`), and never edited in place. A project changes version only to take Apple's own fix from a later release, or, when Apple never published 9L30's version, to build the nearest one it did publish.
 
 Every comparison in the project rests on this rule. Leopard's own binaries are the reference: when our build of a project imports and exports the same symbols as Apple's binary of the same version, and its code has the same size, the build is as Apple made it. If the versions differed, every difference could come from the version, and the comparison would prove nothing. Projects also build against each other's headers, so a library at another version could change an interface that the other 385 projects expect.
 
 The hash lets anyone check that a source is the one Apple published, byte for byte. Keeping the source untouched means that every change the project makes is somewhere else, in a patch file, where it can be read on its own with its reason ([Leopard 9L30](sources-and-roots.md) shows how the patches are applied when a source is staged, and where the 14 projects with no tag on Apple's GitHub come from).
 
 The rule allows two moves. One is taking Apple's own later fix, as rule 2 describes, which is usually a few functions of a later release rather than the whole later version. The other is for a version Apple never published: Leopard's versions of the ATA disk driver and the SCSI family are missing, so Panther's, the nearest published, stand in for them ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), [D85](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d85)), and CarbonHeaders 18.1, from Apple's GitHub, gives the headers the build list's CarbonHeaders lacks ([D73](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d73), [D111](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d111)). configd_plugins 91 was never published either, so its plug-ins are built from configd 212.2's source ([D58](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d58)). Panther's two drivers are deviations of the kind `closed-replacement`, and closed parts of Leopard as far as the project is concerned.
+
+The firmware clause has one use, the iMac G5's Wi-Fi chip. The chip runs a program of its own that its driver loads, Broadcom's is closed, and no Apple source exists to build in its place, so OpenFWWF is assembled from its source by an assembler that is built from its own ([D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130), [Step 15](../steps/step-15-wifi.md)). The firmware runs on the chip's processor, not on the Mac's, and the assembler stays off the image.
 
 ### Rule 2: the smallest fix, in this order
 
@@ -96,13 +98,14 @@ The rules are checked by the scripts and by comparisons, not by trust.
 
 ## How the rules changed
 
-The rules have changed five times, each time to say more exactly what was already done. Their numbers here are today's.
+The rules have changed six times, the first five to say more exactly what was already done. Their numbers here are today's.
 
 - Rule 3 gained `replacements/` in commit `133c877`, on 19 November, when the first stubs for closed libraries were written: the sandbox library's ([D13](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d13)) and, soon after, the quarantine library's ([D15](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d15)).
 - Rule 1, then a rule of its own on sources, gained a clause in commit `2867afc`, the same day, once the search for IOATABlockStorage 200.1.8 and IOSCSIArchitectureModelFamily 200.3.6 had found that neither was ever published.
 - Rule 5 first read: "The final image contains no Apple binary: darwinbuild's Roots and the host's SDK only bootstrap the first build." Commit `4ac9c86`, on 21 November, widened it to every prebuilt binary a source carries and named the closed tools that may run the build.
 - On 22 November, in commit `abd1898`, the six rules became five: the rule on versions and the rule on sources merged into rule 1, which now also lets a project Apple never published at 9L30's version be built at the nearest version it did publish.
 - Later that day, in commit `80e5289`, rule 2 gained its sentence on missing closed parts, and rule 3 the one on the files that `make-test-image` writes or edits.
+- On 1 December, rule 1 admitted open firmware from outside Apple's release, for the iMac G5's Wi-Fi chip ([Step 15](../steps/step-15-wifi.md)).
 
 Rule 5 applies to the image a step is proved with, and the early test images did not meet it. The first boot in QEMU, on 19 November, used Leopard's BootX and Leopard's drivers with our kernel and userland, and our drivers replaced Leopard's one project at a time. The twelfth boot test, the next day, was the first whose every file came from our builds or the script; that is what Step 1 asks.
 
