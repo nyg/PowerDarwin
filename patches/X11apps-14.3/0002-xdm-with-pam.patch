@@ -1,4 +1,4 @@
-PowerDarwin D139, 2026-12-03: changes to X11apps 14.3, under the licence of the files changed.
+PowerDarwin D140, 2026-12-03: changes to X11apps 14.3, under the licence of the files changed.
 --- a/xdm/xdm-X11R7.2-1.1.3/dm.h
 +++ b/xdm/xdm-X11R7.2-1.1.3/dm.h
 @@ -107,7 +107,7 @@
