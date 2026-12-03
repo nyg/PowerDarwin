@@ -307,3 +307,6 @@ firmware openfwwf 5.2
 build X11proto
 build X11misc
 build X11libs
+build X11server
+build X11apps
+build X11fonts
