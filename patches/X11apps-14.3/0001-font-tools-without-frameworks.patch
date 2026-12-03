@@ -1,0 +1,10 @@
+PowerDarwin D138, 2026-12-03: changes to X11apps 14.3, under the licence of the files changed.
+--- a/mkfontscale/conf_flags
++++ b/mkfontscale/conf_flags
+@@ -1 +1 @@
+-LDFLAGS="-L/usr/X11/lib -lfreetype -lz -Xlinker -framework -Xlinker CoreServices -Xlinker -framework -Xlinker ApplicationServices"
++LDFLAGS="-L/usr/X11/lib -lfreetype -lz"
+--- a/fonttosfnt/conf_flags
++++ b/fonttosfnt/conf_flags
+@@ -1 +0,0 @@
+-LDFLAGS="-Xlinker -framework -Xlinker CoreServices -Xlinker -framework -Xlinker ApplicationServices"
