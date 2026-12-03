@@ -47,13 +47,13 @@ block-beta
 |---|---|---|---|
 | AppleSMU 1.2.1d1 | drives the iMac's SMU: clock, restart and power-off, `IOPMU`, nubs for fans and sensors, sleep | without a stand-in: a clock from 1970 after a 30-second wait, no restart or power-off, loud fans, a 60-second wait for the network | OpenSMU ([D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81)); no sleep, no nubs |
 | `IOPlatformPluginFamily` with `PowerMac12_1_PlatformPlugin`, `SMU_Neo2_PlatformPlugin` and `PowerMac12_1_ThermalProfile`, 3.4.0 | runs the fans from a thermal profile | the SMU's firmware runs the fans, loudly | OpenSMU's zones, around the targets of Tiger's published plug-in, AppleMacRISC4PE 186.3.1 ([OpenSMU](opensmu.md)) |
-| ApplePMU | the PMU of QEMU's `mac99` and of many G4 Macs: clock, restart, power-off, sleep, ADB, battery and lid | without a stand-in, in QEMU: the clock starts at 1970, `reboot` stops at `MACH Reboot`, and configd waits 60 seconds | OpenPMU ([D118](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d118), [Step 11](../steps/step-11-pmu.md)); no sleep, no PMU interrupts |
+| ApplePMU | the PMU of QEMU's `mac99` and of many G4 Macs: clock, restart, power-off, sleep, ADB, battery and lid | without a stand-in, in QEMU: the clock starts at 1970, `reboot` stops at `MACH Reboot`, and configd waits 60 seconds | OpenPMU ([D118](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d118), [OpenPMU](../system/openpmu.md)); no sleep, no PMU interrupts |
 | IOATABlockStorage 200.1.8, never published | the driver of ATA and SATA disks | little: Panther's driver class is `IOATABlockStorageDriver`, where Apple's is `AppleATADiskDriver`, and the kernel notes `Extension "com.apple.iokit.IOATABlockStorage" has no explicit kernel dependency; using version 6.0.` | Panther's 130.3.1 ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40)) |
 | IOSCSIArchitectureModelFamily 200.3.6, with its three plug-ins, never published | turns SCSI devices into disks and optical drives: CDs, DVDs, USB disks | without a stand-in, no CD or USB disk; with Panther's, no Blu-ray | Panther's 139.0.2 ([D85](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d85), [D86](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d86)) |
-| `udf.kext` 2.0.2, with `udf.fs`, `mount_udf` and `newfs_udf` | mounts UDF, the file system of DVDs and Blu-ray discs; `newfs_udf` makes UDF volumes | a disc with only a UDF volume is not mounted, and DiskArbitration ejects it; a bridge disc mounts through its ISO 9660 volume | none ([Step 9](../steps/step-9-disks-and-devices.md)) |
+| `udf.kext` 2.0.2, with `udf.fs`, `mount_udf` and `newfs_udf` | mounts UDF, the file system of DVDs and Blu-ray discs; `newfs_udf` makes UDF volumes | a disc with only a UDF volume is not mounted, and DiskArbitration ejects it; a bridge disc mounts through its ISO 9660 volume | none ([Disks, CDs and file systems](../system/disks.md)) |
 | `AppleFWOHCI` | the FireWire controller's driver, a plug-in of IOFireWireFamily that no published source holds | no FireWire device appears | OpenFWOHCI ([D119](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d119)), with no isochronous DMA; no FireWire device tested yet |
 | `IOFWSimplePhysicalAddressSpace`, in IOFireWireFamily 344.4.0 and later | the physical address space that SBP-2 keeps its commands in; the published source file holds only a copyright line | IOFireWireFamily does not load | ours, in a patch ([D120](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d120)) |
-| `ATIRadeon9700`, and the ATI display drivers in `IONDRVSupport` | the GPU's acceleration and power management | the screen comes from the firmware's display driver; our OpenRadeonPM sets the GPU's clock gating and its link's L0s state, which keeps the GPU and the north bridge cooler at idle than under Leopard ([Step 13](../steps/step-13-gpu-idle-heat.md)) | OpenRadeonPM ([D117](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d117)) |
+| `ATIRadeon9700`, and the ATI display drivers in `IONDRVSupport` | the GPU's acceleration and power management | the screen comes from the firmware's display driver; our OpenRadeonPM sets the GPU's clock gating and its link's L0s state, which keeps the GPU and the north bridge cooler at idle than under Leopard ([Heat](../system/heat.md)) | OpenRadeonPM ([D117](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d117)) |
 | `IO80211Family` with `AppleAirPortBrcm4311`, and the firmware it loads into the chip | AirPort | without a stand-in, no Wi-Fi: the network is Ethernet | OpenBCM43 and OpenFWWF ([D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130)), with WPA2 and a pre-shared key only ([OpenBCM43](openbcm43.md)) |
 | `IOBluetoothFamily`, with its plug-ins and `IOBluetoothHIDDriver` | Bluetooth | no pairing, and no profile but HID: the module stays in its HID mode, in which it acts as a USB keyboard and mouse, so a keyboard paired under Leopard types at the console ([Bluetooth](bluetooth.md)) | none; our `IOUSBFamily` and `IOHIDFamily` drive the module in HID mode |
 | `IOHDIXController` | the driver of disk images | no disk-image driver | none |
@@ -62,7 +62,7 @@ block-beta
 | `AppleOnyxAudio`, published as a stub | AppleOnboardAudio's plug-in for the iMac's PCM3052 codec | without a stand-in, no codec and no sound | OpenOnyx ([D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94)) |
 | AppleDBDMAAudio's DSP, published as empty sources | processing of the sound stream | the DSP does not run | none |
 
-[hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md) also lists `AppleOnboardDisplay`, `AppleIRController` and `IOI2CPulsar` as closed. No step has needed them.
+[hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md) also lists `AppleOnboardDisplay`, `AppleIRController` and `IOI2CPulsar` as closed. Nothing on the image needs them.
 
 ## Frameworks and libraries
 
@@ -90,7 +90,7 @@ block-beta
 
 | Component | What it does on Leopard | Cost on the image | Stand-in |
 |---|---|---|---|
-| loginwindow | the graphical login; registers the console user | no graphical login; DiskArbitration waits for a console user before mounting removable disks | getty's `login:` prompt ([Step 2](../steps/step-2-console-login.md)); `AutomountDisksWithoutUserLogin`, as on Apple's servers ([Step 9](../steps/step-9-disks-and-devices.md)) |
+| loginwindow | the graphical login; registers the console user | no graphical login; DiskArbitration waits for a console user before mounting removable disks | getty's `login:` prompt ([Logins, accounts and passwords](../system/accounts.md)); `AutomountDisksWithoutUserLogin`, as on Apple's servers ([Disks, CDs and file systems](../system/disks.md)) |
 | WindowServer, the Finder and the applications | the graphical system | none of it | none |
 | The Sharing preference pane | writes the SMB server's preferences file, from which Samba's `synchronize-preferences` turns file sharing on or off | without a stand-in, smbd is unloaded a minute after boot | `make-test-image` removes the preference job, enables `smbd.plist` and writes `smb.conf` ([D113](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d113)) |
 | `dsymutil`, Xcode's | collects a program's debugging information into a `.dSYM` bundle; gcc runs it after a one-step `-g` build | no `.dSYM` bundles; a two-step build keeps its debugging information in its object files | a script that exits 0 on the image ([D112](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d112)), a wrapper in the build environment ([D7](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d7)) |
@@ -109,7 +109,7 @@ Rule 5 lets closed tools run the build, as long as nothing of theirs reaches the
 |---|---|
 | Leopard 10.5.8 on the build machine | runs darwinbuild, `hdiutil` and `kextload -n`, and is the reference against which our binaries are compared |
 | Xcode 3.1.4 | `xcodebuild` and its helpers, such as `copyplist`; `dsymutil`, wrapped ([D7](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d7)) |
-| darwinbuild's Roots | Apple's binaries of each project, which fill the BuildRoots until our builds replace them ([D3](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d3)); the release's compilers among them (rule 4), until Step 10 built ours |
+| darwinbuild's Roots | Apple's binaries of each project, which fill the BuildRoots until our builds replace them ([D3](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d3)); the release's compilers among them (rule 4), for the builds before ours in the build order |
 | Xcode's `MacOSX10.5.sdk` | headers and link stubs of what was never published: the SCSI family's headers ([D36](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d36)), CoreAudio's ([D89](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d89)) |
 | The 9G55 CarbonHeaders Root | CarbonCore's headers, for compiling only ([D10](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d10)) |
 | The build machine's Ruby 1.8.6 and Python 2.5.1 | Xcode's `copyplist` and a script of Kerberos ([D24](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d24), [D64](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d64)) |
@@ -127,11 +127,11 @@ On the iMac G5, the image is a Unix system with no graphical system: it boots, m
 - DTrace, Python's Mac modules, `.dSYM` bundles, and file sharing switched on from a preference pane;
 - on a PMU Mac, sleep, the ADB keyboard, the battery and the lid, through ApplePMU.
 
-Some of these could come back as open parts, on the model of OpenSMU, OpenOnyx, OpenPMU, OpenRadeonPM, OpenFWOHCI and OpenBCM43, such as a UDF file system from FreeBSD's. [What's next](../steps/whats-next.md) says what each would take. The graphical system is not part of Darwin at all ([What Darwin is](../background/what-darwin-is.md)).
+Some of these could come back as open parts, on the model of OpenSMU, OpenOnyx, OpenPMU, OpenRadeonPM, OpenFWOHCI and OpenBCM43, such as a UDF file system from FreeBSD's. [What does not work yet](not-yet.md) says what each would take. The graphical system is not part of Darwin at all ([What Darwin is](../background/what-darwin-is.md)).
 
 ## Where to look
 
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): every driver of the iMac G5, open and closed.
 - [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md): the `closed-replacement` and `closed-dependency` rows.
 - [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md): rule 5, and "Supported hardware", whose machine pages in `hardware/` list the drivers with no published source.
-- [What Darwin is](../background/what-darwin-is.md), for the layers; [The rules](../method/rules.md), for rule 5; [Kinds of deviation](kinds-of-deviation.md), for the causes behind the rows; [What's next](../steps/whats-next.md), for what could be opened.
+- [What Darwin is](../background/what-darwin-is.md), for the layers; [The rules](../method/rules.md), for rule 5; [Kinds of deviation](kinds-of-deviation.md), for the causes behind the rows; [What does not work yet](not-yet.md), for what could be opened.

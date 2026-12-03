@@ -93,15 +93,15 @@ Drivers come in kexts, kernel extensions: bundles that hold the driver's code an
 
 ### The platform expert
 
-The platform expert is the small part of xnu, with a platform driver for each family of Macs, that knows how a given model is built: how its interrupts are wired, how it reads its clock, how it restarts and switches off. [PowerPC Macs](powerpc-macs.md) describes the platform drivers. On an iMac G5 (`PowerMac12,1`), the project's reference machine, the clock and the power go through the SMU, its power controller ([PowerPC Macs](powerpc-macs.md#power-controllers-the-pmu-and-the-smu)), and [Step 5](../steps/step-5-clock-and-power.md) shows the hooks that the SMU's driver fills in.
+The platform expert is the small part of xnu, with a platform driver for each family of Macs, that knows how a given model is built: how its interrupts are wired, how it reads its clock, how it restarts and switches off. [PowerPC Macs](powerpc-macs.md) describes the platform drivers. On an iMac G5 (`PowerMac12,1`), the project's reference machine, the clock and the power go through the SMU, its power controller ([PowerPC Macs](powerpc-macs.md#power-controllers-the-pmu-and-the-smu)), and [The clock, restart and power-off](../system/clock-and-power.md) shows the hooks that the SMU's driver fills in.
 
 ## Above the kernel
 
 ### libSystem and dyld
 
-Every Darwin program links one system library, `/usr/lib/libSystem.B.dylib`: the C library, the maths library, the system calls, threads, name lookup and more, in one file. It is made of more than a dozen projects, linked together by the Libsystem project: Libc, Libm, Libinfo (users, groups, host names), Libsyscall (the system-call stubs, from xnu), libdyld, libnotify, copyfile, CommonCrypto, and others ([Step 1, part 1](../steps/step-1-kernel-and-userland.md)).
+Every Darwin program links one system library, `/usr/lib/libSystem.B.dylib`: the C library, the maths library, the system calls, threads, name lookup and more, in one file. It is made of more than a dozen projects, linked together by the Libsystem project: Libc, Libm, Libinfo (users, groups, host names), Libsyscall (the system-call stubs, from xnu), libdyld, libnotify, copyfile, CommonCrypto, and others ([libSystem, dyld and CoreFoundation](../system/libsystem.md)).
 
-dyld, `/usr/lib/dyld`, is the dynamic linker: the kernel starts it with each program, and it loads the program's libraries, libSystem first, and binds their symbols before `main` runs. On Leopard it also keeps a shared cache of the most used libraries, made by `update_dyld_shared_cache` ([Step 4](../steps/step-4-everyday-commands.md)).
+dyld, `/usr/lib/dyld`, is the dynamic linker: the kernel starts it with each program, and it loads the program's libraries, libSystem first, and binds their symbols before `main` runs. On Leopard it also keeps a shared cache of the most used libraries, made by `update_dyld_shared_cache` ([libSystem, dyld and CoreFoundation](../system/libsystem.md)).
 
 ### launchd and the daemons
 
@@ -117,7 +117,7 @@ Mac OS X's libraries are frameworks: bundles in `/System/Library/Frameworks` tha
 
 - CoreFoundation, Apple's C library of strings, arrays, dictionaries, property lists and run loops, which much of the userland uses. Darwin gets the open part of it, CF-Lite, from the CF project; Leopard's own CoreFoundation has more, and is closed.
 - IOKit.framework, from the IOKitUser project, through which programs reach the IORegistry and drivers.
-- Security, the framework of keychains, certificates and authorisation, 28 of whose 32 projects are built ([Step 3, part 1](../steps/step-3-security-and-daemons.md)).
+- Security, the framework of keychains, certificates and authorisation, 28 of whose 32 projects are built ([Security and login sessions](../system/security.md)).
 - SystemConfiguration, configd's library; DiskArbitration; DirectoryService's framework; Kerberos; OpenSSL; and others.
 
 ## What Apple kept closed
@@ -128,7 +128,7 @@ Apple publishes only part of Mac OS X. What it keeps closed, it ships as binarie
 
 None of Mac OS X's graphical system is in Darwin: not WindowServer, which draws the screen; not Quartz, its drawing engine; not Aqua, its look; not Cocoa (Foundation and AppKit), Carbon, or the applications built on them, from the Finder to loginwindow, the graphical login. Nor is CoreAudio, through which Leopard plays sound. The full CoreFoundation, too, is closed: CF-Lite lacks, for example, `CFNotificationCenter`, which sends notifications between processes.
 
-So the image has no graphical login, and its console login is getty's `login:` prompt instead of loginwindow ([Step 2](../steps/step-2-console-login.md)). It plays and records sound through its own small command, `openplay`, since CoreAudio and Leopard's `afplay` are closed ([D95](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d95)).
+So the image has no graphical login, and its console login is getty's `login:` prompt instead of loginwindow ([Logins, accounts and passwords](../system/accounts.md)). It plays and records sound through its own small command, `openplay`, since CoreAudio and Leopard's `afplay` are closed ([D95](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d95)).
 
 ### Pieces of open projects
 

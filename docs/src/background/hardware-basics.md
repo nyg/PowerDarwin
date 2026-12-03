@@ -103,7 +103,7 @@ Programs run in user mode. To open a file or send a packet, a program makes a sy
 
 Drivers, on Darwin, run in kernel mode, inside the kernel's address space. A mistake in a driver is therefore a mistake in the kernel, and usually a kernel panic.
 
-Where Darwin uses this: [What Darwin is](what-darwin-is.md) for xnu's split into Mach and BSD; [Step 1, part 1](../steps/step-1-kernel-and-userland.md) for the kernel and libSystem, the library through which every program makes its system calls.
+Where Darwin uses this: [What Darwin is](what-darwin-is.md) for xnu's split into Mach and BSD; [Booting](../system/booting.md) for the kernel, and [libSystem, dyld and CoreFoundation](../system/libsystem.md) for libSystem, the library through which every program makes its system calls.
 
 ## How software talks to hardware
 
@@ -150,7 +150,7 @@ In IOKit, Darwin's driver framework, the kernel's handler does almost nothing it
 
 Not every device has an interrupt, and not every wait is worth one. Polling is the other way: the driver reads a status again and again until it changes, usually with a short pause between reads. It is simple and costs the processor time, so drivers poll only for short waits or where no interrupt exists.
 
-OpenSMU, the project's driver for the iMac's SMU, the small processor that keeps its clock and switches its power ([PowerPC Macs](powerpc-macs.md#power-controllers-the-pmu-and-the-smu)), polls: after it rings the SMU's doorbell, a GPIO line that tells the SMU a command waits ([GPIO](#gpio), below), it asks every 100 microseconds whether the reply is there, for at most 2 seconds ([Step 5](../steps/step-5-clock-and-power.md)).
+OpenSMU, the project's driver for the iMac's SMU, the small processor that keeps its clock and switches its power ([PowerPC Macs](powerpc-macs.md#power-controllers-the-pmu-and-the-smu)), polls: after it rings the SMU's doorbell, a GPIO line that tells the SMU a command waits ([GPIO](#gpio), below), it asks every 100 microseconds whether the reply is there, for at most 2 seconds ([OpenSMU](../synthesis/opensmu.md)).
 
 ### DMA
 
@@ -176,7 +176,7 @@ The project met this in OpenSMU ([D81](https://github.com/nyg/PowerDarwin/blob/m
 5. flushes the page again, so the processor reads the SMU's reply and not its own old copy;
 6. checks that the reply's first byte is the command with every bit inverted.
 
-That is DMA, a physical address, cache flushes and polling in one short function, with the 4 GB line checked once at start. [Step 5](../steps/step-5-clock-and-power.md) tells the story in full, and [OpenSMU](../synthesis/opensmu.md) describes the protocol.
+That is DMA, a physical address, cache flushes and polling in one short function, with the 4 GB line checked once at start. [OpenSMU](../synthesis/opensmu.md) describes the protocol in full.
 
 ### The IOMMU
 
@@ -184,7 +184,7 @@ An IOMMU does for devices what the MMU does for the processor: it translates the
 
 The iMac's U4 holds one, the DART. Its driver, AppleDART, part of the AppleMacRiscPCI project, logs `DART enabled` when it turns it on at boot, as our build of it does on the iMac. In IOKit's terms the DART is a mapper, through which drivers get the addresses they hand their devices. QEMU's `mac99` has none.
 
-Where Darwin uses this: [Step 5](../steps/step-5-clock-and-power.md) and [OpenSMU](../synthesis/opensmu.md) for DMA, flushes and polling; [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) for D39, the register offsets of the U4 that AppleMacRISC4PE uses and the headers of its release lack.
+Where Darwin uses this: [OpenSMU](../synthesis/opensmu.md) for DMA, flushes and polling; [Drivers](../system/drivers.md) for D39, the register offsets of the U4 that AppleMacRISC4PE uses and the headers of its release lack.
 
 ## Buses
 
@@ -204,7 +204,7 @@ HyperTransport is a fast point-to-point link between chips, which software sees 
 
 I²C is a slow bus of two wires, a clock and a data line, which joins small chips to a controller: temperature sensors, the chip that sets the clock speed, an audio codec. Each chip on the bus has an address of 7 bits, and the controller reads or writes a few bytes at a time to the chip at an address. It is far too slow for data, and just right for a sensor read every few seconds.
 
-On the iMac, the U4 has an I²C controller with four sensors on one of its buses: two LM75s and two MAX6690s, which measure the disk, the optical drive, the graphics chip and the north bridge. They appear as `temp-monitor@90`, `@92`, `@98` and `@9c`, where the number is each chip's address on the bus, written in its 8-bit form. OpenSMU reads them to drive the fans ([Step 7](../steps/step-7-fans.md)).
+On the iMac, the U4 has an I²C controller with four sensors on one of its buses: two LM75s and two MAX6690s, which measure the disk, the optical drive, the graphics chip and the north bridge. They appear as `temp-monitor@90`, `@92`, `@98` and `@9c`, where the number is each chip's address on the bus, written in its 8-bit form. OpenSMU reads them to drive the fans ([Heat](../system/heat.md)).
 
 ### USB
 
@@ -218,7 +218,7 @@ ATA, also called IDE, is the older disk interface: a parallel cable with up to t
 
 GPIO, general-purpose input and output, is the simplest connection there is: one wire that a driver can set high or low, or read. Chips use GPIO lines for anything that needs one bit: a reset, a mute, whether headphones are plugged in. The iMac's K2 has a dozen in use, each named in the device tree: `smu-doorbell`, by which OpenSMU rings the SMU, `lineout-detect`, `amp-mute`, `hw-reset`.
 
-Where Darwin uses this: [PowerPC Macs](powerpc-macs.md) for the buses of each machine; [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) for the PCI, HyperTransport, SATA and ATA drivers; [Step 7](../steps/step-7-fans.md) for I²C; [Step 9](../steps/step-9-disks-and-devices.md) for USB disks.
+Where Darwin uses this: [PowerPC Macs](powerpc-macs.md) for the buses of each machine; [Drivers](../system/drivers.md) for the PCI, HyperTransport, SATA and ATA drivers; [Heat](../system/heat.md) for I²C; [Disks, CDs and file systems](../system/disks.md) for USB disks.
 
 ## Drivers
 
@@ -270,9 +270,9 @@ flowchart BT
 
 Below the SATA controller, three more layers reach it: the platform driver, AppleMacRISC4PE, then the HyperTransport bridge, AppleMacRiscHT, then a PCI-to-PCI bridge, IOPCI2PCIBridge. When Leopard boots, its kernel logs the whole path, from the platform driver to the partition, in one line that starts `Got boot device = IOService:/MacRISC4PE/ht@0,f2000000/AppleMacRiscHT/pci@3/IOPCI2PCIBridge/k2-sata-root@C/AppleK2SATARoot/k2-sata@0/AppleK2SATA/ATADeviceNub@0/`. Each name in it is a nub or a driver, alternately.
 
-The layers are separate kexts, and on the image they come from separate projects: IOATAFamily, IOStorageFamily and the rest. That is why a missing piece anywhere stops the whole boot. In the fourth boot test in QEMU, the image lacked the plug-ins that Apple's `IOATAFamily.kext` carries, IOATABlockStorage among them, and the kernel stopped at `Still waiting for root device`. In QEMU and on the iMac, the layer that turns ATA commands into blocks is Panther's IOATABlockStorageDriver, since Leopard's was never published ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40)).
+The layers are separate kexts, and on the image they come from separate projects: IOATAFamily, IOStorageFamily and the rest. That is why a missing piece anywhere stops the whole boot: without the plug-ins that Apple's `IOATAFamily.kext` carries, IOATABlockStorage among them, the kernel stops at `Still waiting for root device`. In QEMU and on the iMac, the layer that turns ATA commands into blocks is Panther's IOATABlockStorageDriver, since Leopard's was never published ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40)).
 
-Where Darwin uses this: [The boot chain](boot-chain.md) for how matching finds the root disk at boot; [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) for the drivers of this stack, built one by one.
+Where Darwin uses this: [The boot chain](boot-chain.md) for how matching finds the root disk at boot; [Drivers](../system/drivers.md) for the drivers of this stack, built one by one.
 
 ## Byte order and word size
 
@@ -296,7 +296,7 @@ A 32-bit processor works on 32-bit numbers and addresses, so a program can reach
 
 Leopard's kernel on PowerPC is a 32-bit program even on a G5, and so is ours: its version string ends in `RELEASE_PPC`. Programs can be 64-bit on a G5, and libSystem, Darwin's C library, is built for both. A Mach-O file can hold several builds of the same program for different processors, one slice each, in one fat binary. Until [D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115), the image's `libSystem.B.dylib` had four slices, `ppc7400 ppc64 i386 x86_64`, and its `mach_kernel` two, `i386 ppc`; D115 keeps only the PowerPC ones. [PowerPC Macs](powerpc-macs.md) explains the PowerPC slices.
 
-Where Darwin uses this: [PowerPC Macs](powerpc-macs.md) for the slices; [darwinbuild](../method/darwinbuild.md) for `RC_ARCHS` and how fat binaries are built; [Step 5](../steps/step-5-clock-and-power.md) for a 32-bit `long` that overflowed in 1972.
+Where Darwin uses this: [PowerPC Macs](powerpc-macs.md) for the slices; [darwinbuild](../method/darwinbuild.md) for `RC_ARCHS` and how fat binaries are built; [OpenSMU](../synthesis/opensmu.md) for a 32-bit `long` that overflowed in 1972.
 
 ## The device tree
 
@@ -335,7 +335,7 @@ flowchart TB
 
 [PowerPC Macs](powerpc-macs.md) shows more of it, down to the disk and the K2's controllers.
 
-The tree describes more than devices. The `smu` node, for example, names the platform functions by which another driver reaches the SMU: `platform-doorbell-buff`, `platform-doorbell-req` and `platform-doorbell-ack`, each performed by the driver of another chip ([Step 5](../steps/step-5-clock-and-power.md)). The `/chosen` node holds what the boot loader chose, such as the boot path, and the `/options` node the NVRAM settings such as `boot-args`.
+The tree describes more than devices. The `smu` node, for example, names the platform functions by which another driver reaches the SMU: `platform-doorbell-buff`, `platform-doorbell-req` and `platform-doorbell-ack`, each performed by the driver of another chip ([OpenSMU](../synthesis/opensmu.md)). The `/chosen` node holds what the boot loader chose, such as the boot path, and the `/options` node the NVRAM settings such as `boot-args`.
 
 ### From the device tree to IOKit
 
@@ -343,21 +343,21 @@ BootX copies the device tree into memory as one flat block and passes its addres
 
 On a running system, `ioreg -p IODeviceTree` prints the tree as IOKit received it, and `ioreg -l` the whole registry, drivers included. The excerpt above is from the iMac under Leopard; QEMU's tree, built by OpenBIOS, is far smaller.
 
-Where Darwin uses this: [PowerPC Macs](powerpc-macs.md) for the trees of the two machines; [The boot chain](boot-chain.md) for Open Firmware's prompt, NVRAM and the device paths it boots from; [Step 5](../steps/step-5-clock-and-power.md) for platform functions and phandles.
+Where Darwin uses this: [PowerPC Macs](powerpc-macs.md) for the trees of the two machines; [The boot chain](boot-chain.md) for Open Firmware's prompt, NVRAM and the device paths it boots from; [OpenSMU](../synthesis/opensmu.md) for platform functions and phandles.
 
 ## Where each idea is used
 
 | Idea | Where Darwin uses it |
 |---|---|
 | reset vector, firmware, boot loader | [the boot chain](boot-chain.md) |
-| MMU, kernel and user mode | [What Darwin is](what-darwin-is.md), [Step 1, part 1](../steps/step-1-kernel-and-userland.md) |
-| registers, interrupts | [PowerPC Macs](powerpc-macs.md), [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) |
-| polling, DMA, cache flushes | [Step 5](../steps/step-5-clock-and-power.md), [OpenSMU](../synthesis/opensmu.md) |
+| MMU, kernel and user mode | [What Darwin is](what-darwin-is.md), [libSystem, dyld and CoreFoundation](../system/libsystem.md) |
+| registers, interrupts | [PowerPC Macs](powerpc-macs.md), [Drivers](../system/drivers.md) |
+| polling, DMA, cache flushes | [OpenSMU](../synthesis/opensmu.md) |
 | IOMMU | [PowerPC Macs](powerpc-macs.md) |
-| PCI, HyperTransport, SATA, ATA | [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) |
-| I²C, GPIO | [Step 5](../steps/step-5-clock-and-power.md), [Step 7](../steps/step-7-fans.md) |
-| USB | [Step 1, part 2](../steps/step-1-drivers-and-bootx.md), [Step 9](../steps/step-9-disks-and-devices.md) |
-| drivers, matching, stacks | [the boot chain](boot-chain.md), [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) |
+| PCI, HyperTransport, SATA, ATA | [Drivers](../system/drivers.md) |
+| I²C, GPIO | [OpenSMU](../synthesis/opensmu.md), [Heat](../system/heat.md) |
+| USB | [Drivers](../system/drivers.md), [Disks, CDs and file systems](../system/disks.md) |
+| drivers, matching, stacks | [the boot chain](boot-chain.md), [Drivers](../system/drivers.md) |
 | byte order, word size, fat binaries | [PowerPC Macs](powerpc-macs.md), [darwinbuild](../method/darwinbuild.md) |
 | device tree | [PowerPC Macs](powerpc-macs.md), [the boot chain](boot-chain.md) |
 
@@ -365,7 +365,7 @@ Where Darwin uses this: [PowerPC Macs](powerpc-macs.md) for the trees of the two
 
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md), the drivers an iMac G5 loads, and [reference/imacg5/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/kextstat.txt), Leopard's list of them.
 - [reference/imacg5/boot-kernel-log.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/boot-kernel-log.txt), Leopard's kernel log on the iMac, with the boot device's path.
-- [reference/qemu-userland-test/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/kextstat.txt), the drivers, all Leopard's, that QEMU's `mac99` loaded in the third boot test.
+- [reference/qemu-userland-test/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/kextstat.txt), the drivers that QEMU's `mac99` loads from a driver cache of Leopard's kexts.
 - [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81) and [replacements/OpenSMU/OpenSMU.cpp](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/OpenSMU.cpp), the worked example of DMA, cache flushes and polling.
 - [D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), Panther's IOATABlockStorage in the root-disk stack.
 - In AppleMacRISC4PE 204.0.9 and AppleMacRISC2PE 187.0.5: the personalities in each project's `project.pbxproj`.

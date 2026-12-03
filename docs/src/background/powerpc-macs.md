@@ -34,7 +34,7 @@ Every Mac that Leopard runs on has a small processor of its own on the logic boa
 - switch the power on when the power button is pressed, and off or off and on again when the kernel asks;
 - on many models, read temperature sensors and drive the fans.
 
-There are two kinds. G4 Macs and the first G5s have a PMU, a power management unit; the later G5s have an SMU, a system management unit, its successor. [Step 5](../steps/step-5-clock-and-power.md) explains how the kernel uses either to read the clock and switch off.
+There are two kinds. G4 Macs and the first G5s have a PMU, a power management unit; the later G5s have an SMU, a system management unit, its successor. [The clock, restart and power-off](../system/clock-and-power.md) explains how the kernel uses either to read the clock and switch off.
 
 ### Which Mac has which
 
@@ -54,11 +54,11 @@ The Mac names in the G5 rows are Linux's, from its Kconfig and the table of mode
 
 ### Why the controller decides the closed driver
 
-Leopard drives the PMU with ApplePMU and the SMU with AppleSMU, and Apple published the source of neither. Both are closed. The project's rule 5 keeps every Apple binary off the image, so a Darwin 9 built from source has no driver for either chip. On every PowerPC Mac, that means no clock at boot, and a kernel that cannot restart or switch the machine off: `RTC did not show up` and `MACH Reboot`, as [Step 5](../steps/step-5-clock-and-power.md) shows.
+Leopard drives the PMU with ApplePMU and the SMU with AppleSMU, and Apple published the source of neither. Both are closed. The project's rule 5 keeps every Apple binary off the image, so a Darwin 9 built from source has no driver for either chip. On every PowerPC Mac, that means no clock at boot, and a kernel that cannot restart or switch the machine off: `RTC did not show up` and `MACH Reboot`, as [The clock, restart and power-off](../system/clock-and-power.md) shows.
 
-Which chip a Mac has therefore decides what the project must write. For the iMac G5's SMU, the project wrote OpenSMU ([D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81)), which keeps the clock, restarts, powers off and drives the fans. For the PMU of QEMU's `mac99`, and of the G4 Macs and the first G5s, it wrote OpenPMU ([D118](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d118), [Step 11](../steps/step-11-pmu.md)), which keeps the clock, restarts and powers off; it is tested in QEMU only.
+Which chip a Mac has therefore decides what the project must write. For the iMac G5's SMU, the project wrote OpenSMU ([D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81)), which keeps the clock, restarts, powers off and drives the fans. For the PMU of QEMU's `mac99`, and of the G4 Macs and the first G5s, it wrote OpenPMU ([D118](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d118), [OpenPMU](../system/openpmu.md)), which keeps the clock, restarts and powers off; it is tested in QEMU only.
 
-The fans are a second closed piece on the G5s. Leopard's platform plug-ins, the drivers in the table's last column, run the fans from the sensors; all of them are closed. Tiger's AppleMacRISC4PE 186.3.1 publishes the iMac's plug-in and thermal profile, from which OpenSMU takes its values ([OpenSMU](../synthesis/opensmu.md)). Without a plug-in, the iMac's SMU runs its fans on its own, loudly, until OpenSMU's fan loop takes over ([Step 7](../steps/step-7-fans.md)).
+The fans are a second closed piece on the G5s. Leopard's platform plug-ins, the drivers in the table's last column, run the fans from the sensors; all of them are closed. Tiger's AppleMacRISC4PE 186.3.1 publishes the iMac's plug-in and thermal profile, from which OpenSMU takes its values ([OpenSMU](../synthesis/opensmu.md)). Without a plug-in, the iMac's SMU runs its fans on its own, loudly, until OpenSMU's fan loop takes over ([Heat](../system/heat.md)).
 
 ## Platform drivers
 
@@ -66,7 +66,7 @@ The fans are a second closed piece on the G5s. Leopard's platform plug-ins, the 
 
 xnu does not know how a given Mac's interrupts are wired, which bridge is where, how many processors it has, or how it sleeps. It leaves all of that to the platform expert: a part of the kernel, `ApplePlatformExpert`, plus a platform driver that matches the root of the device tree and knows one family of boards ([Hardware and boot basics](hardware-basics.md) shows the match). Apple's README for the platform plug-ins, in AppleMacRISC4PE 204.0.9's `IOPlatformPlugins/PlatformPlugin-README`, puts the split in one line: "AppleMacRISC2PE for G3/G4/UniNorth/KeyLargo-based systems, AppleMacRISC4PE for G5/U3/K2-based systems". The plug-ins then add what belongs to a single model, such as its fans.
 
-Each platform driver also starts the drivers of its processors (`MacRISC2CPU`, `MacRISC4CPU`), and of its north bridge: AppleMacRISC4PE's `AppleU3` drives the U3 and U4. That is where the project met D39: of the 66 register offsets, masks and version tests that AppleMacRISC4PE uses and its release's headers lack, older Apple headers have only 16 with the same values, so a patch defines them ([D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), told in [Step 1, part 2](../steps/step-1-drivers-and-bootx.md)).
+Each platform driver also starts the drivers of its processors (`MacRISC2CPU`, `MacRISC4CPU`), and of its north bridge: AppleMacRISC4PE's `AppleU3` drives the U3 and U4. That is where the project met D39: of the 66 register offsets, masks and version tests that AppleMacRISC4PE uses and its release's headers lack, older Apple headers have only 16 with the same values, so a patch defines them ([D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), told in [Drivers](../system/drivers.md)).
 
 ### Both on the image
 
@@ -82,7 +82,7 @@ A Mach-O file can hold several builds of the same program, one slice per process
 | `ppc7400` | the G4's PowerPC 7400 and later | G4, G5 | `/bin/sh`, `libSystem.B.dylib`, `dyld` |
 | `ppc64` | 64-bit PowerPC | G5 | `libSystem.B.dylib`, `dyld` |
 
-The examples come from the builds of 19 November 2026: our `mach_kernel` is `i386 ppc`, `/bin/sh` is `ppc7400 i386`, and `libSystem.B.dylib` and `/usr/lib/dyld` are `ppc7400 ppc64 i386 x86_64`. The `i386` and `x86_64` slices are for Intel Macs, which Leopard also supports. The image needs only the PowerPC ones. Those builds followed Apple's build lists, which set `ppc i386`, and four architectures for some projects; since [D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115) every build is for `ppc`, and `ppc ppc64` where Apple's had four. On the iMac under Leopard, `sysctl hw.cpusubtype` prints 100, Mach-O's number for the PowerPC 970: a G5 runs `ppc7400` and `ppc` code, and 64-bit `ppc64` code. [darwinbuild](../method/darwinbuild.md) shows how the build chooses the slices.
+Built as Apple's build lists say, `ppc i386` for most projects and four architectures for some, our `mach_kernel` is `i386 ppc`, `/bin/sh` is `ppc7400 i386`, and `libSystem.B.dylib` and `/usr/lib/dyld` are `ppc7400 ppc64 i386 x86_64`. The `i386` and `x86_64` slices are for Intel Macs, which Leopard also supports. The image needs only the PowerPC ones, so every build is for `ppc`, and `ppc ppc64` where Apple's has four ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)). On the iMac under Leopard, `sysctl hw.cpusubtype` prints 100, Mach-O's number for the PowerPC 970: a G5 runs `ppc7400` and `ppc` code, and 64-bit `ppc64` code. [darwinbuild](../method/darwinbuild.md) shows how the build chooses the slices.
 
 ## QEMU's mac99
 
@@ -104,17 +104,17 @@ QEMU's `mac99` runs OpenBIOS, an open-source Open Firmware, which builds its dev
 
 ### What it can and cannot test
 
-QEMU runs on any current computer, can be reset at will, and can be typed into and photographed through its monitor ([How testing is done](../method/testing.md)). The kernel, the userland, launchd's startup, the console login and the network stack of Steps 1 to 4 were proved there first, through QEMU's ATA disk, its USB keyboard and its `sungem` card, which our AppleGMACEthernet drives. So were Step 9's CDs and USB disks, plugged in while QEMU runs, the USB disks on an EHCI controller added for the test, since QEMU's OHCI model stops about 90 seconds after boot under our drivers ([Step 9](../steps/step-9-disks-and-devices.md)).
+QEMU runs on any current computer, can be reset at will, and can be typed into and photographed through its monitor ([How testing is done](../method/testing.md)). The kernel, the userland, launchd's startup, the console login and the network stack run there, through QEMU's ATA disk, its USB keyboard and its `sungem` card, which our AppleGMACEthernet drives. So do CDs and USB disks, plugged in while QEMU runs, the USB disks on an EHCI controller added for the test, since QEMU's OHCI model stops about 90 seconds after boot under our drivers ([Disks, CDs and file systems](../system/disks.md)).
 
 It cannot test what it does not imitate, and that is most of what makes a G5 Mac a G5 Mac:
 
-- It has a PMU, not an SMU, so OpenSMU has nothing to start on: the clock, restart, power-off and fans of Steps 5 and 7 were proved on the iMac only.
-- Its PMU has OpenPMU, since Step 11, for the clock, restart and power-off; before it, the clock started at 1 January 1970, `reboot` stopped at `MACH Reboot`, and configd waited 60 seconds at boot, since AppleMacRISC2PE's processor driver waits for ApplePMU ([Step 8](../steps/step-8-clean-boot.md), [Step 11](../steps/step-11-pmu.md)).
+- It has a PMU, not an SMU, so OpenSMU has nothing to start on: its clock, restart, power-off and fans are proved on the iMac only.
+- Its PMU has OpenPMU for the clock, restart and power-off; without it, the clock starts at 1 January 1970, `reboot` stops at `MACH Reboot`, and configd waits 60 seconds at boot, since AppleMacRISC2PE's processor driver waits for ApplePMU ([The clock, restart and power-off](../system/clock-and-power.md), [OpenPMU](../system/openpmu.md)).
 - It has no U4, DART, HyperTransport, K2 or SATA, so AppleMacRISC4PE, AppleMacRiscHT, AppleK2SATARoot and AppleK2SATA load only on the iMac.
 - It has no I²C sensors, fans or audio codec.
 - Its processor is a G4, so `qemu-system-ppc` never runs 64-bit code.
 
-That is why the steps are proved on real hardware as well, here on an iMac G5, but for Step 11, which is proved in QEMU alone, and Step 12, not proved yet.
+That is why every part is proved on real hardware as well, here on an iMac G5, but for OpenPMU, which runs in QEMU alone, and FireWire devices, which no test has used yet ([FireWire](../system/firewire.md)).
 
 ## The iMac G5
 
@@ -125,7 +125,7 @@ The iMac G5 (`PowerMac12,1`) is the worked example of real hardware in this book
 - The processor is a PowerPC 970FX, a G5: the device tree's `cpu-version` property starts with `0x003c`, the number Linux's [processor table](https://github.com/torvalds/linux/blob/master/arch/powerpc/kernel/cpu_specs_book3s_64.h) gives the 970FX. It is a 64-bit processor running Darwin 9's 32-bit kernel.
 - The U4 north bridge (`u4@0,f8000000`, model `AAPL,U4`) holds the memory controller, the DART, an MPIC interrupt controller, an I²C controller with four temperature sensors on it, a PCI Express bridge to the graphics chip, and the HyperTransport link to the K2 (`ht@0,f2000000`).
 - The K2 I/O controller (model `AAPL,K2-Keylargo`) sits behind HyperTransport and appears to software as several PCI devices on three PCI-to-PCI bridges: `mac-io`, which holds a second MPIC, the GPIO lines, an I²C controller and the I²S audio bus, and beside it the SATA controller of the internal disk (`k2-sata-root`), the ATA controller for the optical drive (`ata-6`, compatible `shasta-ata`, the name AppleKauaiATA logs), GMAC Ethernet and FireWire. On the same PCI buses sit a NEC USB controller (two OHCI and one EHCI, `pci1033,35` and `pci1033,e0`) and the AirPort card, a Broadcom chip (`pci14e4,4318`). Bluetooth is a USB device that starts in a HID mode, in which it acts as a USB keyboard and mouse ([Bluetooth](../synthesis/bluetooth.md)).
-- The SMU (`smu@0,0`) keeps the clock, switches the power, reads the processor's temperature and runs the three fans. Other drivers reach it through the K2: AppleK2 hands it the address of its command buffer and AppleGPIO rings its doorbell, the GPIO line `smu-doorbell` ([Step 5](../steps/step-5-clock-and-power.md)).
+- The SMU (`smu@0,0`) keeps the clock, switches the power, reads the processor's temperature and runs the three fans. Other drivers reach it through the K2: AppleK2 hands it the address of its command buffer and AppleGPIO rings its doorbell, the GPIO line `smu-doorbell` ([OpenSMU](../synthesis/opensmu.md)).
 - The graphics chip is ATI's RV370 (its `model` property) on PCI Express, in a node named `ATY,Aphrodite2Parent` whose `compatible` names it by its PCI numbers.
 - The boot ROM and NVRAM are one flash chip, `nvram@0,fff04000`.
 
@@ -182,7 +182,7 @@ The same, as a table, with the project each driver comes from:
 | AirPort | `OpenBCM43` | OpenBCM43, with the firmware OpenFWWF | ours ([D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130)), in place of the closed `AppleAirPortBrcm4311`, `IO80211Family` and Broadcom's firmware ([OpenBCM43](../synthesis/openbcm43.md)) |
 | Bluetooth, in its HID mode | `IOUSBHIDDriver` (`IOUSBFamily`, `IOHIDFamily`) | IOUSBFamily 349.4.3, IOHIDFamily 258.14; Apple's `IOBluetoothFamily` is closed ([Bluetooth](../synthesis/bluetooth.md)) | open |
 
-A single-user shell needs the rows from the processor down to SATA, and USB for the keyboard ([hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md)); [Step 1, part 2](../steps/step-1-drivers-and-bootx.md) tells how they were built and how the share of ours grew until every file on the image came from the project's builds. The screen of a single-user shell is the firmware's framebuffer, which the kernel keeps without a graphics driver: Leopard's own driver cache leaves IOGraphics out ([hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md)).
+A single-user shell needs the rows from the processor down to SATA, and USB for the keyboard ([hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md)); [Drivers](../system/drivers.md) tells how they are built, and how they compare with Apple's. The screen of a single-user shell is the firmware's framebuffer, which the kernel keeps without a graphics driver: Leopard's own driver cache leaves IOGraphics out ([hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md)).
 
 ## What each machine proves
 
@@ -200,7 +200,7 @@ A single-user shell needs the rows from the processor down to SATA, and USB for 
 
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): the drivers the iMac G5 loads under Leopard, with their projects and whether each is open.
 - [reference/imacg5/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/kextstat.txt), [loaded-kexts.tsv](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/loaded-kexts.tsv), [extensions.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/extensions.txt) and [boot-kernel-log.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/boot-kernel-log.txt): Leopard on the iMac.
-- [reference/qemu-userland-test/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/kextstat.txt): the drivers, all Leopard's, that QEMU's `mac99` loaded in the third boot test.
+- [reference/qemu-userland-test/kextstat.txt](https://github.com/nyg/PowerDarwin/blob/master/reference/qemu-userland-test/kextstat.txt): the drivers that QEMU's `mac99` loads from a driver cache of Leopard's kexts.
 - [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu): how QEMU is started.
 - [D39](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d39), [D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), [D85](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d85), [D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94).
 - In AppleMacRISC4PE 204.0.9: the `IOPlatformPluginTable` in `AppleMacRISC4PE.xcodeproj/project.pbxproj`, `MacRISC4PE.cpp` (its `smu` and `pmu` branches) and `IOPlatformPlugins/PlatformPlugin-README`. In AppleMacRISC2PE 187.0.5: its personality, in `AppleMacRISC2PE.xcodeproj/project.pbxproj`.
