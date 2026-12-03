@@ -18,37 +18,36 @@
 - [Making the image](method/making-the-image.md)
 - [How testing is done](method/testing.md)
 
-# The steps
+# The system
 
-- [Step 1, part 1: the kernel and a userland that boots](steps/step-1-kernel-and-userland.md)
-- [Step 1, part 2: drivers, BootX and the iMac](steps/step-1-drivers-and-bootx.md)
-- [Step 2: launchd's multi-user startup and a console login](steps/step-2-console-login.md)
-- [Step 3, part 1: Security, configd, notifyd and DiskArbitration](steps/step-3-security-and-daemons.md)
-- [Step 3, part 2: Ethernet, DHCP, DirectoryService and SSH](steps/step-3-network-and-ssh.md)
-- [Step 4: everyday commands](steps/step-4-everyday-commands.md)
-- [Step 5: the clock, restart and power-off](steps/step-5-clock-and-power.md)
-- [Step 6: securityd and security sessions](steps/step-6-securityd.md)
-- [Step 7: fan control](steps/step-7-fans.md)
-- [Step 8: a clean boot](steps/step-8-clean-boot.md)
-- [Step 9: disks and devices](steps/step-9-disks-and-devices.md)
-- [Step 10: a working Unix system](steps/step-10-working-unix.md)
-- [Step 11: an open driver for the PMU](steps/step-11-pmu.md)
-- [Step 12: FireWire](steps/step-12-firewire.md)
-- [Step 13: the GPU at idle](steps/step-13-gpu-idle-heat.md)
-- [Step 14: booting from a USB key](steps/step-14-usb-boot.md)
-- [Step 15: Wi-Fi](steps/step-15-wifi.md)
-- [What's next](steps/whats-next.md)
-
-# Synthesis
-
-- [Kinds of deviation, with worked examples](synthesis/kinds-of-deviation.md)
+- [Booting: the kernel, BootX and the startup disk](system/booting.md)
+- [Drivers: the platform, the root disk, USB and the console](system/drivers.md)
+- [Disks, CDs and file systems](system/disks.md)
+- [FireWire](system/firewire.md)
+- [Sound](system/sound.md)
+- [The clock, restart and power-off](system/clock-and-power.md)
 - [OpenSMU](synthesis/opensmu.md)
-- [What stays closed, and why](synthesis/what-stays-closed.md)
+- [OpenPMU](system/openpmu.md)
+- [Heat: the fans and the GPU](system/heat.md)
 - [OpenBCM43: Wi-Fi](synthesis/openbcm43.md)
+- [libSystem, dyld and CoreFoundation](system/libsystem.md)
+- [launchd, startup and the system log](system/startup.md)
+- [Logins, accounts and passwords](system/accounts.md)
+- [Security and login sessions](system/security.md)
+- [Ethernet, DHCP and SSH](system/network.md)
+- [Everyday commands](system/commands.md)
+- [Compilers, Perl, Python and Ruby](system/compilers-and-languages.md)
+- [Samba](system/samba.md)
+
+# Limits
+
+- [What stays closed, and why](synthesis/what-stays-closed.md)
+- [What does not work yet](synthesis/not-yet.md)
 - [Wi-Fi: the chips, the closed parts and the open ones](synthesis/wifi.md)
 - [Bluetooth: what works and what more would take](synthesis/bluetooth.md)
 
 # Reference
 
+- [Kinds of deviation, with worked examples](synthesis/kinds-of-deviation.md)
 - [Glossary](reference/glossary.md)
-- [Indexes and timeline](reference/indexes.md)
+- [Indexes](reference/indexes.md)

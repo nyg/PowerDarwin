@@ -1,35 +1,24 @@
 #!/usr/bin/env python3
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 USAGE = '''usage: make-book-indexes [<repo>]
 
-Writes <repo>/docs/src/reference/indexes.md, the book's indexes of deviations,
-projects and commits, from DEVIATIONS.md, docs/projects-built.tsv, the book's
-chapters and the git log of <repo> (default: the current folder). Needs the
-whole history, so a CI checkout must fetch it all.
+Writes <repo>/docs/src/reference/indexes.md, the book's indexes of deviations
+and projects, from DEVIATIONS.md, docs/projects-built.tsv and the book's
+chapters in <repo> (default: the current folder).
 
-docs/projects-built.tsv lists each project version built, with the step under
-way when it was first built; a new build adds its row by hand.'''
+docs/projects-built.tsv lists each project version built; a new build adds its
+row by hand.'''
 
 REPO_URL = 'https://github.com/nyg/PowerDarwin'
-STEP_SUBJECT = re.compile(r'reach Step (\d+)( except)?')
-# Commits that reached a step without saying so in their subject.
-STEP_COMMITS = {'build: log in on the console and build Security, configd, notifyd and DiskArbitration': 2,
-                'feat: add OpenBCM43, an open Wi-Fi driver for the iMac G5 (#33)': 15}
 ROW = re.compile(r'^\| (.+) \|$', re.M)
 ANCHOR = re.compile(r'<a id="d\d+"></a>')
 LINK = re.compile(r'\[([^\]]*)\]\([^)]*\)')
 SUMMARY_LENGTH = 110
-
-
-def git(repo, *args, check=True):
-   result = subprocess.run(['git', '-C', str(repo), *args], capture_output=True, text=True)
-   if check and result.returncode:
-      sys.exit(result.stderr.strip())
-   return result.stdout if result.returncode == 0 else None
+NAMED_WITH = {'AppleMediaBay': 'system/disks.md', 'IODVDStorageFamily': 'system/disks.md', 'configd_executables': 'system/network.md', 'libsecurity_': 'system/security.md'}
+COMMON_WORDS = {'architecture', 'file', 'files', 'less', 'man', 'notify', 'screen', 'top', 'zip'}
 
 
 def cells(text):
@@ -46,42 +35,15 @@ def built_projects(repo):
    return [tuple(line.split('\t')) for line in lines if line]
 
 
-def commits(repo):
-   log = git(repo, 'log', '--reverse', '--format=%H%x09%h%x09%ad%x09%s', '--date=format:%Y-%m-%d')
-   entries = [dict(zip(('full', 'short', 'date', 'subject'), line.split('\t', 3))) for line in log.splitlines()]
-   for entry in entries:
-      match = STEP_SUBJECT.search(entry['subject'])
-      step = STEP_COMMITS.get(entry['subject']) or (int(match[1]) if match else None)
-      entry['reached'] = step
-      entry['partly'] = bool(match and match[2])
-   following = None
-   last_full = max((e['reached'] for e in entries if e['reached'] and not e['partly']), default=0)
-   for entry in reversed(entries):
-      if entry['reached']:
-         following = entry['reached']
-      entry['step'] = following or last_full + 1
-   return entries, last_full + 1
-
-
-def first_commits(repo, entries, path, keys_of):
-   first = {}
-   for entry in entries:
-      text = git(repo, 'show', f"{entry['full']}:{path}", check=False)
-      for key in keys_of(text or ''):
-         first.setdefault(key, entry)
-   return first
-
-
 def chapters(repo):
    src = Path(repo) / 'docs' / 'src'
    found = []
    for title, path in re.findall(r'^- \[([^\]]+)\]\(([^)]+)\)', (src / 'SUMMARY.md').read_text(), re.M):
       if path.startswith('reference/'):
          continue
-      label = title.split(':')[0] if title.startswith('Step') else re.split(r'[:,]', title)[0]
-      step = re.match(r'Step (\d+)', title)
-      found.append({'label': label, 'path': path, 'step': int(step[1]) if step else None,
-                    'text': (src / path).read_text()})
+      found.append({'label': title.split(':')[0], 'path': path, 'text': (src / path).read_text()})
+   for chapter in found:
+      chapter['prose'] = prose(chapter['text'])
    return found
 
 
@@ -107,18 +69,31 @@ def project_names(cell):
    return [name.strip('` ') for name in re.split(r', | and ', cell)]
 
 
+def naming(name, version):
+   word = rf'(?<![\w/.-])`?{re.escape(name)}`?'
+   alone = rf'(?<![\w/.-])`{re.escape(name)}`' if name in COMMON_WORDS else word
+   lower = rf'|(?<![\w/.-])`{re.escape(name.lower())}`' if name != name.lower() else ''
+   return re.compile(rf'(?:{word}[ -]{re.escape(version)}|{alone}{lower})(?![\w-])(?!\.\w)')
+
+
+def prose(text):
+   text = re.sub(r'(?ms)^```mermaid\n.*?^```', '', text)
+   return re.sub(r'\[[^\]]*\]\((?![a-z]+:)[^)]*\)', '', text)
+
+
+def chapters_of_family(name, book):
+   path = next((chapter for part, chapter in NAMED_WITH.items() if name == part or name.startswith(part) and part.endswith('_')), None)
+   return [c for c in book if c['path'] == path]
+
+
 def main():
    if len(sys.argv) > 2 or sys.argv[1:2] in (['-h'], ['--help']):
       sys.exit(USAGE)
    repo = Path(sys.argv[1] if len(sys.argv) == 2 else '.').resolve()
-   entries, under_way = commits(repo)
    book = chapters(repo)
+   system = [c for c in book if c['path'].startswith('system/') or c['path'] in ('synthesis/opensmu.md', 'synthesis/openbcm43.md')]
    deviations = deviation_rows((repo / 'DEVIATIONS.md').read_text())
    projects = built_projects(repo)
-   first_deviation = first_commits(repo, entries, 'DEVIATIONS.md', lambda t: [r[0] for r in deviation_rows(t)])
-
-   def step_of(first):
-      return first['step'] if first else under_way
 
    cited = {}
    for chapter in book:
@@ -129,37 +104,28 @@ def main():
       for name in project_names(row[1]):
          by_project.setdefault(name, []).append(int(row[0][1:]))
 
-   lines = ['# Indexes and timeline', '',
+   lines = ['# Indexes', '',
             f'This page is made by [scripts/make-book-indexes]({REPO_URL}/blob/master/scripts/make-book-indexes) '
-            'from DEVIATIONS.md, the list of projects built, the chapters and the git log, each time the book is built. '
-            'A row\'s step is the one under way when its row or commit was added: the step that the next '
-            'step-reaching commit reached.', '',
+            'from DEVIATIONS.md, the list of projects built and the chapters, each time the book is built.', '',
             '## Deviations', '',
             'Every row of DEVIATIONS.md, with the chapters that cite it.', '',
-            '| ID | Project | Kind | Change | Step | Chapters |', '|---|---|---|---|---|---|']
+            '| ID | Project | Kind | Change | Chapters |', '|---|---|---|---|---|']
    for row in deviations:
       number = int(row[0][1:])
       lines.append(f"| {deviation_link(number)} | {row[1]} | {row[2]} | {one_line(row[3])} | "
-                   f"{step_of(first_deviation.get(row[0]))} | {chapter_links(cited.get(number, []))} |")
+                   f"{chapter_links(cited.get(number, []))} |")
 
    lines += ['', '## Projects built', '',
-             f'Every project and version built, headers-only builds left out, as [docs/projects-built.tsv]({REPO_URL}/blob/master/docs/projects-built.tsv) lists them.', '',
-             '| Project | Version | Step | Chapters | Deviations |', '|---|---|---|---|---|']
-   for name, version, step in projects:
-      step = int(step)
-      of_step = [c for c in book if c['step'] == step]
-      mentioning = [c for c in of_step if re.search(rf'(?<![\w-]){re.escape(name)}(?![\w-])', c['text'])]
+             f'Every project and version built, headers-only builds left out, as [docs/projects-built.tsv]({REPO_URL}/blob/master/docs/projects-built.tsv) lists them, '
+             'with the chapters of The system that name it, or else the Method chapters that do, or else the chapter of the part it belongs to.', '',
+             '| Project | Version | Chapters | Deviations |', '|---|---|---|---|']
+   for name, version in projects:
+      pattern = naming(name, version)
+      mentioning = ([c for c in system if pattern.search(c['prose'])]
+                    or [c for c in book if c['path'].startswith('method/') and pattern.search(c['prose'])]
+                    or chapters_of_family(name, book))
       ids = ', '.join(deviation_link(n) for n in by_project.get(name, [])) or '–'
-      lines.append(f'| `{name}` | {version} | {step} | {chapter_links(mentioning or of_step)} | {ids} |')
-
-   lines += ['', '## Commits', '',
-             'Every commit, oldest first, with the step under way and the step it reached.', '',
-             '| Date | Commit | Subject | Step | Reached |', '|---|---|---|---|---|']
-   for entry in entries:
-      reached = f"Step {entry['reached']}{', partly' if entry['partly'] else ''}" if entry['reached'] else ''
-      subject = entry['subject'].replace('|', '\\|')
-      lines.append(f"| {entry['date']} | [`{entry['short']}`]({REPO_URL}/commit/{entry['full']}) | "
-                   f"{subject} | {entry['step']} | {reached} |")
+      lines.append(f'| `{name}` | {version} | {chapter_links(mentioning)} | {ids} |')
 
    (repo / 'docs' / 'src' / 'reference' / 'indexes.md').write_text('\n'.join(lines) + '\n')
 

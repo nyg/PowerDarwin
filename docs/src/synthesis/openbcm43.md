@@ -2,11 +2,17 @@
 
 ## What you will learn
 
-- Which Wi-Fi chip the iMac G5 has, what Leopard runs on it, and why none of that can be on the image.
+- Which Wi-Fi chip an iMac G5 (`PowerMac12,1`) has, what Leopard runs on it, and why none of that can be on the image.
 - How OpenBCM43, the project's own driver, reaches the chip, loads an open firmware into it, and stays within its limits when it transmits.
 - How it joins a WPA2 network by itself: the scan, the association, the four-way handshake and the encryption of each frame.
 - What the `wifi` command does, how a network is joined at boot, and where the keys are kept.
-- Where each piece of knowledge came from and under which licence, what the tests on the iMac showed, and what was not tested.
+- How the driver and the firmware are built, where each piece of knowledge came from and under which licence, what the tests in QEMU and on the iMac showed, and what no test has covered.
+
+## What works
+
+On the iMac, OpenBCM43 drives the Wi-Fi chip as `en1`, and Ethernet stays `en0`. With a network saved in `/etc/wifi.conf`, the image joins it at boot by itself: a WPA2 network with a pre-shared key and CCMP, on channels 1 to 11. configd then starts DHCP on `en1`, as on any Ethernet interface. The driver holds the network, and joins it again when it is lost. `wifi` scans, joins, leaves, shows the state and saves a network; saving onto `/etc/wifi.conf` itself is untested ([What is missing](#what-is-missing)). The chip runs OpenFWWF, an open firmware assembled from source in the build.
+
+QEMU's `mac99` has no Broadcom Wi-Fi chip: the kext loads there, and nothing attaches.
 
 ## Words used here
 
@@ -14,9 +20,11 @@ Wi-Fi is the trade name of IEEE 802.11, the standard for wireless local networks
 
 ## Why a new driver
 
-The iMac G5 (`PowerMac12,1`) has AirPort Extreme, a Broadcom BCM4318 (`pci14e4,4318`) on the K2's PCI bus, an 802.11b/g chip of the 2.4 GHz band. Leopard drives it with `IO80211Family` and its plug-in `AppleAirPortBrcm4311`, joins networks through the private Apple80211 framework and its daemons, and loads Broadcom's own firmware into the chip. All of it is closed, as [What stays closed](what-stays-closed.md) lists; [Wi-Fi](wifi.md) looks at each part, and at the open code there is for the chip. Rule 5 keeps it off the image ([The rules](../method/rules.md)).
+A Wi-Fi network needs more of a Mac than Ethernet does. The frames are encrypted, the station has to prove that it knows the key before it may send any, and the chip runs a program of its own.
 
-The image needs three things in its place: a driver, a supplicant, and firmware for the chip's own processor. The first two are the project's own code. The third is OpenFWWF, the open firmware of the University of Brescia. The image's network path is the one [Step 3](../steps/step-3-network-and-ssh.md) built for Ethernet: OpenBCM43 hands the kernel Ethernet frames, so the kernel, `ifconfig`, configd and the DHCP client see `en1` as one more Ethernet interface.
+The iMac has AirPort Extreme, a Broadcom BCM4318 (`pci14e4,4318`) on the K2's PCI bus, an 802.11b/g chip of the 2.4 GHz band. Leopard drives it with `IO80211Family` and its plug-in `AppleAirPortBrcm4311`, joins networks through the private Apple80211 framework and its daemons, and loads Broadcom's own firmware into the chip. All of it is closed, as [What stays closed](what-stays-closed.md) lists; [Wi-Fi](wifi.md) looks at each part, and at the open code there is for the chip. Rule 5 keeps it off the image ([The rules](../method/rules.md)). Nothing of it has an Apple source to build, so rule 2's last clause applies: the project writes a replacement.
+
+The image needs three things in its place: a driver, a supplicant, and firmware for the chip's own processor. The first two are the project's own code. The third is not: it is OpenFWWF, the open firmware of the University of Brescia. The image's network path is Ethernet's ([Ethernet, DHCP and SSH](../system/network.md)): OpenBCM43 hands the kernel Ethernet frames, so the kernel, `ifconfig`, configd and the DHCP client see `en1` as one more Ethernet interface.
 
 | File | What it holds |
 |---|---|
@@ -30,7 +38,7 @@ The image needs three things in its place: a driver, a supplicant, and firmware 
 | [wifi.c](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenBCM43/wifi.c), [io.github.nyg.wifi.plist](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenBCM43/io.github.nyg.wifi.plist) | the command, and the launchd job that runs it at boot |
 | [test/](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenBCM43/test/) | the tests of the cryptography, the station, the interrupts and rings, and the switching off, which need no chip |
 
-OpenBCM43 is recorded as [D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), its firmware as [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130). Both are `closed-replacement` rows.
+OpenBCM43 is recorded as [D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), its firmware as [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130). Both are `closed-replacement` rows ([What differs from Apple's](#what-differs-from-apples)).
 
 ## Reaching the chip
 
@@ -40,17 +48,17 @@ OpenBCM43 matches an `IOPCIDevice` with the name `pci14e4,4318`. Its `start` rea
 
 Nothing is transmitted by this, and the 802.11 core is not even started: it waits for the firmware and for the interface to be brought up. When the driver stops, it writes the PCI configuration back as it found it.
 
-The frames move through two DMA rings. The memory of a ring is one contiguous block that IOKit maps for the chip through the iMac's DART, the part of the U4 that gives devices their own view of memory ([PowerPC Macs](../background/powerpc-macs.md)). The receive ring has 32 buffers of 4,096 bytes, the transmit ring 32 frames. The driver always keeps one receive buffer back: the chip says only which buffer it will fill next, so a ring with all 32 filled would look like an empty one. The chip interrupts when a frame has come in or a frame has been sent. An error of the DMA engine switches the chip off, and so do 1,000 interrupts with no cause of its own, which the driver counts anew every 15 seconds while it is joined.
+The frames move through two DMA rings. The memory of a ring is one contiguous block that IOKit maps for the chip through the iMac's DART, the part of the U4 that gives devices their own view of memory ([PowerPC Macs](../background/powerpc-macs.md)). The receive ring has 32 buffers of 4,096 bytes, the transmit ring 32 frames. The chip interrupts when a frame has come in or a frame has been sent. An error of the DMA engine switches the chip off, and so do 1,000 interrupts with no cause of its own, which the driver counts anew every 15 seconds while it is joined.
+
+The chip says only which receive buffer it will fill next, and the driver reads up to there. So the driver always keeps one receive buffer back. A driver that offers the chip all 32, and is held up for as long as 32 frames take, lets the chip fill every one and come round to where the driver stands: the ring looks empty, and reception hangs until the station misses its beacons for 6 seconds and joins again. With one buffer kept back, a driver held up for 4 seconds goes on receiving ([On the iMac](#on-the-imac)).
 
 To switch it off, the driver stops both DMA engines, puts the 802.11 core in reset, clears the chip's right to start transfers on the PCI bus, and only then gives the memory back. If neither the engines nor the core can be shown to have stopped, it keeps the memory, leaves that right cleared and does not start the chip again until the kext is loaded anew, so the chip can never write into memory that something else has got.
 
 ## The firmware
 
-The chip has no firmware of its own in flash, and Broadcom's is closed. OpenFWWF 5.2, of 2009, is the one open firmware for it, under the GPL-2.0: three files, the microcode (`ucode5`) and two lists of initial register values (`b0g0initvals5` and `b0g0bsinitvals5`), as assembly source. It comes from outside Apple's release, from the University of Brescia ([RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md)), so it is listed apart from the 9L30 projects, in [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130), with its hash in [manifest/9L30.sha256](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30.sha256).
+The chip has no firmware of its own in flash, and Broadcom's is closed. OpenFWWF 5.2, of 2009, is the one open firmware for it, under the GPL-2.0: three files, the microcode (`ucode5`) and two lists of initial register values (`b0g0initvals5` and `b0g0bsinitvals5`), as assembly source. It comes from outside Apple's release, from the University of Brescia ([RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md)), so it is listed apart from the 9L30 projects, in [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130), with its hash in [manifest/9L30.sha256](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30.sha256). The build assembles it ([How it is built](#how-it-is-built)). The files run on the chip's processor, not on the Mac's.
 
 Its Debian notes say it was tested on 802.11 cores of revision 5, and warn that on others the radio's behaviour is unvalidated and could damage the hardware or break the spectrum rules. The iMac's core is of revision 9. What limits the driver keeps to is [below](#the-limits-on-transmitting).
-
-[scripts/assemble-openfwwf](https://github.com/nyg/PowerDarwin/blob/master/scripts/assemble-openfwwf) makes the files in the build. Assembling takes `b43-asm`, of b43-tools, under the GPL-2.0, which takes flex and bison: the script builds flex 20.3 and bison 13 of the 9L30 list, with Apple's patches, with the release's own `gcc` 4.0, then `b43-asm`, then the firmware, and compares the three files with the hashes in [manifest/openfwwf.sha256](https://github.com/nyg/PowerDarwin/blob/master/manifest/openfwwf.sha256). Flex and bison are used only to build the assembler and reach no image. The build order's last step puts the files in a Root of their own, which `make-test-image` copies to `/usr/share/firmware/openfwwf`. The files run on the chip's processor, not on the Mac's.
 
 `wifi` hands the files to the driver as one command. The driver keeps them only if each has the form of its kind, to the last byte, and takes others in their place only while the chip is off. At every start of the chip it resets the 802.11 core, loads the microcode, waits for it to say it has started, and reads the version. OpenFWWF reports itself as revision 410 with the date `0xffff`, which marks an open firmware, and the driver logs it:
 
@@ -71,7 +79,7 @@ A radio can exceed the limits of the board, or of the country, if a driver asks 
 - Before the first frame, one burst of the dummy transmission that FreeBSD's bwn uses is sent on the channel, and the chip's power detector is read. The value must be within 10 of the idle value in the SPROM, or there is no transmission.
 - After each frame it has sent, the driver reads the detector and turns the value into decibels with the SPROM's power table. Above the limit, it stops the MAC, or halts the microcode if the MAC does not say that it has stopped, and switches the chip off at the end of the same interrupt. Nothing more is transmitted until the next `wifi join` or `wifi start`.
 
-The chip acknowledges each frame it receives by itself, in the modulation in which the frame came. The association request offers the OFDM rates, so access points send data to the driver at up to 54 Mbit/s, and the chip then acknowledges in OFDM. The driver counts the frames that the chip answers and reads the detector on every fourth one, against the same limit. If 32 frames of one modulation, sent or answered, pass without a reading of it, the driver switches the chip off in the same way.
+A limit on the transmit power has to cover everything that leaves the antenna, and the chip sends some frames that the driver does not ask for one by one. It acknowledges each frame it receives by itself, in the modulation in which the frame came. The association request offers the OFDM rates, so access points send data to the driver at up to 54 Mbit/s, and the chip then acknowledges in OFDM. A check that read only the detector's CCK words would miss those. The driver counts the frames that the chip answers and reads the OFDM detector on every fourth one, against the same limit. If 32 frames of one modulation, sent or answered, pass without a reading of it, the driver switches the chip off in the same way.
 
 The microcode answers any frame that is sent to the address in the chip's filter, whether the station has joined a network or not (`send_response` in `ucode5.asm`). Until a network is chosen, the driver keeps an address there that it draws at random at each start of the chip and that nobody else knows, so a scan brings no answer out of it.
 
@@ -100,7 +108,7 @@ stateDiagram-v2
 
 The driver joins a network only if its beacon says WPA2 with a pre-shared key and CCMP for both pairwise and group traffic, on a channel from 1 to 11 that the country its beacon names, if it names one, allows. When several access points carry the name, it takes the strongest. During the scan it keeps only the beacons that carry the name, so that a crowd of other networks cannot fill its list of 64. It sends an open-system authentication and an association request, up to four times each, 300 ms apart, and gives up after that.
 
-The handshake is the supplicant's. Message 1 carries the access point's nonce; the driver draws its own from the kernel's random source, derives the session keys with the PRF of 802.11 from the pre-shared key, both nonces and both MAC addresses, and answers with message 2, signed with HMAC-SHA1. Message 3 must carry a valid signature, a replay counter greater than any before, the same nonce, and the network's own RSN element, compared with the one in the beacon, so that an attacker in the middle cannot have changed the security settings. It also carries the group key, unwrapped with AES key wrap, whose index must be 1, 2 or 3. The driver answers with message 4 and installs the keys. Signatures and keys are compared in constant time. After that the driver drops any plaintext frame that is not a key frame, and a new group key is accepted only in an encrypted frame with a valid signature. An access point that starts a new handshake on an installed pairwise key makes the driver leave and join again: it never reinstalls the key.
+The handshake is the supplicant's. Message 1 carries the access point's nonce; the driver draws its own from the kernel's random source, derives the session keys with the PRF of 802.11 from the pre-shared key, both nonces and both MAC addresses, and answers with message 2, signed with HMAC-SHA1. An access point may repeat message 1: a repeat with the same nonce gets the same answer, since a new nonce would leave an answer still on its way no longer matching the driver's keys. Message 3 must carry a valid signature, a replay counter greater than any before, the same nonce, and the network's own RSN element, compared with the one in the beacon, so that an attacker in the middle cannot have changed the security settings. It also carries the group key, unwrapped with AES key wrap, whose index must be 1, 2 or 3. The driver answers with message 4 and installs the keys. Signatures and keys are compared in constant time. After that the driver drops any plaintext frame that is not a key frame, and a new group key is accepted only in an encrypted frame with a valid signature. An access point that starts a new handshake on an installed pairwise key makes the driver leave and join again: it never reinstalls the key.
 
 Once the keys are in, the driver reports the link as up, and configd starts DHCP on `en1`, as on any Ethernet interface. A data frame goes from Ethernet to 802.11 and back with the 802.2 SNAP header that carries its type. CCMP is AES in CCM mode: the driver encrypts outgoing frames with a packet number that grows with each one, and drops any incoming frame whose number is not greater than the last, counting whether it was a duplicate, a retransmission or a frame out of order. It does not put fragments together, and drops every frame that is one.
 
@@ -128,13 +136,45 @@ At boot, launchd runs `wifi start` (`io.github.nyg.wifi.plist`). Without `/etc/w
 
 OpenBCM43 is not in the driver cache (`Extensions.mkext`): kextd loads it once the root volume is mounted, so nothing of it runs earlier in the boot.
 
-## The kext and the build
+## How it is built
 
-`replacements/OpenBCM43/` holds the kext, the command and the launchd job, built together by one Makefile that darwinbuild runs with the compiler of [rule 4](../method/rules.md). [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist) gives it the headers of IONetworkingFamily, IOPCIFamily and xnu, and the kext links against the KPIs of Leopard's kernel and IONetworkingFamily. Apple's private headers of IONetworkingFamily name the network buffer by its old type or its new one, as `__MBUF_TRANSITION_` is defined or not: the Makefile defines it, as AppleGMACEthernet's `UniNEnet.h` does ([Step 15](../steps/step-15-wifi.md#the-network-buffer-has-two-types)).
+`replacements/OpenBCM43/` holds the kext, the command and the launchd job, built together by one Makefile that darwinbuild runs with the compiler of [rule 4](../method/rules.md). [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist) gives it the headers of IONetworkingFamily, IOPCIFamily and xnu, and the kext links against the KPIs of Leopard's kernel and IONetworkingFamily. The Makefile defines `__MBUF_TRANSITION_`, so that IONetworkingFamily's private headers name the network buffer by its new type ([D129](#d129-openbcm43-in-place-of-apples-wi-fi)).
 
-The tests in `test/` build the cryptography, and the station with a mock chip under it, as ordinary programs, which need no header of Apple's. The cryptography's 98 checks are mostly published vectors: AES from FIPS-197, SHA-1 from RFC 3174, HMAC from RFC 2202, key wrap from RFC 3394, PBKDF2 from RFC 6070, the keys and the pseudo-random function from the 802.11 standard, and the twelve CCM vectors of RFC 3610 with an eight-byte MIC. The station's 307 checks run the scan, the four-way handshake and each refusal, the reconnection, the power limits, the data path, the commands and the firmware's files. Another 53 run the interrupts, the receive ring and the stops of transmission against a mock chip, and 29 the order in which the chip is switched off, with engines that stop and that do not. The address and undefined-behaviour sanitisers are on, and any report of theirs fails the run. They test nothing of the chip.
+[scripts/assemble-openfwwf](https://github.com/nyg/PowerDarwin/blob/master/scripts/assemble-openfwwf) makes the firmware's three files. Assembling takes `b43-asm`, of b43-tools, under the GPL-2.0, which takes flex and bison: the script builds flex 20.3 and bison 13 of the 9L30 list, with Apple's patches, with the release's own `gcc` 4.0, then `b43-asm`, then the firmware ([D130](#d130-openfwwf-in-place-of-broadcoms-firmware)). The same `gcc` also preprocesses the firmware's source. The script compares the three files with the SHA-256 recorded in [manifest/openfwwf.sha256](https://github.com/nyg/PowerDarwin/blob/master/manifest/openfwwf.sha256), and stops if they differ. Flex and bison are used only to build the assembler and reach no image.
 
-## Licences and where the knowledge came from
+[manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order) ends with the three lines that make the driver and the firmware. The last is a kind of step of its own, `firmware`, since darwinbuild does not run it: it puts the files in a Root of their own, which `make-test-image` copies to `/usr/share/firmware/openfwwf`.
+
+```
+stage openfwwf 5.2
+build OpenBCM43 1.0
+firmware openfwwf 5.2
+```
+
+## What differs from Apple's
+
+### D129: OpenBCM43 in place of Apple's Wi-Fi
+
+Leopard's Wi-Fi is closed: `IO80211Family`, `AppleAirPortBrcm4311`, the Apple80211 framework and the daemons that join networks. None has an Apple source to build, so rule 2's last clause applies, and [D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129) is a replacement: OpenBCM43, a kext that drives the chip, with the 802.11 station and WPA2's handshakes and cipher inside it, the command `wifi`, and a launchd job that joins the saved network at boot. It hands the kernel Ethernet frames, so the rest of the network path is Ethernet's.
+
+Its build needs one setting. Without it, darwinbuild stops in the code that takes packets from the kernel and gives them back:
+
+```
+Data.cpp:102: error: no matching function for call to 'OpenBCM43::freePacket(__mbuf*&)'
+Data.cpp:209: error: cannot convert 'mbuf*' to '__mbuf*' in initialization
+```
+
+A network buffer is an mbuf. Leopard's kernel programming interface names it by an opaque type, `mbuf_t`, which is `__mbuf *`, and IONetworkingFamily 47.3's private headers still use the old `struct mbuf *` unless `__MBUF_TRANSITION_` is defined. The family's binary exports its functions with the opaque type. AppleGMACEthernet defines the macro at the top of `UniNEnet.h`, "to migrate to opaque mbufs", and OpenBCM43's Makefile defines it for the same reason.
+
+### D130: OpenFWWF in place of Broadcom's firmware
+
+The BCM4318 keeps no firmware of its own, and Broadcom's is closed. [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130) puts OpenFWWF 5.2 in its place, assembled from source in the build ([The firmware](#the-firmware)).
+
+The assembler is built with flex and bison. The 9L30 list has both, flex 20.3 and bison 13, as upstream tarballs with Apple's patches, so the script builds those rather than use the build machine's. Two things stand in the way, and the script handles both:
+
+- flex's `all` target needs `help2man`, which Leopard does not have, for a manual page. The script builds the `flex` target alone.
+- Apple's patch to bison makes it run `gm4` from the folder it was installed in. With none there, bison stops with exit code 141 and no message. The script links the build machine's `gm4` next to it.
+
+### Licences and where the knowledge came from
 
 OpenBCM43 is the project's own code under the MIT licence, with parts that follow FreeBSD's drivers for the same chips. Its [LICENSE](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenBCM43/LICENSE) names which files follow which:
 
@@ -144,15 +184,73 @@ OpenBCM43 is the project's own code under the MIT licence, with parts that follo
 - The station, the supplicant, the cryptography, the reports and `wifi` are the project's own, written to the 802.11 standard and the published vectors.
 - The firmware is OpenFWWF's under the GPL-2.0, and its source is in the release's source archive with the assembler's, as the licence asks ([Making the image](../method/making-the-image.md#what-the-licences-ask)).
 
-## What the tests showed
+## How it is proved
 
-[Step 15](../steps/step-15-wifi.md#how-it-was-proved) gives the tests and their results: the build, the tests that need no chip, QEMU, and the iMac, where the driver joined a WPA2 network by itself at every boot, held it, and joined again when it was lost, and where each stop of transmission was tripped on purpose.
+### The build
 
-## What is not done, and not tested
+OpenBCM43 builds in 14 seconds with the release's `gcc` 4.0, with no warning under `-Werror`. `check-image` found that of the image's 29,606 files only those that `make-test-image` writes, and the documents, came from outside the Roots.
 
-- The decryption of a group frame with a changed group key, and more than about 75 minutes of use in one run, are not tested.
+### Without the chip
+
+`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, which need no header of Apple's. The cryptography's 98 checks are mostly published vectors: AES from FIPS-197, SHA-1 from RFC 3174, HMAC from RFC 2202, key wrap from RFC 3394, PBKDF2 from RFC 6070, the keys and the pseudo-random function from the 802.11 standard, and the twelve CCM vectors of RFC 3610 with an eight-byte MIC. The station's 307 checks run the scan, the four-way handshake and each refusal, the reconnection, the power limits, the data path, the commands and the firmware's files. Another 53 run the interrupts, the receive ring and the stops of transmission against a mock chip, and 29 the order in which the chip is switched off, with engines that stop and that do not. The address and undefined-behaviour sanitisers are on, and any report of theirs fails the run. The 98 and 307 checks ran with no failure.
+
+The same checks pass, without the sanitisers, on the build machine, a PowerPC Mac, whose processor is big-endian. They test nothing of the chip.
+
+### In QEMU
+
+QEMU has no Broadcom Wi-Fi chip. The image, with an earlier version of the driver, booted in `mac99` to a single-user shell and to the first-boot prompt. `kextload` linked and loaded the kext on PowerDarwin's kernel, where nothing attached. `wifi status` and `wifi scan` said that there is no Wi-Fi interface, `wifi start` did nothing without a settings file, and `system.log` had nothing from the job or the kext.
+
+### On the iMac
+
+The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP. The image held an earlier version of the driver; the driver and `wifi` as they are in the repo were put on the installed partition in its place, and these ran with them:
+
+| Check | Result |
+|---|---|
+| the driver | loads from kextd, attaches `en1`; Ethernet stays `en0` |
+| at boot | joined by itself at each of 3 boots, 11 and 13 seconds after the kernel started at the two that were timed |
+| `wifi scan` | 9 networks heard in 130 ms on each channel, with nothing transmitted; no byte outside ASCII printed |
+| pings over `en1` | 48 of 50 |
+| 2 downloads of 10,485,760 bytes over `en1` | 856 and 752 kB/s; 9,529 of 9,530 frames acknowledged; no transmit, receive or decryption error |
+| a join without a key, or with one that is not 32 bytes of data, and an unknown command | refused, the state unchanged, nothing sent |
+| firmware cut short: the microcode, and each list of values | refused; whole files are refused while the chip is on and taken while it is off, twice in a row, and the next join works |
+| `wifi leave` | idle, nothing sent after it |
+| `ifconfig en1 down` and `up`, 20 times, done twice | joined again every time; 64 and 73 of 100 pings sent within seconds of the join |
+| the kext unloaded and loaded, 3 times | joined again every time; while it is joined, `kextunload` has to be run twice |
+| the kext stopped while a program held it and then sent it commands | the commands fail, no panic |
+| 2 restarts with the network joined | no hang, no panic, 47 and 50 of 50 pings after them |
+| 20 minutes at one ping per second | 1,138 of 1,200 answered, 1 join, 0 losses, 1,256 of 1,261 frames acknowledged, no error |
+| the group key | changed once by the access point in those 20 minutes, accepted, and the link held |
+| the power estimates | CCK 2.5 dBm throughout; OFDM 2.5 dBm, and 3.5 dBm after some joins; the limit is 10 dBm |
+
+A build of the same driver with switches for tests, loaded by hand, tripped what does not happen by itself. Two earlier versions of the driver were also tested: the one the image was made with, and one that offered the chip all 32 receive buffers.
+
+| Check | Result |
+|---|---|
+| the attenuation, read back from the chip | baseband 11 and radio 15 with the interface up, during a scan and once joined; during the first two the address filter holds a local address that is not a group's |
+| the driver held up for 4 seconds, twice | 31 frames waiting each time; reception goes on, the network is kept, 92 and 95 of 100 pings |
+| the same with the earlier version that offered the chip all 32 buffers | reception hangs, the network is lost by missing beacons and joined again, both times |
+| 1,000 interrupts without a cause | the chip is off, the state is idle; a new join works |
+| no CCK estimate any more | after 32 frames the chip is off in the same interrupt, with a MAC that says it has stopped and with one that does not, whose microcode is halted; a new join works |
+| the network's beacons not counted any more | lost after 6 seconds, looked for again 2 seconds later and joined |
+
+These ran with the earlier versions of the driver and were not repeated:
+
+| Check | Driver | Result |
+|---|---|---|
+| pings of 1,400 bytes | the image's | 49 of 50 |
+| `wifi join`, typed | the one with all 32 buffers offered | joined 2 seconds after the passphrase, 17 of 20 pings |
+| `wifi save`, typed, into a file given with `-c` | the one with all 32 buffers offered | the file equals the one that `wifi start` joins from, belongs to root with mode 600; `wifi start` joins from it, and refuses it with mode 644 |
+| the access point's network switched off and on, 5 minutes apart | the one with all 32 buffers offered | the access point ended the association; the driver looked for the network again after 2, 4, 8, 16, 32 and then 60 seconds, and joined it within 2 seconds of hearing it, on the other channel that the access point had chosen; 19 of 20 pings |
+| 70 minutes at one ping per second | the image's | 3,988 of 4,200 answered, 1 join, 0 losses, 4,393 of 4,393 frames acknowledged, no error |
+
+Between 1% and 8% of the pings of each five-minute round were lost. The cause is not established.
+
+## What is missing
+
+- Not tested: `wifi save` onto `/etc/wifi.conf`; the decryption of a group frame with a changed group key; a run of more than about 75 minutes.
 - The power limit's reaction to a real rise in power cannot be tested without exceeding it.
-- Fragments, a group key of index 0, and a country with several limits or a negative one were met only in the tests without the chip.
+- Met only in the tests without the chip: a frame in fragments, a group key of index 0, a beacon with several limits or a negative one for its country, more than 64 networks at once, and a driver without memory for the firmware.
+- The radio's local oscillator is not calibrated, the transmit power stays at the lowest the driver can set, and what it reports is an estimate from the chip's detector that no instrument has checked.
 - WPA2 only, with CCMP for pairwise and group keys: no WPA, WPA3, TKIP, WEP, open or hidden networks, and no 802.1X.
 - No reassembly: a frame that comes in fragments is dropped.
 - No roaming between access points of one network: after a loss, the driver scans again and takes the strongest.
@@ -160,7 +258,8 @@ OpenBCM43 is the project's own code under the MIT licence, with parts that follo
 - No encryption by the chip, since OpenFWWF has none.
 - No setting of the country: the driver keeps to the network's own announcement, and to 1 to 11 without one.
 - The DHCP client does not read the network's name, since bootp is built without its Wi-Fi part ([D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69)).
-- No Wi-Fi chip other than the BCM4318, though others with the same 802.11 core could follow.
+- Only the iMac has run it. Other PowerPC Macs carry other Wi-Fi chips, or this one on another board. No Wi-Fi chip other than the BCM4318 is driven, though others with the same 802.11 core could follow.
+- No run of `build-image` from an empty folder has finished with the Wi-Fi steps; each was run on its own.
 
 ## Where to look
 
@@ -168,5 +267,6 @@ OpenBCM43 is the project's own code under the MIT licence, with parts that follo
 - [D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130) and [D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69) in DEVIATIONS.md.
 - [scripts/assemble-openfwwf](https://github.com/nyg/PowerDarwin/blob/master/scripts/assemble-openfwwf), [manifest/openfwwf.sha256](https://github.com/nyg/PowerDarwin/blob/master/manifest/openfwwf.sha256), and the `openfwwf` and `firmware` steps of [manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order).
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md) and [RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md): the iMac's chip, and the other projects' code and papers.
-- In IONetworkingFamily-47.3: `IONetworkController.cpp`, `IOEthernetController.cpp` and `IOGatedOutputQueue.cpp`. In configd-212.2: `Plugins/KernelEventMonitor/eventmon.c`, which carries the link's state to the DHCP client.
-- [Step 3, part 2](../steps/step-3-network-and-ssh.md), for the network path the driver joins, and [What stays closed](what-stays-closed.md), for what remains closed.
+- In IONetworkingFamily-47.3: `IONetworkController.cpp`, `IOEthernetController.cpp` and `IOGatedOutputQueue.cpp`, and the private headers `IONetworkController.h` and `IONetworkInterface.h`. In AppleGMACEthernet-159.3.1: `UniNEnet.h`, for `__MBUF_TRANSITION_`. In configd-212.2: `Plugins/KernelEventMonitor/eventmon.c`, which carries the link's state to the DHCP client.
+- In bison-13: `patches/relative_path.diff`, for `gm4`.
+- [Wi-Fi: the chips, the closed parts and the open ones](wifi.md), [Ethernet, DHCP and SSH](../system/network.md), for the network path the driver joins, and [What stays closed](what-stays-closed.md), for what remains closed.

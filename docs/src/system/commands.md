@@ -1,0 +1,280 @@
+# Everyday commands
+
+## What you will learn
+
+- Which of Apple's projects hold the commands on the image, from the shell and the file tools to `man`, `curl` and BIND's `dig`, and the daemons that come with them.
+- Why bash's parser and curl's manual come out of GitHub's tarballs older than Apple's, and how touching one file before the build fixes each.
+- Where the image's `sw_vers` comes from, when Leopard's is closed, and why `tar` builds with one more stub of the quarantine library.
+- How each command compares with Leopard's binary, and why our BIND computes SHA-1 right on PowerPC where Leopard's does not.
+- How far `curl` reaches over HTTPS.
+
+## What works
+
+The image holds the shell and the everyday commands of a Unix system, each built from Apple's source of Leopard 9L30 but for `sw_vers`, which comes from Darwin 8.0's DarwinTools ([below](#sw_vers-from-darwin-8-d121)): bash as `/bin/sh`, the BSD file and process tools, `grep`, `less`, Vim, `awk`, `diff` and `patch`, `tar`, `gzip`, `bzip2` and `zip`, `man` with groff, `screen`, `nano`, `cron`, `rsync`, `nc`, `telnet`, `curl`, BIND's `dig` and `host`, and `sw_vers`. syslogd writes `/var/log/system.log`, and ntpd keeps the clock right.
+
+In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), each command tested did a real task, with the same result on both machines. Compared with Leopard's binaries, most have the same instructions and strings, and each difference has a known cause. `curl` speaks HTTPS only to servers that still accept TLS 1.0 and SHA-1 certificates, as Leopard's own `curl` does.
+
+## Projects, not commands
+
+Apple does not publish Darwin one command at a time. Each command belongs to a project, a source tarball with its own version, and a project often holds many commands: `adv_cmds` alone installs 510 files, `ps` among them. [Leopard 9L30](../method/sources-and-roots.md) explains how the build list fixes each project's version.
+
+darwinbuild builds each project on the build machine, inside a BuildRoot filled with the Roots of its dependencies: ours where the project has built one, Apple's archived Roots otherwise ([darwinbuild and the build machine](../method/darwinbuild.md#ours-before-apples)). Most of what goes wrong in these builds comes from that environment, not from the code being built: a dependency that the build list does not name, or a generated file that `make` does not make again (below).
+
+## The commands, by kind
+
+### The shell and the base tools
+
+bash 76.2, bash 3.2 with Apple's changes, is `/bin/sh`. It links libSystem and three libraries of its own: libgcc, libiconv and ncurses. file_cmds and shell_cmds are small command projects, and diskdev_cmds holds the disk tools. adv_cmds 119 installs `ps` and other BSD tools. system_cmds and text_cmds come with the console login ([Logins, accounts and passwords](accounts.md)); system_cmds is built without `arch` ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43), below).
+
+### Text and files
+
+| Command | Project | Upstream |
+|---|---|---|
+| `grep` | grep 24 | GNU grep |
+| `less` | less 20 | less 394 |
+| `vim`, also installed as `vi` | vim 39 | Vim 7.2 with patches 1 to 22 |
+| `awk` | awk 11 | |
+| `cmp`, `diff`, `diff3`, `sdiff` | gnudiff 14 | GNU diffutils 2.8.1 |
+| `patch` | patch_cmds 11 | GNU patch 2.5.8 |
+| `nano` | nano 4 | nano 2.0.1 |
+| `file` | file 23 | |
+
+### Archives and compression
+
+| Command | Project | Upstream |
+|---|---|---|
+| `tar` | gnutar 442.0.1 | |
+| `gzip`, `gunzip`, `zcat` | gnuzip 25 | |
+| `bzip2`, `bunzip2`, `bzcat` | bzip2 16.5 | bzip2 1.0.5 |
+| `zip`, `unzip`, eight programs in all | zip 9 | Zip 2.32 and UnZip 5.52 |
+
+Apple's own `quarantine.diff`, among gnutar's patches, makes `tar` mark the files it extracts from a quarantined archive, through the closed quarantine library ([libSystem, dyld and CoreFoundation](libsystem.md)). On the image `tar` marks no file, as nothing on the image is quarantined: the stubbed `qtn_file_alloc` returns `NULL` ([D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122), below).
+
+### Processes and the system
+
+| Command | Project | Upstream |
+|---|---|---|
+| `ps` | adv_cmds 119 | BSD |
+| `top` | top 39 | |
+| `lsof` | lsof 33 | |
+| `screen` | screen 12 | screen 4.0.3 |
+| `crontab`, `cron` | cron 30 | |
+| `sw_vers` | DarwinTools 1, of Darwin 8.0 | |
+
+### Manual pages
+
+| Command | Project | Upstream |
+|---|---|---|
+| `man` | man 12 | man 1.6c |
+| `nroff`, `tbl`, `eqn`, `refer` and the rest | groff 31 | groff 1.19.2 |
+
+`man` lays out a page with groff's `nroff`, `tbl` and `eqn`, shows it with `less`, and opens compressed pages with `gunzip` and `bzip2`. Its `configure` looks for each of them in the BuildRoot and writes the paths it finds into `/etc/man.conf`, though man's entry in the build list names none of them. At the end of the build order the BuildRoot holds them all, left there by the builds before, so the file is byte for byte the same as Leopard's.
+
+### The network
+
+| Command | Project | Upstream |
+|---|---|---|
+| `curl` | curl 42 | curl 7.16.3 |
+| `nc` | netcat 7 | |
+| `rsync` | rsync 35.2 | rsync 2.6.9 |
+| `telnet`, `logger`, `timed` and the daemons below, 35 programs | remote_cmds 13.0.2 | |
+| `dig`, `host`, `nslookup`, `named`, twelve programs in all | bind9 26.1.5 | BIND 9.4.3-P1 |
+| `ntpd`, `ntpdate`, `ntpq` | ntp 37.3 | |
+
+`curl` is built with the same protocols and features as Leopard's, SSL, `libz`, GSS-Negotiate and LDAP among them (below). Its HTTPS has the limits of its OpenSSL ([HTTPS](#https)).
+
+`telnet` links libtelnet, a static library of the telnet protocol's authentication and encryption, which is a project of its own in the build list, libtelnet 7. The library itself stays off the image, as Leopard ships none.
+
+### Daemons
+
+Some of these projects install daemons, which launchd starts from the job files the projects install.
+
+- syslogd, from syslog 69.0.4 with `aslmanager` and their launchd jobs, collects the messages that programs and the kernel log, and writes them to the files `/etc/syslog.conf` names, `/var/log/system.log` first among them. `logger` writes a line into it from the shell. What the log holds after a boot is in [launchd, startup and the system log](startup.md).
+- ntpd sets the clock from a time server and keeps it right. Its launchd job runs `ntpd-wrapper`, a short shell script that runs `ntpdate` once to set the clock in one step, then starts `ntpd`; [The clock, restart and power-off](clock-and-power.md) explains how it waits for the network at boot ([D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)). Leopard's Date & Time preferences, a closed program, write the server's name into `/etc/ntp.conf`, so `make-test-image` and `install-image` write that file instead, with the server chosen when the image is made or installed, and `time.apple.com` in a release image ([Making the image](../method/making-the-image.md#the-files-it-writes)).
+- cron's job starts `cron` once a table is in `/usr/lib/cron/tabs`, where `crontab` puts it.
+- remote_cmds builds the daemons and the NIS tools that Leopard's does, among them `telnetd`, `tftpd`, `rlogind`, `ntalkd` and `ypbind`, with the launchd jobs of its source. They are the same files as Leopard's but tftpd's, which starts it with `-s` where Leopard's says `-i`. Each is off, as on Leopard, until its `Disabled` key is set to false or the file it waits for appears. bind9's `named` is off in the same way.
+
+One oddity of Apple's own: ntp's launchd job file has a `DOCTYPE` line whose quotes are missing. Apple's 9A581 Root has the same line, so the file is left as built.
+
+## `sw_vers`
+
+`sw_vers` prints the system's name, version and build, and scripts ask it which release they run on. Perl's build does, for its deployment target ([Compilers, Perl, Python and Ruby](compilers-and-languages.md)), and so do `build-image` and `install-image`, which stop unless the version starts with 10.5. Without it, a script that calls it gets `sw_vers: command not found`.
+
+The image's `sw_vers` is Apple's open one of Darwin 8 ([D121](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d121), below). It reads `/System/Library/CoreServices/SystemVersion.plist`, which `make-test-image` writes with `Darwin`, `9.8` and `9L30` ([Making the image](../method/making-the-image.md#the-files-it-writes)). For `-productVersion`, it prints the file's `MacOSXProductVersion` key if there is one, which Darwin 8's file set to 10.4 for scripts that take their deployment target from it, and `ProductVersion` otherwise. The image's file has no such key, so it prints `9.8`, and `build-image` and `install-image`, run on the image, stop with their message that they need Leopard, as they should.
+
+The build environment keeps [D98](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d98)'s stand-in, which prints Mac OS X 10.5.8: it has no `SystemVersion.plist`, so this `sw_vers` would print nothing there and exit with status 1.
+
+## HTTPS
+
+The image's `curl`, like Leopard's, is curl 7.16.3 on OpenSSL 0.9.7l, the version of the OpenSSL 46.11 project. Its newest protocol is TLS 1.0, and it checks certificates signed with SHA-1 or MD5, not SHA-256, which OpenSSL added in 0.9.8. Its bundle of trusted certificates, `/usr/share/curl/curl-ca-bundle.crt`, is curl's own of 2007, 59 certificates, the same file as Leopard's.
+
+HTTPS therefore works with servers that still accept TLS 1.0 and SHA-1 certificates. Current sites refuse the handshake, as they do Leopard's own `curl` ([How it is proved](#https-1)): they would need TLS 1.2, which OpenSSL brought in 1.0.1, and no project of the 9L30 build list has it.
+
+## How it is built
+
+Every project is built for PowerPC only, `ppc64` kept where Leopard has it ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)), but for CFOpenDirectory and OpenDirectory, built for `ppc` alone ([D128](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d128)). `make-test-image` puts each project's latest Root on the image ([Making the image](../method/making-the-image.md#the-userland)), and [manifest/9L30.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30.tsv) gives every version.
+
+Three dependencies force an order among the shell's projects: launchd's headers are built from source before shell_cmds, since no archived Root carries them ([D5](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d5)), the OpenSSL Root goes into the build environment before file_cmds ([D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4)), and bzip2 is built before ncurses ([D19](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d19)). bzip2's Root then goes on the image too.
+
+grep, adv_cmds, less, vim, syslog and ntp each built at the first attempt, from Apple's source as published, in between 26 seconds (syslog) and 5 minutes 35 seconds (vim), with no deviation to build; ntp's `ntpd-wrapper` has one for the boot, D83.
+
+The other commands come at the end of the build order: no earlier build needs them ([darwinbuild and the build machine](../method/darwinbuild.md#the-build-order)). None needs a closed part, but for gnutar's call into the quarantine library, which a stub answers ([below](#tar-and-the-quarantine-library-d122)).
+
+- awk 11, gnutar 442.0.1, gnuzip 25, file 23, lsof 33, top 39 and curl 42. Six built at the first try, in 5 seconds for top to 6 minutes for curl, which its entry builds for `ppc` and `ppc64`; gnutar needs D122 to link (below).
+- gnudiff 14, patch_cmds 11, man 12 with groff 31, netcat 7, rsync 35.2, zip 9, screen 12, nano 4, cron 30, bind9 26.1.5 and remote_cmds 13.0.2. Each built at the first try, with no deviation, in less than a minute for most and 5 minutes for bind9, the longest.
+
+Two of these entries name fewer dependencies than their projects use. top's does not name CF, IOKitUser or ncurses, whose libraries it links, and curl's names none at all, though its `configure` looks for OpenSSL, zlib, Kerberos' GSSAPI and LDAP, and leaves out whichever it does not find. darwinbuild leaves every Root it installs in the BuildRoot, and at the end of the order all of them are there, so curl gets the same features as Leopard's.
+
+remote_cmds names libtelnet among the dependencies whose headers and static libraries darwinbuild installs before the build. Without our build of libtelnet, darwinbuild would install Apple's archived Root, and its code would go into our `telnet`: a prebuilt Apple binary, which [rule 5](../method/rules.md#rule-5-open-source-only-in-the-image) keeps off the image. So libtelnet is built from source just before remote_cmds, and darwinbuild takes our Root.
+
+DarwinTools is built in the build folder of a PowerPC-only build, in a few seconds and without a warning: one `gcc -pipe -no-cpp-precomp -arch ppc -framework CoreFoundation`, then `strip`.
+
+## What differs from Apple's
+
+### bash's parser (D20)
+
+Without [D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20), ncurses' build fails in its install step, when our `/bin/sh` runs one of its scripts:
+
+```text
+MKhashsize.sh: line 10: unexpected EOF while looking for matching ``'
+```
+
+Line 10 of that script is ordinary shell:
+
+```sh
+TABSIZE=`grep -v '^[ #]' $CAPS | grep -v "^$" | grep -v "^capalias"| grep -v "^infoalias" | wc -l`
+```
+
+The shell reads the `#` inside the single quotes inside the backquotes as the start of a comment, swallows the rest of the line with its closing backquote, and reaches the end of the file still looking for it. That is a bug of bash 3.2, whose official fix, `bash32-001`, changes one line of the grammar in `parse.y`, so that a comment is not looked for while scanning backquotes:
+
+```c
+check_comment = (flags & P_COMMAND) && qc != '`' && qc != '\'' && qc != '"' && (flags & P_DQUOTE) == 0;
+```
+
+Apple's bash 76.2 already carries `bash32-001` to `bash32-017`, applied to its `parse.y`. But bash does not compile `parse.y` directly: bison turns the grammar into a C file, `y.tab.c`, and the source ships that file ready-made. `make` regenerates `y.tab.c` only when `parse.y` is newer. When Apple applied the patches, `parse.y` became newer and `y.tab.c` was regenerated; GitHub's tarball gives every file the same time, so `make` sees nothing to do and compiles the old, unpatched parser.
+
+D20 changes no file, only the build environment, rule 2's first choice ([The rules](../method/rules.md#rule-2-the-smallest-fix-in-this-order)). [patches/bash-76.2/touch](https://github.com/nyg/PowerDarwin/blob/master/patches/bash-76.2/touch) lists `bash/parse.y`, and `scripts/stage-sources` touches every file a project's `touch` file lists after unpacking it. bison 2.3 in the build environment then regenerates `y.tab.c`. Built so, `` x=`echo 'a #b'` `` gave `a #b`, and ncurses built.
+
+### `sw_vers` from Darwin 8 (D121)
+
+Leopard's `/usr/bin/sw_vers` comes from a closed project, which no Darwin 9 build list names, and none of the Roots the build uses holds it. For a closed part, rule 2 leaves the feature out or writes a replacement; here Apple once published one.
+
+Apple published an open `sw_vers` in DarwinTools 1, a project of darwinbuild's Darwin 8.0 build list, `8A428`: one C file under its author's BSD licence, which reads `/System/Library/CoreServices/SystemVersion.plist` through CF's private `_CFCopySystemVersionDictionary`. Its tarball is gone from Apple's site; the Wayback Machine keeps it, and so does nyg/PowerDarwin-roots, from which `fetch-sources` takes it first. [D121](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d121) builds it with the dependencies of its 8A428 entry, renamed for Darwin 9's toolchain. Its Makefile also builds `startupfiletool`, a tool to fill an HFS+ volume's startup file that Leopard does not ship, and installs a `SystemVersion.plist` for Darwin 8.0, so the build runs only its `sw_vers` target, and the image keeps the `SystemVersion.plist` that `make-test-image` writes.
+
+### `tar` and the quarantine library (D122)
+
+Without [D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122), gnutar does not link:
+
+```text
+Undefined symbols:
+  "_qtn_file_apply_to_path", referenced from:
+      _apply_qtn_to_path in extract.o
+```
+
+Apple's `quarantine.diff` calls the closed quarantine library to mark extracted files (above). The build environment's `quarantine.h`, [D8](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d8)'s do-nothing stubs, has every function of the library that gnutar calls but that one. D122 adds it, so the build environment changes and gnutar's source does not, rule 2's first choice.
+
+### curl's manual (D123)
+
+`curl --manual` prints a manual compiled into the program, from `src/hugehelp.c`, which `make` regenerates from the man page when the page is newer. Apple's `docs__curl.1.diff` changes the page, and when Apple's build applied it the page became newer, so the manual was made again with Apple's change. GitHub's tarball gives every file the same time, so without [D123](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d123) our build compiles the `hugehelp.c` that curl 7.16.3 ships, made from curl's own page, and `curl --manual` prints another manual than Leopard's: the trap of bash's parser (D20, above).
+
+D123 touches the page when the source is staged, as D20 touches bash's grammar, and the manual is made again with the build environment's `nroff`. Like D20, it changes the build environment and no source.
+
+### The smaller ones
+
+- [D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4): file_cmds includes OpenSSL's headers without listing OpenSSL, so the OpenSSL Root goes into the build environment first.
+- [D19](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d19): ncurses unpacks a `.tar.bz2` without listing bzip2, so bzip2 is built first.
+- [D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43): system_cmds is built without `arch`, which is written in Objective-C on the closed Foundation.
+
+## How it is proved
+
+### grep, ps, less, vi, syslogd and ntpd
+
+In QEMU, syslogd started, printed messages on the console and wrote them to `/var/log/system.log`. Over SSH, `grep`, `ps`, `less` and `vi` ran, ntpd set the clock to the right date, and dyld's job built its shared cache once ([libSystem, dyld and CoreFoundation](libsystem.md)).
+
+On the iMac, the same image was restored onto the `Darwin9` partition and chosen in the Startup Manager by holding Option at power-on, with the kernel started with `-v` for a verbose boot. Over SSH from another Mac:
+
+1. `grep`, `ps`, `less` 394 and Vim 7.2 ran.
+2. `/var/log/system.log` filled, and dyld built its cache once.
+3. ntpd set the clock, and `date` then gave the right time.
+
+How the clock is right from boot is in [The clock, restart and power-off](clock-and-power.md).
+
+### Against Leopard's binaries
+
+The programs of awk, gnutar, gnuzip, file, lsof, top and curl, and those of bzip2, gnudiff, patch_cmds, groff, man, netcat, remote_cmds, cron, bind9, rsync, zip, screen and nano, were compared with Leopard 10.5.8's, on the build machine, program by program, by the disassembly and the strings of each `ppc` slice ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)). Those of awk, gnutar, gnuzip, file, lsof and top were also compared with Apple's archived Roots of the same versions; curl has none. All of ours are PowerPC only, where Apple's also carry `i386` ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)).
+
+- `file`, `top`, `gzip` and `curl` have the same instructions and strings as Leopard's, and so does `libcurl.4.dylib`; `curl --manual` prints the same bytes.
+- `cmp`, `diff`, `diff3`, `sdiff`, `patch`, `nc`, `rsync`, `screen`, `crontab`, `bzip2` with its library, 33 of remote_cmds' 35 programs, `logger` among them, and 20 of groff's 22 have the same instructions and strings as Leopard's.
+- The eight programs of zip, `zip` and `unzip` among them, and `nano` have the same instructions; the strings of six of the eight and of `nano` differ only in the date of the build, and for `nano` its time, which they print with their version.
+- `lsof` has the same instructions at other addresses: it writes the build's date, host name and `uname -a` into the binary, and longer strings move its code.
+- `man` has the same instructions at other addresses, and the same strings, one of them in another place; its `/etc/man.conf` is the same file as Leopard's.
+- `awk` has the same instructions as Apple's 9A581 Root; Leopard's own `awk`, of 10.5.0, calls `strtod` where ours and the Root call `strtod$UNIX2003`. In the same way `cron` calls `daemon$1050` where Leopard's, of 10.5.0, calls `daemon`.
+- `tar` imports six functions fewer than Leopard's, the `__qtn_*` functions of the quarantine library, which D8's stubs, with D122's for `qtn_file_apply_to_path`, replace inline.
+- `telnet` and `timed` have as many instructions as Leopard's, with the same constants, but in one place each, around a division by a constant, other registers in another order.
+- groff's `eqn` and `refer` hold other parsers. Leopard's were made again from their grammars, which Apple did not change, by a bison 2, whose parsers say `memory exhausted`; ours are those that groff 1.19.2 ships, made by another yacc, whose parsers say `yacc stack overflow`. The grammars are older than the parsers in groff's tarball, so `make` keeps the parsers.
+- BIND's twelve programs, `dig`, `host`, `nslookup` and `named` among them, are 79 instructions shorter each, with the same strings but for the date of the build in `named` and `lwresd`. Its SHA-1 code, in `lib/isc/sha1.c`, swaps the bytes of each word it reads unless `configure` defines `WORDS_BIGENDIAN`. Ours defines it, as `configure` found a big-endian machine; the `ppc` slice of Leopard's swaps the bytes, so it computes SHA-1 as a little-endian machine would. BIND uses its SHA-1 for TSIG signatures, DNSSEC's DS digests and RSA-SHA1 signatures: for the same key, `dnssec-signzone` wrote a DS record whose SHA-1 digest was `F1A4EA14…` with Leopard's binary and `B0B858C6…` with ours, the digest that Python's `hashlib` computes from the record, and the same SHA-256 digest with both.
+- The data files are the same but for two kinds of difference: the compressed manual pages differ in their gzip headers only, and `file`'s compiled `magic.mgc` in byte order only, as Apple compiled Leopard's on an Intel Mac; `file` reads either.
+
+### Real tasks, in QEMU and on the iMac
+
+Two images were tested this way: one with awk, tar, gzip, file, lsof, top and curl, and a release image with every command of this chapter, whose first boot asked for root's password. `check-image` found every file of each in the Roots of the builds, but those that `make-test-image` writes ([Making the image](../method/making-the-image.md#checking-every-file)), and the checks of `make-release` found the release image fit to publish. Each was booted in QEMU, then installed with `install-image` on the iMac and started there, with files served by the current Mac. Each command did the same task on both machines, with the same result:
+
+- `awk` summed a column, counted the regular files of `/usr/bin` and their bytes, and found the account with user ID 0 in `/etc/passwd`;
+- `diff -u` made a patch that `patch` applied, after which `cmp` found the two files the same; `diff -r`, `diff3` and `sdiff` compared folders and files;
+- `nano` wrote a file of two lines;
+- `tar` made, listed and extracted an archive of a folder holding a symbolic link, plain and with `-z`, and every file kept its MD5;
+- `file` named Mach-O executables, the two architectures of libSystem one by one, the kernel, text, a shell script, the two archives, and its own big-endian `magic.mgc`. `file -i` prints `regular file`, as on Leopard, whose POSIX patch gives `-i` that meaning; `-I` prints MIME types;
+- `gzip -9` and `gunzip` gave back the same MD5, and so did `gzip -c` piped into `zcat`;
+- `bzip2 -9`, `bunzip2` and `bzcat` gave back the same bytes;
+- `zip -r` packed a folder holding a symbolic link, `zip -T` tested the archive, and `unzip` gave back the same tree; `unzip` also unpacked an archive made by the current Mac's `zip`, with the same MD5s and the link kept;
+- `lsof` listed launchd's open files and the TCP sockets, launchd's on ports 22, 139 and 445 among them, and `lsof -t -c sshd` found the same process ID as `ps`;
+- `top -l 1` printed the process table, and `top -l 2 -o cpu` sorted it by processor use;
+- `screen` started a session that was detached, listed as `Detached`, attached again and ended;
+- `crontab` installed a table, launchd started `cron` when it appeared, and the job ran every minute;
+- `man ls` showed the page in `less` on a terminal, which searched it and quit, and `man` formatted the pages of `diff`, `screen`, `nano`, `cron`, `zip` and `dig`;
+- `curl` downloaded a 300,000-byte file from the current Mac over HTTP with its MD5 unchanged, and pages from the internet over HTTP;
+- `rsync -a` copied 686 manual pages, then copied again only the one changed; it copied a folder over SSH to the same machine, with ours at both ends, and the current Mac's `openrsync` sent a folder to it over SSH;
+- `nc` listened on a port and received a line from another `nc`, fetched a file from the current Mac's web server, and found port 22 open with `-z`;
+- `telnet` fetched the same file and showed sshd's banner on port 22, and a line that `logger` wrote appeared in `/var/log/system.log`;
+- `host`, `dig` and `nslookup` resolved names, in QEMU through QEMU's DNS server, and `dnssec-signzone` wrote a DS record whose SHA-1 and SHA-256 digests were those that Python computes.
+
+Nothing from the commands appeared in the system log: on the iMac with either image, and in QEMU with the release image. With the image of the seven tools, the iMac's log held only the lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)), sshd answered 87 seconds after the restart, and our `bless` then made Leopard the startup disk again.
+
+### `sw_vers`
+
+The image's `sw_vers` is `ppc7400` and links the libraries Leopard's does, CoreFoundation, `libgcc_s.1` and `libSystem.B`, and reads the version files through the same CF functions and keys. It imports `CFRetain`, `CFRelease`, `CFStringCreateWithFormat` and `fprintf` more, and `fwrite` and `printf` less, since Leopard's comes from another source. Run side by side on Leopard, the two printed the same bytes for `-productName`, `-productVersion` and `-buildVersion`; with no option, Leopard's separates names from values with a tab, and this one with spaces.
+
+On an image made with it, `check-image` found `/usr/bin/sw_vers` identical to its Root's. Booted in QEMU, it printed:
+
+```text
+ProductName:    Darwin
+ProductVersion: 9.8
+BuildVersion:   9L30
+```
+
+and `Darwin`, `9.8` and `9L30` for the three options, the values of the image's `SystemVersion.plist`, which launchctl also gave the kernel as `kern.osversion` `9L30`. Installed with `install-image` on the iMac and started there, it printed the same.
+
+### HTTPS
+
+In QEMU and on the iMac, against a server on the current Mac that accepts TLS 1.0:
+
+- with the server's test certificate authority given by `--cacert`, curl checked the certificate (`SSL certificate verify ok`), used AES256-SHA, and the file kept its MD5;
+- without `--cacert`, it stopped with `SSL certificate problem` (exit 60), as the bundle does not hold the test authority, and with `-k` it went on unchecked;
+- a server certificate signed with SHA-256 stopped it with `ASN1_verify:unknown message digest algorithm`, and `-k` let it through.
+
+Current sites refuse the handshake: example.com with `sslv3 alert handshake failure`, apple.com, github.com and web.archive.org with `tlsv1 alert protocol version`, all exit 35. Leopard's own `curl` on the build machine fails the same way on the same sites.
+
+## What is missing
+
+- Other commands of Leopard's, such as `od`, `bc`, `sudo` and `zsh`, whose projects are not built ([What does not work yet](../synthesis/not-yet.md)).
+- HTTPS to current sites, which need TLS 1.2 ([HTTPS](#https)).
+- `arch`, which needs the closed Foundation ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43)).
+- Quarantine marks: `tar` marks no file it extracts, as the quarantine library is closed ([D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122)).
+
+## Where to look
+
+- DEVIATIONS.md: [D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4), [D19](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d19), [D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20), [D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43), [D121](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d121) to [D123](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d123); [D8](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d8), [D98](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d98) and [D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115), which they build on.
+- [patches/bash-76.2/touch](https://github.com/nyg/PowerDarwin/blob/master/patches/bash-76.2/touch), curl-42's [touch](https://github.com/nyg/PowerDarwin/blob/master/patches/curl-42/touch) list, [patches/system_cmds-433.8/](https://github.com/nyg/PowerDarwin/blob/master/patches/system_cmds-433.8/), [env/quarantine.h](https://github.com/nyg/PowerDarwin/blob/master/env/quarantine.h).
+- [scripts/stage-sources](https://github.com/nyg/PowerDarwin/blob/master/scripts/stage-sources), which touches the files of each `touch` list; [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image): `ntp.conf` and `SystemVersion.plist`; [scripts/check-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/check-image).
+- [manifest/9L30.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30.tsv), for the projects' versions; [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist): the entries of DarwinTools, top and curl, the last two naming fewer dependencies than they use.
+- In bash-76.2: `patches/bash32-001`. In ncurses-21: `MKhashsize.sh`. In ntp-37.3: `ntpd-wrapper`.

@@ -1,13 +1,13 @@
 # PowerDarwin
 
-A guide for coding agents working in this repo. What the project is and its rules are in [README.md](README.md), and its steps in the book, in [docs/src/steps/](docs/src/steps/).
+A guide for coding agents working in this repo. What the project is and its rules are in [README.md](README.md), and what the system does and how it is built, part by part, in the book, in [docs/src/](docs/src/).
 
 ## Read first
 
 - [README.md](README.md): what the project is, the rules every change follows, and how to build and install it.
 - [DEVIATIONS.md](DEVIATIONS.md): every change from Apple's sources and build, one row each.
 - [hardware/](hardware/): the machines tested, and the drivers each one needs.
-- The book in [docs/src/](docs/src/): the method, and how each step was reached.
+- The book in [docs/src/](docs/src/): the method, and for each part of the system what works, how it is built, what differs from Apple's and how it is proved.
 - [RESOURCES.md](RESOURCES.md): other people's work, tools, and where Apple's sources and binaries live.
 
 ## Machines
@@ -44,6 +44,6 @@ A guide for coding agents working in this repo. What the project is and its rule
 
 ## Commits and documents
 
-- Commits follow Conventional Commits (`feat:`, `fix:`, `build:`, `test:`, `docs:`, `chore:`), subject line only, one step of progress each.
+- Commits follow Conventional Commits (`feat:`, `fix:`, `build:`, `test:`, `docs:`, `chore:`), subject line only, one change each.
 - Keep out of git: serial numbers, the platform UUID, volume UUIDs, MAC addresses, `ioreg -l` and `nvram` dumps (git ignores `reference/*/ioreg-l.txt` and `reference/*/nvram.txt`), test passwords (git ignores `images/`), and photo metadata (strip it with `exiftool -all=`).
 - Documents have one line per paragraph or list item. The book follows [docs/STYLE.md](docs/STYLE.md).

@@ -102,11 +102,11 @@ So the path says: in the blessed folder of partition 4 of the SATA disk, the fil
 
 ### The Startup Manager
 
-Holding Option at power-on opens the Startup Manager instead ([Mac startup key combinations](https://support.apple.com/en-us/102603)): a screen that shows the volumes the Mac can boot from, as icons to click. Choosing one boots it this once and leaves `boot-device` as it was: in Step 5, after a boot of the image chosen there, `reboot` brought the iMac back to Leopard, its usual system ([Step 5](../steps/step-5-clock-and-power.md)).
+Holding Option at power-on opens the Startup Manager instead ([Mac startup key combinations](https://support.apple.com/en-us/102603)): a screen that shows the volumes the Mac can boot from, as icons to click. Choosing one boots it this once and leaves `boot-device` as it was: after a boot of the image chosen there, `reboot` brings the iMac back to its usual system, Leopard ([The clock, restart and power-off](../system/clock-and-power.md)).
 
-On the iMac G5, the Startup Manager does not list a USB key, which starts only from Open Firmware's prompt, with `boot ud:2,\\:tbxi`: `ud` is the alias that the firmware gives the first USB disk it finds at power-on ([Step 14](../steps/step-14-usb-boot.md)).
+On the iMac G5, the Startup Manager does not list a USB key, which starts only from Open Firmware's prompt, with `boot ud:2,\\:tbxi`: `ud` is the alias that the firmware gives the first USB disk it finds at power-on ([Booting](../system/booting.md)).
 
-From the sixth boot test on, the image was started this way on the iMac, with `boot-args` still `-v` from the earlier tests. In Step 9, our own `bless` made the image's partition the startup disk, and then Leopard's again, and the iMac restarted into each without the Startup Manager ([Step 9](../steps/step-9-disks-and-devices.md)).
+Our own `bless` makes the image's partition the startup disk, and Leopard's again, and the iMac restarts into each without the Startup Manager ([Booting](../system/booting.md)).
 
 ### QEMU's path: OpenBIOS
 
@@ -118,9 +118,9 @@ QEMU's `mac99` runs OpenBIOS, an open-source Open Firmware. [scripts/boot-qemu](
 
 PowerPC Macs divide a disk with the Apple Partition Map. Block 0 of the disk holds a short header, with the signature `ER` and a table of driver descriptors; the map itself fills blocks 1 and on, one block per partition, the map's own entry usually first. IOStorageFamily 92.9's `IOApplePartitionScheme.h`, the header of the kernel's driver for the map, describes both. Each entry gives the partition's first block, its length, its name and its type: `Apple_partition_map` for the map, `Apple_HFS` for an HFS+ volume, `Apple_Free` for free space. Open Firmware reads the map to find a partition by number, which is what `:4` asks for.
 
-[scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image) makes the test image with `hdiutil create -size 1600m -layout SPUD -fs HFS+J -volname Darwin9`: a 1,600 MB disk with an Apple Partition Map and one HFS+ partition, journaled, named Darwin9. In QEMU the image is the whole disk, so the volume is partition 2, `disk0s2`. On the iMac, `asr` restores the same volume onto partition 4 of the internal disk, `disk0s4`, a partition named `Darwin9` ([How testing is done](../method/testing.md)).
+[scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image) makes the test image with `hdiutil create -size 1600m -layout SPUD -fs HFS+J -volname PowerDarwin`: a 1,600 MB disk with an Apple Partition Map and one HFS+ partition, journaled, named PowerDarwin. In QEMU the image is the whole disk, so the volume is partition 2, `disk0s2`. On the iMac, `asr` restores the same volume onto partition 4 of the internal disk, `disk0s4`, a partition named `Darwin9` ([How testing is done](../method/testing.md)).
 
-![The test image: block 0, partition 1 holding the Apple Partition Map, partition 2 holding the Darwin9 HFS+ volume, and in that volume the blessed folder System/Library/CoreServices with BootX, the kernel mach_kernel, the kexts and the driver cache Extensions.mkext](../images/boot-chain-disk-layout.svg)
+![The test image: block 0, partition 1 holding the Apple Partition Map, partition 2 holding the PowerDarwin HFS+ volume, and in that volume the blessed folder System/Library/CoreServices with BootX, the kernel mach_kernel, the kexts and the driver cache Extensions.mkext](../images/boot-chain-disk-layout.svg)
 
 ### HFS+ and the blessed folder
 
@@ -181,11 +181,11 @@ xnu starts as Mach: it builds its memory manager from the memory banks, turns th
 Darwin Kernel Version 9.8.0: Wed Jul 15 16:57:01 PDT 2009; root:xnu-1228.15.4~1/RELEASE_PPC
 ```
 
-Ours prints `Darwin Kernel Version 9.8.0: Thu Nov 19 03:13:42 PST 2026; root:xnu-1228.15.4.obj/RELEASE_PPC`, with the date and place of its own build.
+Ours gives the date of its own build, in UTC, and its line ends `UTC 2026; root:xnu-1228.15.4.obj/RELEASE_PPC` ([darwinbuild and the build machine](../method/darwinbuild.md#what-a-build-records)).
 
 Then it starts IOKit. IOKit makes a registry entry for each node of the device tree, then links in the kexts that BootX loaded and matches them. The first match is the platform driver against the root node: AppleMacRISC4PE on the iMac, AppleMacRISC2PE in QEMU ([PowerPC Macs](powerpc-macs.md)). The platform driver creates nubs for the nodes below the root, the bridges' drivers match those, and matching runs down the tree, bus by bus, until the disk controllers have found their disks and the storage drivers their partitions ([Hardware and boot basics](hardware-basics.md) shows the stack for the iMac's root disk).
 
-At this time, too, ApplePlatformExpert asks for the clock and waits up to 30 seconds for a clock driver; without one, as in QEMU, and on the iMac before OpenSMU, the kernel logs `RTC did not show up` and starts at 1970 ([Step 5](../steps/step-5-clock-and-power.md)).
+At this time, too, ApplePlatformExpert asks for the clock and waits up to 30 seconds for a clock driver; without one, the kernel logs `RTC did not show up` and starts at 1970 ([The clock, restart and power-off](../system/clock-and-power.md)). OpenSMU on the iMac and OpenPMU in QEMU are the clock drivers of the image.
 
 ### The root device
 
@@ -197,7 +197,7 @@ Waiting on <dict ID="0"><key>IOProviderClass</key><string ID="1">IOResources</st
 
 When matching finds it, the kernel logs the partition's whole path in the registry, `Got boot device = IOService:/MacRISC4PE/ht@0,f2000000/AppleMacRiscHT/...`, then `BSD root: disk0s4`, mounts it read-only and starts process 1.
 
-If no driver ever publishes the partition, because a driver of its stack is missing, the kernel waits 60 seconds (`ROOTDEVICETIMEOUT`), logs `Still waiting for root device`, shows the kernel's `noroot` icon on a graphical boot, and goes on waiting. The image met it in the fourth boot test in QEMU, when the plug-ins of Apple's IOATAFamily were missing. In QEMU and on the iMac, the stack needs Panther's IOATABlockStorage ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40)), whose loading prints a notice of its own before the root is found: `Extension "com.apple.iokit.IOATABlockStorage" has no explicit kernel dependency; using version 6.0.`.
+If no driver ever publishes the partition, because a driver of its stack is missing, the kernel waits 60 seconds (`ROOTDEVICETIMEOUT`), logs `Still waiting for root device`, shows the kernel's `noroot` icon on a graphical boot, and goes on waiting, as when the plug-ins of Apple's IOATAFamily are missing ([Drivers](../system/drivers.md)). In QEMU and on the iMac, the stack needs Panther's IOATABlockStorage ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40)), whose loading prints a notice of its own before the root is found: `Extension "com.apple.iokit.IOATABlockStorage" has no explicit kernel dependency; using version 6.0.`.
 
 ## Kexts and the driver cache
 
@@ -214,7 +214,7 @@ A kext is a bundle, a folder such as `AppleK2SATA.kext`, with the driver's code 
 | `Safe Boot` | in any boot, a safe one included, by kextd | no |
 | none | not at boot | no |
 
-In kext_tools 117.4's `kextcache_main.c`, `-l` takes `Root`, `Console` and `Local-Root` kexts. In BootX's `drivers.c`, a kext loaded from the folder must have `OSBundleRequired` and must not be `Safe Boot`. OpenSMU, for example, is `Root`, so it is in the cache and starts before the kernel first asks for the time ([Step 5](../steps/step-5-clock-and-power.md)). IOGraphics' kexts are `Safe Boot`, so they stay out, as they do in Leopard's own driver cache, and a single-user shell keeps the firmware's framebuffer ([hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md)).
+In kext_tools 117.4's `kextcache_main.c`, `-l` takes `Root`, `Console` and `Local-Root` kexts. In BootX's `drivers.c`, a kext loaded from the folder must have `OSBundleRequired` and must not be `Safe Boot`. OpenSMU, for example, is `Root`, so it is in the cache and starts before the kernel first asks for the time ([OpenSMU](../synthesis/opensmu.md)). IOGraphics' kexts are `Safe Boot`, so they stay out, as they do in Leopard's own driver cache, and a single-user shell keeps the firmware's framebuffer ([hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md)).
 
 ### The mkext
 
@@ -224,7 +224,7 @@ The driver cache is one file, `/System/Library/Extensions.mkext`, which holds th
 kextcache -a ppc -l -m $mount/System/Library/Extensions.mkext $mount/System/Library/Extensions
 ```
 
-for the `ppc` architecture only (`-a ppc`), with the local-root kexts (`-l`), into an mkext (`-m`). Since the third boot test in QEMU, the cache has been made by our own kextcache. [Making the image](../method/making-the-image.md) describes the rest of what the script writes.
+for the `ppc` architecture only (`-a ppc`), with the local-root kexts (`-l`), into an mkext (`-m`), with our own kextcache. [Making the image](../method/making-the-image.md) describes the rest of what the script writes.
 
 ### Safe boot
 
@@ -254,7 +254,7 @@ If you wish to boot the system:
 	exit
 ```
 
-and runs `/bin/sh`. This is Step 1's goal: a root shell, `-v -s`, from files that are all built by the project ([Step 1, part 1](../steps/step-1-kernel-and-userland.md)). When the shell exits without an error, launchctl goes on to the multi-user start-up below.
+and runs `/bin/sh`. On the image, it is a root shell from files that are all built by the project ([Booting](../system/booting.md)). When the shell exits without an error, launchctl goes on to the multi-user start-up below.
 
 ### Multi-user
 
@@ -265,9 +265,9 @@ Without `-s`, or after the single-user shell exits, launchctl brings the system 
 3. Mount the other file systems in `/etc/fstab`, if it exists, and empty `/var/run` and `/tmp`.
 4. Run `/etc/security/rc.audit`, which reads `/etc/rc.common`. Apple's launchd installs `rc.common` and `/etc/hostconfig` only with SystemStarter, which needs Apple's closed CoreFoundation, so `make-test-image` copies both from launchd's source ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)).
 5. Start BootCache, which reads ahead the blocks that the last boot read.
-6. Load the jobs of `/System/Library/LaunchDaemons` and `/Library/LaunchDaemons` into launchd.
+6. Load the jobs of `/System/Library/LaunchDaemons`, `/Library/LaunchDaemons` and `/etc/mach_init.d` into launchd.
 
-Each job is a property list that says what to run and when: at load, kept alive, or on demand, when a client connects to the job's socket or Mach service. launchd starts them as their property lists say, in parallel. The first multi-user boot test in QEMU showed the same steps: `launchctl bootstrap -S System`, which checks the root volume, mounts it read-write and loads the LaunchDaemons.
+Each job is a property list that says what to run and when: at load, kept alive, or on demand, when a client connects to the job's socket or Mach service. launchd starts them as their property lists say, in parallel.
 
 ## getty and login
 
@@ -275,25 +275,25 @@ On Leopard, the console's login is loginwindow, the graphical login, which is cl
 
 getty opens the console, prints its banner, `Darwin/BSD (localhost) (console)`, and the prompt, `login:`, and waits.
 
-When a user name is typed, getty runs `login`, which checks the password through PAM, the pluggable authentication modules. `pam_securityserver` asks securityd, which asks DirectoryService to check it against the account in its local directory; if it fails, `pam_unix` compares the password with the account's `crypt()` hash, read from `/etc/master.passwd` in Step 2 and, once DirectoryService runs, from its local directory. A test image gets the hash of a test password, kept outside the repo, from `make-test-image`, and any other image asks for root's password on the console at its first boot ([Making the image](../method/making-the-image.md)), unless `install-image` set it; `passwd` changes it later, as on Leopard, and DirectoryService then keeps a shadow hash that only `pam_securityserver` checks ([D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44), [D84](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d84)). In Step 2, before securityd existed, [D45](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d45) made `pam_launchd` optional, and root's shell stayed in launchd's System session. Since Step 6, login moves into a security session of its own through `pam_launchd`, which needs securityd, and then starts root's shell. Logging in on the console is Step 2's goal ([Step 2](../steps/step-2-console-login.md)).
+When a user name is typed, getty runs `login`, which checks the password through PAM, the pluggable authentication modules. `pam_securityserver` asks securityd, which asks DirectoryService to check it against the account in its local directory; if it fails, `pam_unix` compares the password with the account's `crypt()` hash, read from its local directory, or from `/etc/master.passwd` when DirectoryService does not run. A test image gets the hash of a test password, kept outside the repo, from `make-test-image`, and any other image asks for root's password on the console at its first boot ([Making the image](../method/making-the-image.md)), unless `install-image` set it; `passwd` changes it later, as on Leopard, and DirectoryService then keeps a shadow hash that only `pam_securityserver` checks ([D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44), [D84](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d84)). login then moves into a security session of its own through `pam_launchd`, which needs securityd, and starts root's shell ([Logins, accounts and passwords](../system/accounts.md), [Security and login sessions](../system/security.md)).
 
 ## The daemons that follow
 
-While getty waits, launchd starts the rest of the system's daemons from their jobs. The ones the later steps bring in:
+While getty waits, launchd starts the rest of the system's daemons from their jobs. The ones this book explains:
 
-| Daemon | Does | Step |
+| Daemon | Does | Chapter |
 |---|---|---|
-| kextd | loads the kexts that are not in the driver cache, as devices appear | [Step 2](../steps/step-2-console-login.md) |
-| notifyd | carries notifications between processes | [Step 3](../steps/step-3-security-and-daemons.md) |
-| configd | keeps the network configuration: names `en0`, runs DHCP | [Step 3](../steps/step-3-security-and-daemons.md) |
-| diskarbitrationd | mounts disks as they appear | [Step 3](../steps/step-3-security-and-daemons.md), [Step 9](../steps/step-9-disks-and-devices.md) |
-| DirectoryService | holds the user accounts | [Step 3](../steps/step-3-network-and-ssh.md) |
-| sshd | started by launchd when a client connects to port 22 | [Step 3](../steps/step-3-network-and-ssh.md) |
-| syslogd, ntpd | the system log and the clock | [Step 4](../steps/step-4-everyday-commands.md) |
-| securityd | security sessions and keychains | [Step 6](../steps/step-6-securityd.md) |
-| smbd | Samba's file server, started by launchd when a client connects to port 139 or 445 | [Step 10](../steps/step-10-working-unix.md) |
+| kextd | loads the kexts that are not in the driver cache, as devices appear | [launchd, startup and the system log](../system/startup.md) |
+| notifyd | carries notifications between processes | [Ethernet, DHCP and SSH](../system/network.md) |
+| configd | keeps the network configuration: names `en0`, runs DHCP | [Ethernet, DHCP and SSH](../system/network.md) |
+| diskarbitrationd | mounts disks as they appear | [Disks, CDs and file systems](../system/disks.md) |
+| DirectoryService | holds the user accounts | [Logins, accounts and passwords](../system/accounts.md) |
+| sshd | started by launchd when a client connects to port 22 | [Ethernet, DHCP and SSH](../system/network.md) |
+| syslogd, ntpd | the system log and the clock | [launchd, startup and the system log](../system/startup.md), [The clock, restart and power-off](../system/clock-and-power.md) |
+| securityd | security sessions and keychains | [Security and login sessions](../system/security.md) |
+| smbd | Samba's file server, started by launchd when a client connects to port 139 or 445 | [Samba](../system/samba.md) |
 
-[Step 8](../steps/step-8-clean-boot.md) follows these daemons in a full boot, and explains the 60 seconds configd waited before naming `en0` until OpenSMU published `IOPMU`.
+[launchd, startup and the system log](../system/startup.md) follows these daemons in a full boot, and [The clock, restart and power-off](../system/clock-and-power.md) explains the 60-second wait for `en0` that a missing power-controller driver causes.
 
 ## Boot arguments
 
@@ -302,7 +302,7 @@ The boot tests use two arguments, set in `boot-args` from Open Firmware's prompt
 | Argument | Effect | Used in |
 |---|---|---|
 | `-v` | verbose boot: the kernel's and launchd's messages on the screen as they come | every boot test |
-| `-s` | single-user: launchctl starts a root shell before the multi-user start-up | Step 1, and QEMU's default in `boot-qemu` |
+| `-s` | single-user: launchctl starts a root shell before the multi-user start-up | single-user tests, and QEMU's default in `boot-qemu` |
 
 BootX also adds `-x`, a safe boot, when Shift is held, and the kernel reads others, which the project has not needed.
 

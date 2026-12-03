@@ -4,28 +4,23 @@ PowerDarwin builds Darwin 9.8, the open core of Mac OS X 10.5.8 Leopard (build `
 
 This book explains how, for a reader who knows Unix but has never worked on Darwin, Mac OS X's internals, PowerPC Macs, firmware or drivers. It explains each of those where it first matters, and again in the [glossary](reference/glossary.md).
 
-## What has been done
+## What it does
 
-The work is split into steps, each with a goal that can be checked on a running machine. Two machines check them: QEMU's `mac99`, an emulated G4 Power Mac that anyone can run, and an iMac G5 (`PowerMac12,1`), a real Mac used as the reference.
+Two machines run the image: QEMU's `mac99`, an emulated G4 Power Mac that anyone can run, and an iMac G5 (`PowerMac12,1`), a real Mac used as the reference. On them, PowerDarwin:
 
-```mermaid
-timeline
-    title The steps in the order they were reached
-    First boots : Our kernel boots the iMac with Leopard's userland
-                : Our kernel and userland boot QEMU to a shell
-    A system of its own : Step 1, a single-user shell from our files only
-                        : Step 2, a console login
-    A usable machine : Step 3, Ethernet and SSH
-                     : Step 4, everyday commands
-                     : Step 5, clock, restart and power-off
-                     : Step 6, securityd
-                     : Step 7, fan control
-                     : Step 8, a clean boot
-                     : Step 9, disks, bless and sound
-    A Unix system : Step 10, a working Unix system
-```
+- boots to a login prompt, or to a single-user shell, from its partition, and on the iMac from a USB key that holds the image, without its internal disk ([Booting](system/booting.md));
+- boots with nothing in its log but what Apple's own files or the missing closed parts cause ([launchd, startup and the system log](system/startup.md));
+- keeps the time, restarts and switches off, through OpenSMU on the iMac and an open driver for its PMU in QEMU ([The clock, restart and power-off](system/clock-and-power.md));
+- takes logins on the console and over SSH, and runs securityd ([Logins, accounts and passwords](system/accounts.md), [Security and login sessions](system/security.md), [Ethernet, DHCP and SSH](system/network.md));
+- brings up Ethernet, and on the iMac joins a WPA2 Wi-Fi network at boot, through an open driver and an open firmware for its AirPort Extreme ([OpenBCM43](synthesis/openbcm43.md));
+- mounts its disks, USB keys and CDs as they appear, on the iMac CDs and DVDs through a USB drive ([Disks, CDs and file systems](system/disks.md));
+- on the iMac, makes a partition the startup disk with bless ([Booting](system/booting.md#bless-and-the-startup-disk));
+- on the iMac, plays sound, drives the fans as quietly as Leopard does, and keeps the GPU and the north bridge cooler at idle than Leopard does, through an open kext that gates the GPU's clocks and lets its PCI Express link idle ([Sound](system/sound.md), [Heat](system/heat.md));
+- on the iMac, brings the FireWire bus up through an open driver, with no FireWire device tested ([FireWire](system/firewire.md));
+- runs everyday commands ([Everyday commands](system/commands.md));
+- on the iMac, compiles and links C and C++ programs with the release's own compilers, built from source, runs Perl, Python and Ruby, and shares a folder with another Mac through Samba ([Compilers, Perl, Python and Ruby](system/compilers-and-languages.md), [Samba](system/samba.md)).
 
-Steps 1 to 10 and 13 to 15 are reached, with Step 9's CDs tested through a USB drive, and Step 11 is reached in QEMU's `mac99`. The image boots to a login prompt, brings up Ethernet and takes SSH logins, runs everyday commands, keeps the time, restarts and switches off, runs securityd, drives the iMac's fans as quietly as Leopard does, and boots with nothing in its log but what Apple's own files or the missing closed parts cause. It also mounts its disks and USB keys as they appear, makes a partition the startup disk with bless, and plays sound. It compiles and links C and C++ programs with the release's own compilers, built from source, runs Perl, Python and Ruby, and shares a folder with another Mac through Samba. On the iMac, an open kext gates the GPU's clocks and lets its PCI Express link idle, so the GPU and the north bridge run cooler than under Leopard and the iMac starts from a USB key that holds the image, without its internal disk. It joins a WPA2 Wi-Fi network at boot, through an open driver and an open firmware for the iMac's AirPort Extreme. In QEMU's `mac99`, an open driver for its PMU keeps the clock, restarts and switches off, as OpenSMU does on the iMac. Step 12 is defined: FireWire disks.
+[What does not work yet](synthesis/not-yet.md) lists the rest.
 
 ## What makes it different
 
@@ -40,15 +35,15 @@ Apple's last bootable Darwin was [8.0.1](https://opensource.apple.com/static/iso
 
 - **Background**: what Darwin is, its history, the hardware and boot ideas the rest of the book uses, PowerPC Macs and QEMU, and the boot chain from power-on to `login:`.
 - **Method**: where the sources come from, how darwinbuild builds them, the project's rules, how the disk image is made, and how it is tested.
-- **The steps**: one chapter per step, two for Steps 1 and 3, each with its goal, what was built, what broke, how it was fixed, and how the step was proved.
-- **Synthesis**: the kinds of change the project had to make, OpenSMU and OpenBCM43 in full, the Wi-Fi around it, and what stays closed.
-- **Reference**: the glossary and indexes of deviations, projects and commits.
+- **The system**: one chapter per part of the system, each with what works, how it works and is built, what differs from Apple's and why, how it is proved, and what is missing. The project's own drivers for the power controllers and Wi-Fi, OpenSMU, OpenPMU and OpenBCM43, have chapters of their own.
+- **Limits**: what stays closed and why, what does not work yet, and two studies, of Wi-Fi's chips and of Bluetooth.
+- **Reference**: the kinds of change the project had to make, the glossary, and indexes of deviations and projects.
 
 ## Three ways to read it
 
-- To understand what was done: Background, then the steps in order.
-- To rebuild the image: Method, then the step chapters for the projects each one adds.
-- To build another Darwin, or for another Mac: Synthesis, then the step chapters it points to.
+- To understand the system: Background, then The system in order.
+- To rebuild the image: Method, then the chapters of The system for the projects each one builds.
+- To build another Darwin, or for another Mac: Kinds of deviation and What stays closed, then the chapters they point to.
 
 ## Conventions
 

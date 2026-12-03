@@ -64,7 +64,7 @@ Our `IOUSBFamily` and `IOHIDFamily` attach as they do to any USB keyboard and mo
 2. `IOUSBHIDDriver` takes interface 0 (class 3, subclass 1, protocol 1: a boot keyboard), with input reports of 8 bytes and an output report of 1 byte, the lights; and interface 1 (protocol 2: a boot mouse), with input reports of 3 bytes. Both are the generic personalities of `IOUSBHIDDriver.plist` and `IOUSBHIDDriverSafeBoot.plist`.
 3. `IOHIDEventDriver` sits on each: `IOHIDKeyboard` on the first, `IOHIDPointing` on the second, both attached to `IOHIDSystem`.
 
-On the console, where no program reads its events, IOHIDSystem hands each character to the kernel with `cons_cinput`, as it does for a wired keyboard ([Step 2](../steps/step-2-console-login.md)), so a Bluetooth keyboard types at `login:`.
+On the console, where no program reads its events, IOHIDSystem hands each character to the kernel with `cons_cinput`, as it does for a wired keyboard ([Drivers](../system/drivers.md)), so a Bluetooth keyboard types at `login:`.
 
 ### The test
 
@@ -221,4 +221,4 @@ If stage 2 shows that HID mode keeps its own pairings, route 2 ends there, and t
 - In IOUSBFamily-349.4.3: `IOUSBHIDDriver/IOUSBHIDDriver.plist`, `IOUSBHIDDriver/IOUSBHIDDriverSafeBoot.plist`, `AppleUSBMergeNub/AppleUSBMergeNub.plist`, `IOUSBFamily/Headers/IOUSBLib.h`, `IOUSBFamily/Headers/IOUSBDevice.h`. In IOHIDFamily-258.14: `IOHIDFamily/IOHIDDevice.h`, `IOHIDFamily/IOHIDKeyboard.cpp`, `IOHIDFamily/IOHIDPointing.cpp`, `IOHIDSystem/IOHIDSystem.cpp` (`cons_cinput`). In IOSerialFamily-32.2: `IOSerialDriverSync.h`. In xnu-1228.15.4: `config/Unsupported.exports`, `bsd/sys/socket.h`, `bsd/kern/tty.c`.
 - [reference/imacg5/](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/): `boot-kernel-log.txt`, with the two lines of `CSRHIDTransition`, and Leopard's list of loaded kexts.
 - [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md) and [RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md): the module's entries, NetBSD's `netbt` and `ubt`, FreeBSD's netgraph Bluetooth and BlueZ.
-- [What stays closed](what-stays-closed.md), [PowerPC Macs](../background/powerpc-macs.md), [What's next](../steps/whats-next.md), [Step 2](../steps/step-2-console-login.md), for IOHIDSystem and the console.
+- [What stays closed](what-stays-closed.md), [PowerPC Macs](../background/powerpc-macs.md), [What does not work yet](not-yet.md), [Drivers](../system/drivers.md), for IOHIDSystem and the console.

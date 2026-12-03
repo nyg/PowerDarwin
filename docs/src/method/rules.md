@@ -5,12 +5,11 @@
 - The five rules of README.md, and the reason behind each.
 - The order in which a build failure is fixed: the build environment first, then Apple's own later fix, and only then a new patch.
 - How the rules are checked: by comparing our binaries with Apple's, and by checking every file on the image against the project's builds.
-- How the rules changed as the work went on.
-- The seven kinds of deviation, which the step chapters use to sort every change.
+- The seven kinds of deviation, which the chapters use to sort every change.
 
 ## Why rules at all
 
-Building Darwin 9 means building some four hundred projects that Apple never built outside its own build system, and dozens of them fail at first. Each failure can be fixed in many ways, and the easy ones, such as copying a file from Leopard or editing a source until it compiles, would give an image that boots but says nothing about what Apple's published sources make. The rules decide, before any failure, which fixes are allowed and in which order. They were written before the first build, in commit `55f21a1`, with the goal of Step 1.
+Building Darwin 9 means building some four hundred projects that Apple never built outside its own build system, and dozens of them fail at first. Each failure can be fixed in many ways, and the easy ones, such as copying a file from Leopard or editing a source until it compiles, would give an image that boots but says nothing about what Apple's published sources make. The rules decide, before any failure, which fixes are allowed and in which order.
 
 ## The five rules
 
@@ -24,7 +23,7 @@ The hash lets anyone check that a source is the one Apple published, byte for by
 
 The rule allows two moves. One is taking Apple's own later fix, as rule 2 describes, which is usually a few functions of a later release rather than the whole later version. The other is for a version Apple never published: Leopard's versions of the ATA disk driver and the SCSI family are missing, so Panther's, the nearest published, stand in for them ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), [D85](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d85)), and CarbonHeaders 18.1, from Apple's GitHub, gives the headers the build list's CarbonHeaders lacks ([D73](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d73), [D111](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d111)). configd_plugins 91 was never published either, so its plug-ins are built from configd 212.2's source ([D58](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d58)). Panther's two drivers are deviations of the kind `closed-replacement`, and closed parts of Leopard as far as the project is concerned.
 
-The firmware clause has one use, the iMac G5's Wi-Fi chip. The chip runs a program of its own that its driver loads, Broadcom's is closed, and no Apple source exists to build in its place, so OpenFWWF is assembled from its source by an assembler that is built from its own ([D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130), [Step 15](../steps/step-15-wifi.md)). The firmware runs on the chip's processor, not on the Mac's, and the assembler stays off the image.
+The firmware clause has one use, the iMac G5's Wi-Fi chip. The chip runs a program of its own that its driver loads, Broadcom's is closed, and no Apple source exists to build in its place, so OpenFWWF is assembled from its source by an assembler that is built from its own ([D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130), [OpenBCM43](../synthesis/openbcm43.md)). The firmware runs on the chip's processor, not on the Mac's, and the assembler stays off the image.
 
 ### Rule 2: the smallest fix, in this order
 
@@ -43,6 +42,7 @@ When the code itself is at fault, Apple may have fixed it in a later release, an
 | [D56](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d56) | swift-corelibs-foundation | `CFStringTransform`, which Apple's closed CoreFoundation has, from Apple's later open one |
 | [D62](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d62) | CF-635 | binary property lists written to a stream |
 | [D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83) | ntp-45.1, Mac OS X 10.6 | `ntpd-wrapper`'s wait for DNS at boot |
+| [D116](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d116) | IOGraphics 330, Mac OS X 10.6 | a display timer that, with no window server, stops the console taking keys |
 
 Only when neither works is the fix a new patch, and then the smallest that fixes the error. A reader can then check it in a minute, and anyone who later finds Apple's own fix can swap it in. [D46](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d46) is one: a function of Libinfo passes the wrong pointer when DirectoryService is not running, and its row says why no backport exists: "Libinfo 330 (10.6) replaced this code, so there is no fix to backport." The patch changes one argument.
 
@@ -75,13 +75,13 @@ DEVIATIONS.md records what was changed, with the error that called for it. With 
 
 These are the compilers, the assembler and the linkers of Mac OS X 10.5.8, as its build list names them. Two reasons hold the project to them. Apple's sources were written for those compilers, and a later compiler may reject code they accepted, or compile it differently. And the comparisons with Apple's binaries go down to the instructions: our AppleMacRISC4PE has 116 of its 123 functions the same instruction for instruction as Apple's, and a different compiler would not produce the same instructions.
 
-darwinbuild installs those four projects into every BuildRoot from their Roots, and links the tools of its copy of Xcode to them, so Xcode projects are compiled by the same compilers ([darwinbuild and the build machine](darwinbuild.md)). Until Step 10 those Roots were Apple's; since then they are our builds of the four, which give the same output as Apple's for the same input, and which the image carries too ([Step 10](../steps/step-10-working-unix.md)). The build script at the top of each log prints the compiler's and the assembler's versions, so every log, which darwinbuild keeps on the build machine and the project does not publish, shows which ones a build used.
+darwinbuild installs those four projects into every BuildRoot from their Roots, and links the tools of its copy of Xcode to them, so Xcode projects are compiled by the same compilers ([darwinbuild and the build machine](darwinbuild.md)). Those Roots are our builds of the four, which give the same output as Apple's for the same input, and which the image carries too ([Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md)); the builds before them in the build order use Apple's Roots of the same versions. The build script at the top of each log prints the compiler's and the assembler's versions, so every log, which darwinbuild keeps on the build machine and the project does not publish, shows which ones a build used.
 
 ### Rule 5: open source only in the image
 
 > The image holds only what is built from open source or written by this repo's scripts: no Apple binary, and no prebuilt binary that a source carries. Closed tools may run the build.
 
-The goal is a Darwin 9 made from Apple's published sources. A closed binary on the image would hide what the sources cannot do: with Apple's AppleSMU, the image would have restarted and kept time from the first boot, and would not show that this needs a driver Apple never published. With the rule, every closed part the system needs shows up, either as something missing, such as the clock in QEMU, or as an open replacement written for it, such as OpenSMU.
+The goal is a Darwin 9 made from Apple's published sources. A closed binary on the image would hide what the sources cannot do: with Apple's AppleSMU, the image would have restarted and kept time from the first boot, and would not show that this needs a driver Apple never published. With the rule, every closed part the system needs shows up, either as something missing, such as sleep, or as an open replacement written for it, such as OpenSMU.
 
 The rule draws a line between running the build and the result. Closed tools may build: Leopard runs darwinbuild, Xcode runs Xcode projects, Apple's Roots fill the first BuildRoots, and the SDK's headers stand in where no project publishes them ([D36](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d36)). None of it may reach the image.
 
@@ -93,27 +93,12 @@ The rules are checked by the scripts and by comparisons, not by trust.
 
 - Rule 1: `scripts/fetch-sources` checks every tarball against `manifest/9L30.sha256`, `scripts/stage-sources` reads each version from `manifest/9L30.tsv`, unless it is given as `<project>=<version>`, and it changes nothing but what `patches/` says: the patches, and the files that a `touch` list there names.
 - Rule 3: every patch, file of `env/` and replacement has its row, and each step of `scripts/prepare-buildroot` is named after the row it puts in place.
-- Rules 1, 2 and 4: our binaries are compared with Leopard's, on the PowerPC slice: the symbols each imports and exports, with `nm`; the sizes of its code and data, with `size`; and, for a few drivers and BootX, the disassembly of each function. When they match, the build is as Apple's. When they do not, the difference is tracked down, such as Apple's quarantine functions missing from our first libSystem, which became [D15](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d15). [How testing is done](testing.md) shows how the comparisons are made.
-- Rule 5: the MD5 of every file on an image is compared with the files of the project's builds, and only the files `make-test-image` writes or edits may be unknown. Most new images were checked this way: on 21 November 2026, for instance, all 12,301 files of the image came from our builds except the twelve that `make-test-image` writes or edits. [Making the image](making-the-image.md) explains the check.
-
-## How the rules changed
-
-The rules have changed six times, the first five to say more exactly what was already done. Their numbers here are today's.
-
-- Rule 3 gained `replacements/` in commit `133c877`, on 19 November, when the first stubs for closed libraries were written: the sandbox library's ([D13](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d13)) and, soon after, the quarantine library's ([D15](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d15)).
-- Rule 1, then a rule of its own on sources, gained a clause in commit `2867afc`, the same day, once the search for IOATABlockStorage 200.1.8 and IOSCSIArchitectureModelFamily 200.3.6 had found that neither was ever published.
-- Rule 5 first read: "The final image contains no Apple binary: darwinbuild's Roots and the host's SDK only bootstrap the first build." Commit `4ac9c86`, on 21 November, widened it to every prebuilt binary a source carries and named the closed tools that may run the build.
-- On 22 November, in commit `abd1898`, the six rules became five: the rule on versions and the rule on sources merged into rule 1, which now also lets a project Apple never published at 9L30's version be built at the nearest version it did publish.
-- Later that day, in commit `80e5289`, rule 2 gained its sentence on missing closed parts, and rule 3 the one on the files that `make-test-image` writes or edits.
-- On 1 December, rule 1 admitted open firmware from outside Apple's release, for the iMac G5's Wi-Fi chip ([Step 15](../steps/step-15-wifi.md)).
-
-Rule 5 applies to the image a step is proved with, and the early test images did not meet it. The first boot in QEMU, on 19 November, used Leopard's BootX and Leopard's drivers with our kernel and userland, and our drivers replaced Leopard's one project at a time. The twelfth boot test, the next day, was the first whose every file came from our builds or the script; that is what Step 1 asks.
-
-Deviations change too. A `deferred` deviation turns a feature off until the project it needs is built, and is dropped once it is. [D26](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d26) built launchctl without Security, and [D45](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d45) made the console login's `pam_launchd` optional, both because securityd was not built yet. When securityd was built, in commit `a4d892a`, both were undone: launchctl links Security again and `pam_launchd` is required, as Apple ships them. Their rows stay, marked `dropped`.
+- Rules 1, 2 and 4: our binaries are compared with Leopard's, on the PowerPC slice: the symbols each imports and exports, with `nm`; the sizes of its code and data, with `size`; and, for a few drivers and BootX, the disassembly of each function. When they match, the build is as Apple's. When they do not, the difference is tracked down, such as Apple's quarantine functions, which our libSystem lacks without [D15](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d15). [How testing is done](testing.md) shows how the comparisons are made.
+- Rule 5: the MD5 of every file on an image is compared with the files of the project's builds, and only the files `make-test-image` writes or edits may be unknown. [Making the image](making-the-image.md) explains the check.
 
 ## The seven kinds of deviation
 
-Every row of DEVIATIONS.md has one of seven kinds. The step chapters use them to say at a glance what sort of change a fix is.
+Every row of DEVIATIONS.md has one of seven kinds. The chapters use them to say at a glance what sort of change a fix is.
 
 | Kind | Meaning | Examples |
 |---|---|---|
@@ -131,5 +116,4 @@ Two pairs are easy to confuse. A `bug` is a fault in what Apple published; a `bi
 
 - [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md), "Rules".
 - [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md): its header, its columns and the list of kinds after the table.
-- Commits: `55f21a1` (the goal and the rules), `133c877` (rule 3), `2867afc` (rule 1), `4ac9c86` (rule 5), `abd1898` (five rules), `a4d892a` (D26 and D45 dropped).
 - The deviations named in this chapter, in particular [D46](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d46) for a patch with no fix to backport.
