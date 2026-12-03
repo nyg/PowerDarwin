@@ -165,6 +165,7 @@ sudo tee $mount/Library/Preferences/SystemConfiguration/com.apple.Boot.plist > /
 </plist>
 EOF
 sudo sed -i '' 's/^#X11Forwarding no$/X11Forwarding yes/' $mount/private/etc/sshd_config
+sudo sed "s/^# login:/# xdm:/" $mount/private/etc/pam.d/login | sudo tee $mount/private/etc/pam.d/xdm > /dev/null
 sudo chroot $mount /usr/X11/bin/fc-cache -s
 
 sudo mkdir -p $doc/licenses $doc/notices
