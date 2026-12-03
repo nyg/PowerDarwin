@@ -6,7 +6,7 @@ Tested: on this model PowerDarwin boots cleanly to a single-user shell and to a 
 
 The drivers Leopard 10.5.8 loads on this model, matched to the 9L30 projects that build them. Raw data: [reference/imacg5/](../reference/imacg5/).
 
-A driver's `CFBundleVersion` encodes its project version: `2.0.4d9` is project 204.0.9, `1.7.2f1` is 172.3.1. Every driver below whose project is listed carries exactly that project's 9L30 version, except `AppleGPIO` and `MacIOGPIO` (`1.3.0d0`, while 9L30 lists `AppleGPIO` 131.0.0).
+A driver's `CFBundleVersion` often encodes its project version: `2.0.4d9` is project 204.0.9, `1.7.2f1` is 172.3.1. Some drivers below carry only the first number of their project's 9L30 version (`IOUSBMassStorageClass` `2.0.8`, project 208.0.1), and some another version: `AppleGPIO` and `MacIOGPIO` (`1.3.0d0`, while 9L30 lists `AppleGPIO` 131.0.0), `AppleK2SATARoot` (`1.0.5b1`, 105.2.2), `AppleI2C` (`4.0.0d2`, 400.0.3), `IOATAFamily` (`2.0.1`, 202.0.1) and `IOATABlockStorage` (`2.0.6`, 200.1.8). Families number their drivers their own way: `IOPCIFamily` is `2.6` for project 110, `IOStorageFamily` `1.5.6` for 92.9, `IOHIDFamily` `1.5.5` for 258.14. [loaded-kexts.tsv](../reference/imacg5/loaded-kexts.tsv) gives each driver's version.
 
 ### Needed for a single-user shell
 

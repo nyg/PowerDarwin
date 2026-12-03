@@ -42,6 +42,7 @@ When the code itself is at fault, Apple may have fixed it in a later release, an
 | [D56](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d56) | swift-corelibs-foundation | `CFStringTransform`, which Apple's closed CoreFoundation has, from Apple's later open one |
 | [D62](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d62) | CF-635 | binary property lists written to a stream |
 | [D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83) | ntp-45.1, Mac OS X 10.6 | `ntpd-wrapper`'s wait for DNS at boot |
+| [D116](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d116) | IOGraphics 330, Mac OS X 10.6 | a display timer that, with no window server, stops the console taking keys |
 
 Only when neither works is the fix a new patch, and then the smallest that fixes the error. A reader can then check it in a minute, and anyone who later finds Apple's own fix can swap it in. [D46](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d46) is one: a function of Libinfo passes the wrong pointer when DirectoryService is not running, and its row says why no backport exists: "Libinfo 330 (10.6) replaced this code, so there is no fix to backport." The patch changes one argument.
 
