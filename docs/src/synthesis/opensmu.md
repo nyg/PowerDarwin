@@ -6,13 +6,17 @@
 - How a driver finds the SMU in the device tree, and how three platform functions, performed by two other drivers, carry every command to it.
 - Which commands OpenSMU sends, and the arithmetic that turns the SMU's clock into the kernel's time.
 - How the fan thread reads five sensors of three kinds, turns them into fan speeds through zones and a rubber band, and runs every fan at full speed when anything is wrong.
-- How a kext is packaged and built, where each piece of knowledge came from and under which licence, and what OpenSMU leaves undone.
+- How a kext is packaged and built, where each piece of knowledge came from and under which licence, how OpenSMU was proved, and what it leaves undone.
+
+## What works
+
+On an iMac G5 (`PowerMac12,1`), OpenSMU reads and sets the SMU's clock for the kernel, restarts and powers off the iMac, and publishes the two resources for which the kernel and the processor's driver wait, so that the iMac boots without waiting for them ([The clock, restart and power-off](../system/clock-and-power.md)). On the 17-inch model it runs the three fans from five sensors: at idle they turn at their lowest speeds, and when a sensor fails, every fan runs at full speed. QEMU's `mac99` has no SMU, so OpenSMU has nothing to start on there; its PMU has a driver of its own, [OpenPMU](../system/openpmu.md).
 
 ## Why a new driver
 
 ### The SMU
 
-The iMac G5 (`PowerMac12,1`) has an SMU, a system management unit: a small processor on the logic board, with firmware of its own, that keeps running while the machine is switched off. It keeps the real-time clock, switches the power, reads temperature sensors and sets the speed of the three fans ([PowerPC Macs](../background/powerpc-macs.md)). The kernel reaches it through a driver, as it reaches any device. QEMU's `mac99` and many G4 Macs have a PMU instead, an older chip for the same jobs, with another protocol.
+The iMac has an SMU, a system management unit: a small processor on the logic board, with firmware of its own, that keeps running while the machine is switched off. It keeps the real-time clock, switches the power, reads temperature sensors and sets the speed of the three fans ([PowerPC Macs](../background/powerpc-macs.md)). The kernel reaches it through a driver, as it reaches any device. QEMU and many G4 Macs have a PMU instead, an older chip for the same jobs, with another protocol, which [OpenPMU](../system/openpmu.md) speaks.
 
 ### What AppleSMU does on Leopard
 
@@ -24,13 +28,13 @@ Leopard's driver for the SMU is AppleSMU 1.2.1d1. It is closed: Leopard ships th
 - It publishes `AppleSMUDevice` nubs for the fans, for the sensors the SMU reads, and for the SMU's own I²C buses.
 - It puts the machine to sleep and wakes it.
 
-The fans are not AppleSMU's alone: on Leopard a platform plug-in, closed as well, decides each fan's speed from a thermal profile, through AppleSMU's nubs and partitions ([Step 7](../steps/step-7-fans.md)).
+The fans are not AppleSMU's alone: on Leopard a platform plug-in, closed as well, decides each fan's speed from a thermal profile, through AppleSMU's nubs and partitions ([Heat](../system/heat.md)).
 
-Rule 5 keeps every Apple binary off the image ([The rules](../method/rules.md)). Without AppleSMU the iMac still boots, but its clock starts at 1970, it cannot restart or switch itself off ([Step 5](../steps/step-5-clock-and-power.md)), the SMU's firmware runs the fans by its own loud rules ([Step 7](../steps/step-7-fans.md)), and IOKit never goes quiet ([Step 8](../steps/step-8-clean-boot.md)).
+Rule 5 keeps every Apple binary off the image ([The rules](../method/rules.md)). Without AppleSMU the iMac still boots, but its clock starts at 1970 and it cannot restart or switch itself off ([The clock, restart and power-off](../system/clock-and-power.md)), the SMU's firmware runs the fans by its own loud rules ([Heat](../system/heat.md)), and IOKit never goes quiet ([The 60-second wait](../system/clock-and-power.md#the-60-second-wait)).
 
 ### What OpenSMU is
 
-OpenSMU is a new kext, under the MIT licence, in [replacements/OpenSMU/](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/), recorded in DEVIATIONS.md as [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), a `closed-replacement`. It grew in four steps: the clock, restart and power-off for Step 5 (commit `46f349e`), the fans for Step 7 (`3fe1c44`, then `d6316f8` for the LM75 readings), the `IOPMU` resource for Step 8 (`fd34289`), and, after Step 7's tests, Apple's pairs of sensor and fan, the rubber band and the thermal-model check, boot-tested in Step 10 ([below](#what-the-tests-showed-and-what-is-still-to-test)).
+OpenSMU is a new kext, under the MIT licence, in [replacements/OpenSMU/](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/), recorded in DEVIATIONS.md as [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), a `closed-replacement`.
 
 | File | What it holds |
 |---|---|
@@ -45,7 +49,7 @@ Of AppleSMU's five jobs, OpenSMU does the first two, and runs the fans in place 
 
 ### The `smu` node
 
-Open Firmware describes the machine to the kernel as a device tree, and IOKit makes a nub, an entry in its registry, for each node ([The boot chain](../background/boot-chain.md)). The SMU is a node named `smu`. OpenSMU's Info.plist holds one personality, the description of what a driver matches: it asks IOKit to start the class `OpenSMU` on a nub of the class `IOPlatformDevice` whose name is `smu` (`IONameMatch`), as AppleSMU's personality does.
+Open Firmware describes the machine to the kernel as a device tree, and IOKit makes a nub, an entry in its registry, for each node ([The boot chain](../background/boot-chain.md)). The SMU is a node named `smu`. OpenSMU's Info.plist holds one personality, the description of what a driver matches: it asks IOKit to start the class `OpenSMU` on a nub of the class `IOPlatformDevice` whose name is `smu` (`IONameMatch`), as AppleSMU's personality does. Its `OSBundleRequired` is `Root`, so the driver is in the driver cache and starts at boot, before the kernel first asks for the time.
 
 The node also tells a driver how to talk to the SMU. It carries three properties named after platform functions, `platform-doorbell-buff`, `platform-doorbell-req` and `platform-doorbell-ack`. Each holds a phandle, Open Firmware's number for a node: the node whose driver performs that function. On the iMac, as Leopard's IORegistry shows, `-buff` names the K2, the I/O controller, and `-req` and `-ack` name `smu-doorbell`, one of the K2's GPIO lines, its general-purpose inputs and outputs.
 
@@ -63,7 +67,7 @@ AppleGPIO does not touch the K2's registers itself. It hands each read or write 
 
 ### Resources and `callPlatformFunction`
 
-A driver finds the one that performs a function through IOKit resources. A resource is a name that a driver publishes on IOKit's `IOResources` entry, with an object as its value, so that others can wait for it. AppleK2 and AppleGPIO each publish one for every function they perform, named after the function and the phandle of the node it serves, such as `platform-doorbell-buff-` and eight hex digits, with themselves as the value ([Step 5](../steps/step-5-clock-and-power.md)).
+A driver finds the one that performs a function through IOKit resources. A resource is a name that a driver publishes on IOKit's `IOResources` entry, with an object as its value, so that others can wait for it. AppleK2 and AppleGPIO each publish one for every function they perform, named after the function and the phandle of the node it serves, such as `platform-doorbell-buff-` and eight hex digits, with themselves as the value.
 
 OpenSMU's `findFunction` builds each of the three names from the `smu` node's `AAPL,phandle` property, the phandle as IOKit keeps it, and waits up to 30 seconds for each with `waitForService(resourceMatching(name))`. If one is missing, OpenSMU logs `OpenSMU: <name> did not show up` and does not start.
 
@@ -73,7 +77,29 @@ From then on, OpenSMU calls each function with `callPlatformFunction`, IOKit's c
 
 ### The command page
 
-The kernel leaves each command in a page of memory, tells the SMU where it is and rings the doorbell; the SMU reads the command, a form of DMA ([Hardware and boot basics](../background/hardware-basics.md)), and writes its reply over it, with the command's bits inverted in byte 0. [Step 5](../steps/step-5-clock-and-power.md) gives the page's layout. OpenSMU allocates the page, 4 KB on a page boundary, with `IOMallocAligned`, asks the kernel's map of its own memory, with `pmap_find_phys`, for the physical address that the SMU must be given, and refuses to start if that address lies above 4 GB, past the doorbell register's 32 bits.
+The SMU does not have registers that the kernel writes a command into. Instead, the kernel leaves the command in memory, tells the SMU where it is, and rings a bell, the doorbell; the SMU reads the command from memory by itself, a form of DMA ([Hardware and boot basics](../background/hardware-basics.md)), writes its reply over it, and signals that it is done. OpenSMU keeps one page of memory for its commands, laid out like this:
+
+| Byte | Sent | Reply |
+|---|---|---|
+| 0 | the command, such as `0x8e` for the clock | the command with every bit inverted, `0x71` for `0x8e` |
+| 1 | the length of the data that follows | the length of the reply's data |
+| 2 on | the data | the reply's data |
+
+OpenSMU allocates the page, 4 KB on a page boundary, with `IOMallocAligned`, and asks the kernel's map of its own memory, with `pmap_find_phys`, for the physical address that the SMU must be given, the address in the memory chips that a device sees. The address goes to the SMU as a 32-bit number, so OpenSMU refuses to start if it lies above 4 GB. When it starts, it logs the page's address, such as `OpenSMU: command buffer at 0x0627f000`.
+
+### Sending a command
+
+Sending a command, in `OpenSMU::sendCommand`, takes these steps:
+
+1. Write the command, its length and its data into the page.
+2. Flush the page from the processor's cache. The processor keeps recent writes in its cache, and the SMU reads memory, not the cache, so without the flush it could read an old command.
+3. Call `platform-doorbell-buff` with the page's physical address.
+4. Call `platform-doorbell-req` to ring.
+5. Call `platform-doorbell-ack` every 100 microseconds until it says the reply is there, for at most 2 seconds. This is polling: the driver asks again and again instead of waiting for an interrupt.
+6. Flush the page from the cache again, so that the processor reads the SMU's reply and not its own stale copy.
+7. Check that byte 0 holds the command with its bits inverted, and that the reply is as long as expected; then copy the reply out.
+
+A lock keeps two commands from using the page at once, since the kernel's clock and power calls and the fan thread can all send one. The two flushes are made with `flush_dcache`: the command's bytes before it rings, the header and the longest reply, 255 bytes, after. No answer in 2 seconds gives `kIOReturnTimeout`; a byte 0 that is not the command inverted, `0x27` for `0xd8`, gives `kIOReturnIOError`; a reply shorter than expected, `kIOReturnUnderrun`. Each failure is logged as `OpenSMU: command 0x.. failed with 0x........, buffer holds 0x.. 0x..`, with the first two bytes the SMU left.
 
 ### Reading the CPU diode, step by step
 
@@ -102,8 +128,6 @@ sequenceDiagram
     M-->>O: 0x27, length 2, reading
 ```
 
-`OpenSMU::sendCommand` does the same for every command, under a lock, since the kernel's clock and power calls and the fan thread can all send one, and with the two cache flushes that [Step 5](../steps/step-5-clock-and-power.md) explains, made with `flush_dcache`: the command's bytes before it rings, the header and the longest reply, 255 bytes, after. It then checks the reply. No answer in 2 seconds gives `kIOReturnTimeout`; a byte 0 that is not the command inverted, `0x27` for `0xd8`, gives `kIOReturnIOError`; a reply shorter than expected, `kIOReturnUnderrun`. Each failure is logged as `OpenSMU: command 0x.. failed with 0x........, buffer holds 0x.. 0x..`, with the first two bytes the SMU left.
-
 ## The commands
 
 No documentation of the SMU's commands by Apple was found. They are known from NetBSD's driver for the same chip, [`smu.c`](https://github.com/NetBSD/src/blob/trunk/sys/arch/macppc/dev/smu.c), under the BSD licence, and OpenSMU speaks the same protocol without its code. These are the ones OpenSMU sends:
@@ -125,9 +149,23 @@ Speeds are in rpm, high byte first, as PowerPC stores numbers ([Hardware and boo
 
 OpenSMU reads two SDB partitions. Partition `0x18` holds the CPU diode's calibration, its slope in bytes 4 and 5 and its offset, a signed number, in bytes 6 and 7. Partition `0x25` holds, in byte 4, the thermal model, which tells the two iMac G5 models apart: 2 for the 17-inch, 3 for the 20-inch, both `PowerMac12,1`. In both, byte 0 is the partition's own ID, which OpenSMU checks. Apple's published plug-in, in AppleMacRISC4PE 186.3.1, reads more of them: `0x12` for the processor's highest allowed temperature, `0x17` for the CPU fan loop's settings, `0x21` for the constants that turn the processor's current and voltage into watts.
 
+OpenSMU reads the partitions from the SMU itself, as NetBSD's `smu.c` does: command `0x3e` returns where a partition is, and command `0xee` reads its bytes. On Leopard, the IORegistry shows partition `0x18` as a property of the `smu` node, `sdb-partition-18`, but on the iMac that property is not Open Firmware's: AppleSMU copies the SDB partitions into the node when it starts. Without AppleSMU, the node has none: read from the property, the calibration is missing, and OpenSMU leaves the fans to the SMU's firmware with:
+
+```text
+OpenSMU: no CPU diode calibration, the SMU keeps the fans
+```
+
 ## The clock
 
-The SMU keeps the date as seven bytes in BCD, binary-coded decimal, with a two-digit year from 2000, and ApplePlatformExpert, the kernel's platform expert for Apple's PowerPC Macs, wants one number, the seconds since 1 January 1904 in local time ([Step 5](../steps/step-5-clock-and-power.md) gives both formats).
+The SMU keeps the date as seven bytes in BCD, binary-coded decimal, where each decimal digit takes four bits, so that 59 is stored as the byte `0x59`. Command `0x8e` with `0x81` as its data returns the date; with `0x80` followed by a date it sets the clock. For Saturday 21 November 2026 at 12:00:00, the bytes are:
+
+| Seconds | Minutes | Hours | Day of week | Day | Month | Year |
+|---|---|---|---|---|---|---|
+| `0x00` | `0x00` | `0x12` | `0x06` | `0x21` | `0x11` | `0x26` |
+
+The year is two digits from 2000, and the day of the week counts from Sunday as 0.
+
+ApplePlatformExpert, the kernel's platform expert for Apple's PowerPC Macs, does not want those seven bytes. It wants the time as one number of seconds since 1 January 1904, the epoch of the classic Mac OS, in local time, as Macs have kept their hardware clock since before Mac OS X. It then subtracts the time-zone offset, which it reads from XPRAM, a small area of NVRAM kept from the classic Mac OS, and the 2,082,844,800 seconds from 1904 to 1970, to get Unix time ([The clock, restart and power-off](../system/clock-and-power.md#the-clock-and-iortc)). Because the hardware clock holds local time with Leopard's own offset from XPRAM, Darwin 9 and Leopard read the same clock in the same way: what one writes, the other reads back.
 
 ### Days since 1904
 
@@ -139,20 +177,20 @@ So OpenSMU's `readWriteTimeOfDay`, the function it puts in `PE_read_write_time_o
 4. In its year, a day lies `(153 × m + 2) / 5 + day − 1` days after 1 March, where `m` counts the months from March as 0, in integer division. The formula gives the pattern of month lengths from March on, 31, 30, 31, 30, 31.
 5. The sum counts days from 1 March of year 0. Taking away 719,468 makes it days from 1 January 1970, and adding 24,107, the days from 1904 to 1970, days from 1 January 1904.
 
-For Saturday 21 November 2026, the day Step 5 was reached: November is month 8 counted from March, so the day lies `(153 × 8 + 2) / 5 + 21 − 1`, or 265 days, into the year; 2026 is year 26 of the era that starts in 2000, era 5, so the day is 26 × 365 + 6 + 265, or 9,761 days, into the era. Then 5 × 146,097 + 9,761 − 719,468 + 24,107 gives 44,885 days since 1904. The way back runs the same steps in reverse, in `dateFromDaysSince1904`. The day of the week, which the SMU wants when the clock is set, is `(days + 5) mod 7`, counted from Sunday as 0, since 1 January 1904 was a Friday: here 6, a Saturday.
+For Saturday 21 November 2026: November is month 8 counted from March, so the day lies `(153 × 8 + 2) / 5 + 21 − 1`, or 265 days, into the year; 2026 is year 26 of the era that starts in 2000, era 5, so the day is 26 × 365 + 6 + 265, or 9,761 days, into the era. Then 5 × 146,097 + 9,761 − 719,468 + 24,107 gives 44,885 days since 1904. The way back runs the same steps in reverse, in `dateFromDaysSince1904`. The day of the week, which the SMU wants when the clock is set, is `(days + 5) mod 7`, counted from Sunday as 0, since 1 January 1904 was a Friday: here 6, a Saturday.
 
 ### A number too large for its type
 
 At 12:00:00 that day, the clock reads 44,885 × 86,400 + 43,200, or 3,878,107,200 seconds since 1904. The kernel passes the number as a `long`, which on 32-bit PowerPC is signed and holds at most 2,147,483,647, about 68 years: seconds since 1904 have not fitted in it since 1972. The number wraps around to −416,860,096. It works all the same, because ApplePlatformExpert only adds and subtracts offsets, and they wrap around the same way: −416,860,096 less 2,082,844,800, the seconds from 1904 to 1970, wraps back to 1,795,262,400, which is the Unix time of that moment if the time-zone offset is zero. OpenSMU treats the number as unsigned. On reading, it also checks that the month lies between 1 and 12 and the day between 1 and 31, and otherwise reports a failure to the kernel rather than a date made from garbage. With a two-digit year from 2000, its clock covers the years 2000 to 2099.
 
-## `IORTC` and `IOPMU`
+## The kernel's hooks, `IORTC` and `IOPMU`
 
-Once the command page and the three functions are ready, `start` fills in the kernel's two hooks with `readWriteTimeOfDay` and `haltRestart`, which sends `SHUTDOWN` or `RESTART` ([Step 5](../steps/step-5-clock-and-power.md)). It then publishes two resources, each with OpenSMU as its value, calls `registerService` so that other drivers can match it, and starts the fans.
+Once the command page and the three functions are ready, `start` fills in the kernel's two hooks with `readWriteTimeOfDay` and `haltRestart`. `haltRestart` sends command `0xaa` with `SHUTDOWN` when the kernel asks to halt (`kPEHaltCPU`) and with `RESTART` when it asks to restart (`kPERestartCPU`). `start` then publishes two resources, each with OpenSMU as its value, calls `registerService` so that other drivers can match it, and starts the fans.
 
-- `IORTC` ends ApplePlatformExpert's wait of up to 30 seconds for the clock ([Step 5](../steps/step-5-clock-and-power.md)).
+- `IORTC` ends ApplePlatformExpert's wait of up to 30 seconds for the clock ([The clock, restart and power-off](../system/clock-and-power.md#the-clock-and-iortc)).
 - `IOPMU` is the name under which a Mac's power controller announces itself. AppleMacRISC4PE's `MacRISC4CPU::start` waits for it with no time-out before it returns, and AppleU3, the platform driver's class for the north bridge, waits for it in its sleep path. Both keep the value as their "PMU", and call it only to put the machine to sleep (`sleepNow`) or to change the processor's speed (`setSpeedNow`). The image does neither, and OpenSMU handles neither call.
 
-Until OpenSMU published `IOPMU`, IOKit never went quiet on the iMac; in QEMU, whose processor driver waits for a driver of the class `ApplePMU`, it still does not ([Step 8](../steps/step-8-clean-boot.md)).
+Without `IOPMU`, IOKit never goes quiet on the iMac, and configd waits 60 seconds for it before it names `en0` ([The 60-second wait](../system/clock-and-power.md#the-60-second-wait)). In QEMU, whose processor driver waits for a driver of the class `ApplePMU` instead, OpenPMU, whose class derives from one named `ApplePMU`, ends that wait ([OpenPMU](../system/openpmu.md#two-classes-one-name)).
 
 ## The fans
 
@@ -187,7 +225,7 @@ The sensors are nodes of type `temp-sensor`, each with a `location` and a `reg`,
 
 ### Reading over I²C
 
-The four chips sit on the U4's I²C bus, which our IOI2CFamily drives ([Step 7](../steps/step-7-fans.md)). OpenSMU fills in an `IOI2CCommand`, IOI2CFamily's description of one transfer: a read, the chip's address, the sub-address of the register to read, the byte count, combined mode (the register's number is written, then the bytes read, in one transfer), and two retries. It then calls the platform function `IOI2CReadI2CBus` on the chip's nub, passing the command and the default client key, with which IOI2CFamily takes and releases the bus around the transfer. A nub that does not handle a platform function passes it to its provider, so the call goes up to IOI2CFamily's bus, which adds its bus number, and to the controller, which runs the transfer. The names come from `IOI2CDefs.h`, a header that IOI2CFamily installs only in its private `IOI2C.framework`.
+The four chips sit on the U4's I²C bus, which our IOI2CFamily drives ([Heat](../system/heat.md)). OpenSMU fills in an `IOI2CCommand`, IOI2CFamily's description of one transfer: a read, the chip's address, the sub-address of the register to read, the byte count, combined mode (the register's number is written, then the bytes read, in one transfer), and two retries. It then calls the platform function `IOI2CReadI2CBus` on the chip's nub, passing the command and the default client key, with which IOI2CFamily takes and releases the bus around the transfer. A nub that does not handle a platform function passes it to its provider, so the call goes up to IOI2CFamily's bus, which adds its bus number, and to the controller, which runs the transfer. The names come from `IOI2CDefs.h`, a header that IOI2CFamily installs only in its private `IOI2C.framework`.
 
 ### Temperatures as integers
 
@@ -208,19 +246,19 @@ The three kinds of sensor each have their own format. `readSensor` turns each in
       return true;
 ```
 
-- The CPU diode. The SMU's ADC turns its voltage into a 16-bit number ([Step 7](../steps/step-7-fans.md)), which the slope from partition `0x18` scales and the offset, times 1,024, shifts into 16.16.
-- The LM75. Its temperature register, register 0, is 16 bits wide, read high byte first, and OpenSMU keeps its top 9 bits, the temperature in half degrees, with the mask `0xFF80` ([Step 7](../steps/step-7-fans.md) tells why). Read as a signed number of 1/256 degrees, the high byte holds whole degrees and the top bit of the low byte the half, so multiplying by 256 makes 16.16: `0x2B80` is 43.5 °C.
+- The CPU diode. The SMU's ADC turns its voltage into a 16-bit number ([Heat](../system/heat.md)), which the slope from partition `0x18` scales and the offset, times 1,024, shifts into 16.16.
+- The LM75. It measures in steps of 0.5 °C. Its temperature register, register 0, is 16 bits wide, read high byte first, and only its top 9 bits hold the temperature; the chip leaves the low 7 bits undefined. OpenSMU keeps the top 9 bits, the temperature in half degrees, with the mask `0xFF80`, as AppleHWSensor's `IOI2CLM7x` does: with all 16, whatever the chip left in the low bits could put a reading up to 0.5 °C off. Read as a signed number of 1/256 degrees, the high byte holds whole degrees and the top bit of the low byte the half, so multiplying by 256 makes 16.16: `0x2B80` is 43.5 °C.
 - The MAX6690. It has two channels: a local one, the chip's own temperature, and a remote one, a diode in another chip, here the GPU or the north bridge. Each channel has a main register, a signed byte of whole degrees (`0x00` local, `0x01` remote), and an extended register whose top 3 bits are eighths of a degree (`0x11` local, `0x10` remote). OpenSMU reads both, as AppleHWSensor's `IOI2CMaxim6690` does: a main register of `0x54` with an extended register of `0x20` is 84.125 °C.
 
 The device tree's `GPU Temp` and `NB Temp` are the MAX6690s' remote channels, and their local channels are `GPU Ambient` and `NB Ambient`. Apple's thermal profile names the sensors of its GPU and north bridge loops `GPU_AMBIENT` and `NB_AMBIENT`, but by `sensor-id` its loops use the remote channels, the same two that OpenSMU reads.
 
 ### Apple's control, for comparison
 
-Leopard's plug-in, and Tiger's published source for it in AppleMacRISC4PE 186.3.1, run one loop per sensor towards a target temperature, with a rubber band and a floor from the processor's power ([Step 7](../steps/step-7-fans.md)). Each is a PID loop: it sets its output from the error, how far the reading is from the target (proportional), the error added up over time (integral, which Apple calls reset), and how fast the error changes (derivative, zero in these loops), and so finds by itself the speed that holds its sensor at the target. In front of each fan, a virtual control takes the highest speed its loops ask for, then applies the two floors.
+Leopard's plug-in, and Tiger's published source for it in AppleMacRISC4PE 186.3.1, run one loop per sensor towards a target temperature, with a rubber band and a floor from the processor's power ([Heat](../system/heat.md)). Each is a PID loop: it sets its output from the error, how far the reading is from the target (proportional), the error added up over time (integral, which Apple calls reset), and how fast the error changes (derivative, zero in these loops), and so finds by itself the speed that holds its sensor at the target. In front of each fan, a virtual control takes the highest speed its loops ask for, then applies the two floors.
 
 ### OpenSMU's zones
 
-OpenSMU keeps Apple's pairs of sensor and fan, the rubber band, and the rule that the highest request wins, and replaces each PID loop with a zone, which asks for a fan's lowest speed below one temperature of its sensor, its highest above another, and a speed in proportion between, as in NetBSD's [`fancontrol.c`](https://github.com/NetBSD/src/blob/trunk/sys/arch/macppc/dev/fancontrol.c) ([Step 7](../steps/step-7-fans.md)). The temperatures are OpenSMU's own, placed around Apple's targets:
+OpenSMU keeps Apple's pairs of sensor and fan, the rubber band, and the rule that the highest request wins, and replaces each PID loop with a zone, which asks for a fan's lowest speed below one temperature of its sensor, its highest above another, and a speed in proportion between. Zones work this way in NetBSD's drivers for the same Macs, `smu.c` and [`fancontrol.c`](https://github.com/NetBSD/src/blob/trunk/sys/arch/macppc/dev/fancontrol.c), under the BSD licence; no code comes from them. The temperatures are OpenSMU's own, as no Apple source gives any: three lie 5 °C either side of the profile's target, the north bridge's starts at it, and the CPU's ends at it:
 
 | Zone's sensor | Fan | Zone | Apple's target | Full speed from |
 |---|---|---|---|---|
@@ -247,11 +285,11 @@ xychart-beta
 
 `zoneRPM` works in 1/256 of a degree, the 16.16 temperature divided by 256: it takes the temperature less the zone's lower bound, and, if that is between zero and the zone's width, the fan's lowest speed plus its range times that share of the width. With the north bridge at 87.5 °C, a quarter of the way into its zone, the ODD fan is asked for its lowest speed plus a quarter of its range.
 
-A zone does not hold a temperature at a target, as a PID loop does. It gives one speed for each temperature, and the temperature settles where that speed carries away the heat. On the iMac the north bridge settled at idle just inside its zone, with the two fans it then drove just above their lowest speeds ([Step 7](../steps/step-7-fans.md)).
+A zone does not hold a temperature at a target, as a PID loop does. It gives one speed for each temperature, and the temperature settles where that speed carries away the heat. In a test on the iMac of a version whose north bridge zone also drove the CPU fan, the north bridge settled at idle just inside its zone, with the two fans it drove just above their lowest speeds ([Heat](../system/heat.md)).
 
 ### Each fan's target
 
-Each pass starts every fan at its lowest speed. Each zone then asks for its speed, and a fan keeps the highest it is asked for: the HDD fan follows the hotter of the disk's and the GPU's zones, the ODD fan the optical drive's and the north bridge's. Last, the rubber band raises the CPU fan, if needed, to the ODD fan's target less 500 rpm, but never above the CPU fan's highest speed. The ODD fan's lowest speed is 1,000 rpm and the CPU fan's 1,200 ([Step 7](../steps/step-7-fans.md)), so the rubber band does nothing until the ODD fan passes 1,700 rpm: only then does 500 rpm below it exceed the CPU fan's own floor.
+Each pass starts every fan at its lowest speed. Each zone then asks for its speed, and a fan keeps the highest it is asked for: the HDD fan follows the hotter of the disk's and the GPU's zones, the ODD fan the optical drive's and the north bridge's. Last, the rubber band raises the CPU fan, if needed, to the ODD fan's target less 500 rpm, but never above the CPU fan's highest speed. The ODD fan's lowest speed is 1,000 rpm and the CPU fan's 1,200 ([Heat](../system/heat.md)), so the rubber band does nothing until the ODD fan passes 1,700 rpm: only then does 500 rpm below it exceed the CPU fan's own floor.
 
 ```mermaid
 flowchart LR
@@ -299,7 +337,7 @@ stateDiagram-v2
     Failsafe --> Zones: the fault clears
 ```
 
-One bad sensor sends every fan to full speed, not only the fan of its zone ([Step 7](../steps/step-7-fans.md) gives the reason). Apple's loops have a fail-safe state of their own; OpenSMU's rule is its own.
+One bad sensor sends every fan to full speed, not only the fan of its zone: fans that turn too slowly can harm the machine, so OpenSMU errs towards noise. Apple's loops have a fail-safe state of their own; OpenSMU's rule is its own.
 
 ### What it publishes
 
@@ -309,15 +347,7 @@ After each pass, OpenSMU sets three properties on its own registry entry, which 
 - `Fans`, an array with one dictionary per fan, holding its `location`, its `target-value` and its `current-value`, both in rpm;
 - `Failsafe`, true while every fan runs at full speed.
 
-### What the tests showed, and what is still to test
-
-Step 7's tests, the tenth and eleventh boot tests on the iMac G5, were of the version before this one, whose optical drive and north bridge zones also drove the CPU fan, without the rubber band or the thermal-model check; it held the fans within about 80 rpm of Leopard's idle targets ([Step 7](../steps/step-7-fans.md) gives the numbers).
-
-The version this chapter describes, with Apple's pairs, the rubber band and the thermal-model check, was booted in the twenty-fourth and twenty-fifth boot tests on the iMac G5, Step 10's. Both times OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU's firmware. About 10 and 12 minutes after boot, `ioreg` showed `Failsafe` false and every sensor below its zone: the CPU at 55.3 and 56.0 °C, the disk at 43.5, the GPU at 83.1, the optical drive at 41.5 and 42.0, and the north bridge at 82.8. The three fans ran at their lowest speeds, ODD 1,000, HDD 1,200 and CPU 1,200 rpm, read back within 2 rpm: the CPU fan no longer follows the north bridge. Two `yes > /dev/null` for 2 minutes took the CPU to 60.7 °C, still below the 65 °C where its zone starts, so the CPU fan stayed at 1,200 rpm.
-
-Two parts had nothing to do in that test. The rubber band did not act, since the ODD fan's target never rose more than 500 rpm above the CPU fan's, and the CPU's zone did not start; it did in Step 7's tests, with the same bounds, when two `yes` took the processor to 68.7 °C.
-
-## Packaging a kext
+## How it is built
 
 ### The bundle
 
@@ -352,13 +382,19 @@ It links the objects with `-r`, into one relocatable object that the kernel's lo
 
 ### In the build list
 
-Its entry in [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist) gives version 1.0, xnu for its headers and `libkmod.a`, IOI2CFamily for `IOI2CDefs.h`, the tools a Makefile needs, and `RC_ARCHS = ppc`. `scripts/stage-sources <host> OpenSMU=1.0` copies its source from `replacements/` as it would unpack one of Apple's tarballs, and it builds in 1 to 6 seconds.
+Its entry in [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist) gives version 1.0, xnu for its headers and `libkmod.a`, IOI2CFamily for `IOI2CDefs.h`, the tools a Makefile needs, and `RC_ARCHS = ppc`. IOI2CFamily installs `IOI2CDefs.h` only in its private `IOI2C.framework`, hence that dependency and the include path in the Makefile. `scripts/stage-sources <host> OpenSMU=1.0` copies its source from `replacements/` as it would unpack one of Apple's tarballs, and it builds in 1 to 6 seconds.
 
 ### Checking it against Leopard's kernel
 
-Leopard's `kextload -n` linked each build against Leopard's kernel, the same xnu 1228.15.4 as ours, without loading it ([How testing is done](../method/testing.md)), and caught one import that the kernel does not export, `strlcpy` ([Step 7](../steps/step-7-fans.md)). The lesson carries over to any kext written for this kernel: its headers declare more than it exports.
+Leopard's `kextload -n` links each build against Leopard's 10.5.8 kernel, the same xnu 1228.15.4 as ours, without loading it ([How testing is done](../method/testing.md)): every kernel symbol OpenSMU calls exists. It refuses a build that calls `strlcpy`, with `kld(): Undefined symbols: _strlcpy`: the 10.5.8 kernel declares `strlcpy` in its headers but does not export it to kexts, so OpenSMU copies the fans' locations with `bcopy`. The lesson carries over to any kext written for this kernel: its headers declare more than it exports.
 
-## Licences, and where the knowledge came from
+## What differs from Apple's
+
+### AppleSMU, replaced by OpenSMU (D81)
+
+AppleSMU has no published source, and of the platform plug-ins that run the fans only Tiger's are published, which need AppleSMU's nubs and partitions. Without them, the kernel logs `ApplePlatformExpert::getGMTTimeOfDay can not provide time of day RTC did not show up`, `reboot` stops at `MACH Reboot` and `halt` at `CPU halted`, configd logs `InterfaceNamer: timed out waiting for IOKit to quiesce`, and the SMU's firmware runs the fans on its own, loudly ([The clock, restart and power-off](../system/clock-and-power.md), [Heat](../system/heat.md)). With no source to build, rule 2's last clause leaves a replacement ([The rules](../method/rules.md#rule-2-the-smallest-fix-in-this-order)): [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81) is OpenSMU, with the code of this chapter and the knowledge of the sources below.
+
+### Where the knowledge came from, and under which licence
 
 OpenSMU's code is the project's, under the MIT licence in its own [LICENSE](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/LICENSE). What it knows about the hardware came from others, each under its own licence, and only facts and values were taken:
 
@@ -375,25 +411,57 @@ OpenSMU's code is the project's, under the MIT licence in its own [LICENSE](http
 
 Tiger's thermal profile is published source, so the fan values come from a published source. Leopard's closed profile, version 3.4.0d0, holds the same values: its `IOPlatformThermalProfile` dictionary is identical to 186.3.1's.
 
-## What OpenSMU does not do
+## How it is proved
+
+QEMU has no SMU, so every test of OpenSMU ran on the iMac. Each build was linked against Leopard's kernel with `kextload -n` before it went on the image ([Checking it against Leopard's kernel](#checking-it-against-leopards-kernel)).
+
+### The clock, restart and power-off
+
+A boot test on the iMac of a version of OpenSMU with only the clock, restart and power-off, without the fan thread and `IOPMU`, proved those three. The time came from the hardware, 1 second off another Mac's clock; `ntpdate` set a new time that OpenSMU wrote to the SMU, and Leopard, started by `reboot`, read it back through AppleSMU, to the second; and `shutdown -h now` switched the iMac off ([The clock, restart and power-off](../system/clock-and-power.md#on-the-imac-the-clock-restart-and-power-off)).
+
+### `IOPMU`
+
+With OpenSMU publishing `IOPMU`, `ioreg` showed no busy service 42 seconds after boot, and configd named and configured `en0` 2 seconds after the kernel's first message, where without `IOPMU` it waited 60 seconds ([The clock, restart and power-off](../system/clock-and-power.md#on-the-imac-the-60-second-wait)).
+
+### The fans, in a version with other pairs
+
+Two boots of the iMac ran a version of the fan loop whose optical drive and north bridge zones also drove the CPU fan, without the rubber band or the thermal-model check.
+
+In the first, OpenSMU read the CPU diode's calibration from the SMU and logged three fans, five zones and the diode's slope and offset, the same values AppleSMU puts in Leopard's registry. Within seconds came:
+
+```text
+OpenSMU: found the 5 zone sensors, the fans follow them
+```
+
+The same boot read the disk at 42.6 °C and the optical drive at 41.2 °C. An LM75 cannot give those numbers, since it measures in steps of 0.5 °C: that build used all 16 bits of its register. The build with the mask `0xFF80`, in the `kSensorLM75` line of `readSensor` above, differs from it by one instruction, and `kextload -n` links it. In the second boot, which ran that build, 30 readings every 30 seconds, from 2 to 17 minutes after boot, gave the disk 40.5 to 43.5 °C and the optical drive 41.0 to 42.5 °C, always in steps of 0.5 °C.
+
+That version held the fans within about 80 rpm of Leopard's idle targets, and two `yes > /dev/null` took the processor to 68.7 °C, where the CPU's zone sped up the CPU fan ([Heat](../system/heat.md) gives the measurements against Leopard).
+
+### The version this chapter describes
+
+The version this chapter describes, with Apple's pairs, the rubber band and the thermal-model check, was booted twice on the iMac. Both times OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU's firmware. About 10 and 12 minutes after boot, `ioreg` showed `Failsafe` false and every sensor below its zone: the CPU at 55.3 and 56.0 °C, the disk at 43.5, the GPU at 83.1, the optical drive at 41.5 and 42.0, and the north bridge at 82.8. The three fans ran at their lowest speeds, ODD 1,000, HDD 1,200 and CPU 1,200 rpm, read back within 2 rpm: the CPU fan does not follow the north bridge. Two `yes > /dev/null` for 2 minutes took the CPU to 60.7 °C, still below the 65 °C where its zone starts, so the CPU fan stayed at 1,200 rpm.
+
+Two parts had nothing to do in that test. The rubber band did not act, since the ODD fan's target never rose more than 500 rpm above the CPU fan's, and the CPU's zone did not start; it did in the tests of the version above, with the same bounds, when two `yes` took the processor to 68.7 °C.
+
+## What is missing
 
 - No PID loops: zones with bounds of its own, around Apple's targets.
-- No floor from the processor's power, which held Leopard's fans up under load ([Step 7](../steps/step-7-fans.md)). It would need the processor's current and voltage through the SMU's ADC, and the constants in SDB partition `0x21`.
+- No floor from the processor's power, which held Leopard's fans up under load ([Heat](../system/heat.md)). It would need the processor's current and voltage through the SMU's ADC, and the constants in SDB partition `0x21`.
 - No CPU loop of Apple's kind, whose gains and target come from the SMU and whose integral term works on the processor's power.
-- One machine only: the 17-inch iMac G5, thermal model 2. On the 20-inch, whose profile pairs other fans, and on every other model, the fans stay with the SMU's firmware ([Step 7](../steps/step-7-fans.md)).
+- One machine only: the 17-inch iMac G5, thermal model 2. On the 20-inch, whose profile pairs other fans, and on every other model, the fans stay with the SMU's firmware ([Heat](../system/heat.md)).
 - No `AppleSMUDevice` nubs and no `sdb-partition-*` properties in the device tree. Tiger's published plug-ins look for both, from the driver that publishes `IOPMU`, so they cannot run on OpenSMU as it is.
 - No sleep, no wake, no change of processor speed, and none of the calls that come through `IOPMU` for them.
 - No interrupt from the doorbell: OpenSMU polls.
-- Nothing for the PMU, which QEMU and many G4 Macs have ([What's next](../steps/whats-next.md)).
+- Nothing for the PMU, which QEMU and many G4 Macs have: [OpenPMU](../system/openpmu.md) drives it.
 
 ## Where to look
 
 - [replacements/OpenSMU/](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/): [OpenSMU.cpp](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/OpenSMU.cpp), [FanControl.cpp](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/FanControl.cpp), [OpenSMU.h](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/OpenSMU.h), [Info.plist](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/Info.plist), [OpenSMU_info.c](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/OpenSMU_info.c), [Makefile](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/Makefile), [LICENSE](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/LICENSE).
 - [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), OpenSMU's row in DEVIATIONS.md.
 - [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist): OpenSMU's entry.
+- [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): the platform plug-in's row.
 - [RESOURCES.md](https://github.com/nyg/PowerDarwin/blob/master/RESOURCES.md): NetBSD's `smu.c` and `fancontrol.c`, Linux's drivers, AppleMacRISC4PE 186.3.1, Howard Hinnant's date algorithms.
 - In AppleKeyLargo-172.3.1: `IOPlatformFunction.h` (the commands of a platform function) and `AppleK2.cpp`. In AppleGPIO-131.0.0: `AppleGPIO.cpp` and `MacIOGPIO.cpp`.
-- In IOI2CFamily-111.0.2: `I2CFamily/IOI2CDefs.h` and `IOI2CBus.cpp`. In AppleHWSensor-190: `IOI2CLM7x.cpp` and `IOI2CMaxim6690.cpp`.
+- In IOI2CFamily-111.0.2: `I2CFamily/IOI2CDefs.h` and `IOI2CBus.cpp`. In AppleHWSensor-190: `IOI2CLM7x.cpp` (the `0xFF80` mask) and `IOI2CMaxim6690.cpp`.
 - In AppleMacRISC4PE-204.0.9: `MacRISC4CPU.cpp` and `U3.cpp`, the waits for `IOPMU`. In AppleMacRISC4PE-186.3.1: `IOPlatformPlugins/PowerMac12_1PlatformPlugin/` and the profile in `AppleMacRISC4PE.pbproj/project.pbxproj`.
-- Commits `46f349e` (Step 5), `3fe1c44` (Step 7), `d6316f8` (the LM75 mask) and `fd34289` (`IOPMU`).
-- [Step 5](../steps/step-5-clock-and-power.md), [Step 7](../steps/step-7-fans.md) and [Step 8](../steps/step-8-clean-boot.md), which tell how each part was proved.
+- [The clock, restart and power-off](../system/clock-and-power.md), for the kernel's hooks and how the clock and power were proved; [Heat](../system/heat.md), for the fans' measurements against Leopard; [OpenPMU](../system/openpmu.md), the same hooks for the PMU.
