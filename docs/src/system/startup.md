@@ -14,7 +14,7 @@ In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), launchd brings the image u
 
 ## How launchd brings the system up
 
-launchd is process 1 of Mac OS X since 10.4. It replaces `init`, `rc` and `inetd`: every daemon on the system is a job that launchd starts, watches and restarts. At boot, launchd runs `launchctl bootstrap -S System`, and launchctl does what `/etc/rc` did on older systems, in the order that [the boot chain](../background/boot-chain.md#multi-user) lists from launchd 258.25's `launchctl.c`. Last, it loads every job in `/System/Library/LaunchDaemons`, `/Library/LaunchDaemons` and `/etc/mach_init.d`.
+launchd is process 1 of Mac OS X since 10.4. It replaces `init`, `rc` and `inetd`: every daemon on the system is a job that launchd starts, watches and restarts. At boot, launchd runs `launchctl bootstrap -S System`, and launchctl does what `/etc/rc` did on older systems, in the order that [the boot chain](../background/boot-chain.md#multi-user) lists from launchd 258.25's `launchctl.c`, the last step being to load every job in `/System/Library/LaunchDaemons`, `/Library/LaunchDaemons` and `/etc/mach_init.d`.
 
 ### Jobs, and the console's getty
 

@@ -78,7 +78,7 @@ OpenPMU is a new kext, under the MIT licence, in [replacements/OpenPMU/](https:/
 
 Its one personality asks IOKit to start `OpenPMU` on a nub of the class `AppleVIADevice` named `pmu`. AppleVIA makes that nub only for a `via-pmu` node: for a `via-cuda` node it names its nub `cuda`. Its `OSBundleRequired` is `Root`, so it is in the driver cache and starts before the kernel first asks for the time.
 
-The iMac has no `via-pmu` node: Leopard's registry of the iMac, in `reference/imacg5/`, holds no `via-pmu`, `via-cuda` or `pmu` entry, and Leopard loads neither AppleVIA nor ApplePMU there. With no `AppleVIADevice`, OpenPMU has nothing to match, so the iMac runs OpenSMU alone.
+The iMac has no `via-pmu` node: Leopard loads neither AppleVIA nor ApplePMU there, though both are installed, as `extensions.txt` and `kextstat.txt` in `reference/imacg5/` show. With no `AppleVIADevice`, OpenPMU has nothing to match, so the iMac runs OpenSMU alone.
 
 ### Two classes, one name
 

@@ -13,10 +13,12 @@ Two machines run the image: QEMU's `mac99`, an emulated G4 Power Mac that anyone
 - keeps the time, restarts and switches off, through OpenSMU on the iMac and an open driver for its PMU in QEMU ([The clock, restart and power-off](system/clock-and-power.md));
 - takes logins on the console and over SSH, and runs securityd ([Logins, accounts and passwords](system/accounts.md), [Security and login sessions](system/security.md), [Ethernet, DHCP and SSH](system/network.md));
 - brings up Ethernet, and on the iMac joins a WPA2 Wi-Fi network at boot, through an open driver and an open firmware for its AirPort Extreme ([OpenBCM43](synthesis/openbcm43.md));
-- mounts its disks, USB keys and CDs as they appear, on the iMac CDs and DVDs through a USB drive, and makes a partition the startup disk with bless ([Disks, CDs and file systems](system/disks.md));
+- mounts its disks, USB keys and CDs as they appear, on the iMac CDs and DVDs through a USB drive ([Disks, CDs and file systems](system/disks.md));
+- on the iMac, makes a partition the startup disk with bless ([Booting](system/booting.md#bless-and-the-startup-disk));
 - on the iMac, plays sound, drives the fans as quietly as Leopard does, and keeps the GPU and the north bridge cooler at idle than Leopard does, through an open kext that gates the GPU's clocks and lets its PCI Express link idle ([Sound](system/sound.md), [Heat](system/heat.md));
 - on the iMac, brings the FireWire bus up through an open driver, with no FireWire device tested ([FireWire](system/firewire.md));
-- runs everyday commands, compiles and links C and C++ programs with the release's own compilers, built from source, runs Perl, Python and Ruby, and shares a folder with another Mac through Samba ([Everyday commands](system/commands.md), [Compilers, Perl, Python and Ruby](system/compilers-and-languages.md), [Samba](system/samba.md)).
+- runs everyday commands ([Everyday commands](system/commands.md));
+- on the iMac, compiles and links C and C++ programs with the release's own compilers, built from source, runs Perl, Python and Ruby, and shares a folder with another Mac through Samba ([Compilers, Perl, Python and Ruby](system/compilers-and-languages.md), [Samba](system/samba.md)).
 
 [What does not work yet](synthesis/not-yet.md) lists the rest.
 

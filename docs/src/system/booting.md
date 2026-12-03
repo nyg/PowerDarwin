@@ -120,7 +120,7 @@ These deviations leave out closed parts that the tools link or call ([Kinds of d
 
 ### In QEMU
 
-QEMU's OpenBIOS loaded our BootX, which loaded our kernel and driver cache, and the image booted to the single-user shell. In a multi-user boot, BootCache recorded the boot and wrote its playlist.
+QEMU's OpenBIOS loaded our BootX, which loaded our kernel and driver cache, and the image booted to the single-user shell. There, `uname -a`, `ls /`, `/sbin/fsck -fy`, `/sbin/mount -uw /` and `mount` worked. In a multi-user boot, BootCache recorded the boot and wrote its playlist.
 
 ### On the iMac: the internal disk
 

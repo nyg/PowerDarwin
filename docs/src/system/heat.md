@@ -243,7 +243,7 @@ QEMU's `mac99` has no ATI GPU: its screen is `.Display_Video_QemuVGA`, a framebu
 
 - [OpenSMU](../synthesis/opensmu.md), for the fan loop, the sensors' formats and the calibration; [replacements/OpenSMU/FanControl.cpp](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/FanControl.cpp) (the zones, the rubber band and the loop); [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), OpenSMU's row, its fan part.
 - [replacements/OpenRadeonPM/](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenRadeonPM/), and [D117](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d117), its row.
-- [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): the platform plug-in's row and the GPU's row.
+- [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): the platform plug-in's row, and the GPU's closed power settings, among the closed drivers.
 - In AppleMacRISC4PE-186.3.1: [IOPlatformPlugins/PowerMac12_1PlatformPlugin/](https://github.com/apple-oss-distributions/AppleMacRISC4PE/tree/AppleMacRISC4PE-186.3.1/IOPlatformPlugins/PowerMac12_1PlatformPlugin), [ThermalProfiles/](https://github.com/apple-oss-distributions/AppleMacRISC4PE/tree/AppleMacRISC4PE-186.3.1/ThermalProfiles), and the profile's values in the `Info.plist` of `PowerMac12_1_ThermalProfile` inside `AppleMacRISC4PE.pbproj/project.pbxproj`. In AppleMacRISC4PE-204.0.9: `IOPlatformPlugins/PlatformPlugin-README`.
 - Linux's [`drivers/macintosh/windfarm_pm121.c`](https://github.com/torvalds/linux/blob/master/drivers/macintosh/windfarm_pm121.c), the same control for Linux.
 - In AppleHWSensor-190: `IOI2CLM7x.cpp` and `IOI2CMaxim6690.cpp`.

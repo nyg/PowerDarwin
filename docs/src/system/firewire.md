@@ -138,5 +138,5 @@ Another boot ran the build that releases it in `stop`, copied into the image by 
 - In IOFireWireFamily-349.4.0: `IOFireWireFamily.kmodproj/IOFireWireLink.h`, the link's interface; `IOFireWireController.cpp`, whose `init` retains the link and `free` releases it; `IOFWPhysicalAddressSpace.cpp` and `IOFWSimpleContiguousPhysicalAddressSpace.cpp`, the classes around the missing one.
 - In AppleKeyLargo-172.3.1: AppleK2's `EnableFireWireClock` platform function.
 - The 1394 Open Host Controller Interface specification, release 1.1; FreeBSD's [`sys/dev/firewire/fwohci.c`](https://github.com/freebsd/freebsd-src/blob/main/sys/dev/firewire/fwohci.c); Linux's [`drivers/firewire/ohci.c`](https://github.com/torvalds/linux/blob/master/drivers/firewire/ohci.c), read for facts only.
-- [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): the FireWire row, and `AppleFWOHCI` among the closed drivers.
+- [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md): `IOFireWireFamily` among the open drivers, and `AppleFWOHCI` among the closed ones.
 - [Disks, CDs and file systems](disks.md), for the SCSI family that SBP-2 disks reach through IOFireWireSerialBusProtocolTransport.

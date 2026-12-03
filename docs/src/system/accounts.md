@@ -210,7 +210,9 @@ With D126 to D128, CFOpenDirectory and OpenDirectory were built at the end of th
 
 ### On the iMac
 
-An image of the same builds was installed with `install-image`, which set root's password. `passwd`, run over SSH, changed it; then, before and after a restart, the old password and the new one's first 8 characters were refused over SSH and by `login`, run in an SSH terminal, and the new one was accepted, while securityd logged `checkpw() succeeded` and `Succeeded authorizing right system.login.tty` for each login. Inside an SSH session `login` then stops at its session phase, as `pam_launchd` makes a new session only from getty; the iMac's own console was not tried with that password. [Making the image](../method/making-the-image.md#the-first-boot) tells how the password that `install-image` sets logged in on the iMac's console.
+The image without DirectoryService, started from Open Firmware with `setenv boot-args -v` and `boot sata/k2-sata@0/@0:4,\\:tbxi`, printed `Darwin/BSD (localhost) (console)` and `login:`, and root logged in to `-sh` in `/var/root`.
+
+An image of the builds with D126 to D128 was installed with `install-image`, which set root's password. `passwd`, run over SSH, changed it; then, before and after a restart, the old password and the new one's first 8 characters were refused over SSH and by `login`, run in an SSH terminal, and the new one was accepted, while securityd logged `checkpw() succeeded` and `Succeeded authorizing right system.login.tty` for each login. Inside an SSH session `login` then stops at its session phase, as `pam_launchd` makes a new session only from getty; the iMac's own console was not tried with that password. [Making the image](../method/making-the-image.md#the-first-boot) tells how the password that `install-image` sets logged in on the iMac's console.
 
 ## What is missing
 

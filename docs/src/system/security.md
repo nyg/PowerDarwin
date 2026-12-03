@@ -88,13 +88,19 @@ Each login's subset has its own security session in securityd, beside the root s
 
 ### Without securityd
 
-Without securityd, launchproxy still calls `SessionCreate` for each SSH connection. The function makes its subset, then looks up securityd's name, `com.apple.SecurityServer`, and launchd has no such service. Security turns that failed lookup into the error `0xE2`, 226 in decimal, `CSSM_ERRCODE_SERVICE_NOT_AVAILABLE` (libsecurity_cdsa_utilities-33506, `lib/cssmerrors.cpp`; libsecurity_cssm-32993, `lib/cssmapple.h`): hence a `SessionCreate() failed: 226` line in `/var/log/system.log` for every connection. Since the subset is made before that call fails, `pam_launchd`, which `pam.d/sshd` lists as `required`, still finds a fresh namespace, and SSH logins work, without a security session.
+Without securityd, launchproxy still calls `SessionCreate` for each SSH connection. The function makes its subset, then looks up securityd's name, `com.apple.SecurityServer`, and launchd has no such service. Security turns that failed lookup into the error `0xE2`, 226 in decimal, `CSSM_ERRCODE_SERVICE_NOT_AVAILABLE` (libsecurity_cdsa_utilities-33506, `lib/cssmerrors.cpp`; libsecurity_cssm-32993, `lib/cssmapple.h`). Hence, for every connection, a line in `/var/log/system.log`, which an image without securityd logged on the iMac as:
+
+```text
+launchproxy[86]: /usr/libexec/sshd-keygen-wrapper: SessionCreate() failed: 226
+```
+
+Since the subset is made before that call fails, `pam_launchd`, which `pam.d/sshd` lists as `required`, still finds a fresh namespace, and SSH logins work, without a security session.
 
 On the console, `pam_launchd` is `required` too, as Apple's `pam.d/login` lists it. A login that stays in launchd's System session, as getty's does when launchd cannot call `SessionCreate` because Security.framework is missing, meets launchd's refusal, and login stops with `Cannot make/remove an entry for the specified session`. Two dropped rows, [D26](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d26) and [D45](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d45), are explained in [Kinds of deviation](../synthesis/kinds-of-deviation.md).
 
 ## How it is built
 
-28 of Security's 32 parts and the framework are built after the headers of all 32, with the dependencies that D48 gives them (below). Four parts are left unbuilt, none of them inside Security.framework itself: libsecurity_dotmacdl and security_dotmac_tp, plug-in bundles that need the closed CFNetwork; libsecurity_ldap_dl, another plug-in, which stops on a type error against DirectoryService's headers; and libsecurity_filevault, part of SecurityFoundation, which needs the closed DiskImages framework.
+Security's 32 parts are the 31 projects named libsecurity… or security_dotmac_tp, and SecurityTokend. libsecurity_utilities is built first, then the headers of all 32, then 26 more parts and the framework, with the dependencies that D48 gives them (below); SecurityTokend is built after Security, with securityd. Four parts are left unbuilt, none of them inside Security.framework itself: libsecurity_dotmacdl and security_dotmac_tp, plug-in bundles that need the closed CFNetwork; libsecurity_ldap_dl, another plug-in, which stops on a type error against DirectoryService's headers; and libsecurity_filevault, part of SecurityFoundation, which needs the closed DiskImages framework.
 
 securityd watches for smart cards, so it links the projects that read them. Three projects come after Security, in this order, and launchd is built again after them:
 

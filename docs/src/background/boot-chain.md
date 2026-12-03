@@ -265,7 +265,7 @@ Without `-s`, or after the single-user shell exits, launchctl brings the system 
 3. Mount the other file systems in `/etc/fstab`, if it exists, and empty `/var/run` and `/tmp`.
 4. Run `/etc/security/rc.audit`, which reads `/etc/rc.common`. Apple's launchd installs `rc.common` and `/etc/hostconfig` only with SystemStarter, which needs Apple's closed CoreFoundation, so `make-test-image` copies both from launchd's source ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)).
 5. Start BootCache, which reads ahead the blocks that the last boot read.
-6. Load the jobs of `/System/Library/LaunchDaemons` and `/Library/LaunchDaemons` into launchd.
+6. Load the jobs of `/System/Library/LaunchDaemons`, `/Library/LaunchDaemons` and `/etc/mach_init.d` into launchd.
 
 Each job is a property list that says what to run and when: at load, kept alive, or on demand, when a client connects to the job's socket or Mach service. launchd starts them as their property lists say, in parallel.
 

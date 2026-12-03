@@ -21,7 +21,7 @@ A keyboard paired under Leopard types on the iMac's console, because the Bluetoo
 
 ### Wi-Fi
 
-PowerDarwin joins a WPA2 network at boot ([OpenBCM43: Wi-Fi](openbcm43.md)). What is left: a loss by missing beacons, and use over days; roaming between access points of one network; WPA3, hidden networks, networks with a TKIP group key, and 802.1X; and the calibration of the radio's local oscillator, without which the driver keeps to the lowest power it can set. An open library with the four Apple80211 calls that bootp makes would give IPConfiguration the network's name back and drop [D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69); with the rest of Apple80211's calls, eap8021x 49.9, Leopard's 802.1X, could serve WPA2-Enterprise. bwn drives the BCM4306 of other Macs' AirPort Extreme cards with the same code, so OpenBCM43 could be extended to those whose 802.11 core is of revision 5 or later; [Wi-Fi](wifi.md) lists which Macs carry what, and the ways that were compared.
+PowerDarwin joins a WPA2 network at boot ([OpenBCM43: Wi-Fi](openbcm43.md)). What is left: a loss by missing beacons that happens by itself, which only a build for tests and an earlier version of the driver have met ([How it is proved](openbcm43.md#on-the-imac)), and use over days; roaming between access points of one network; WPA3, hidden networks, networks with a TKIP group key, and 802.1X; and the calibration of the radio's local oscillator, without which the driver keeps to the lowest power it can set. An open library with the four Apple80211 calls that bootp makes would give IPConfiguration the network's name back and drop [D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69); with the rest of Apple80211's calls, eap8021x 49.9, Leopard's 802.1X, could serve WPA2-Enterprise. bwn drives the BCM4306 of other Macs' AirPort Extreme cards with the same code, so OpenBCM43 could be extended to those whose 802.11 core is of revision 5 or later; [Wi-Fi](wifi.md) lists which Macs carry what, and the ways that were compared.
 
 ### Sleep
 
@@ -82,7 +82,7 @@ These are open in [Compilers, Perl, Python and Ruby](../system/compilers-and-lan
 - Python's 36 Carbon modules, its Build Applet and its Python Launcher, which need the closed Carbon and ApplicationServices ([D102](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d102)), and `_tkinter`, since Tk needs the closed Aqua frameworks ([D71](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d71)).
 - `.dSYM` bundles: the image's `dsymutil` is a script that does nothing, since Apple's is closed ([D112](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d112)).
 - CarbonHeaders at Leopard's version: the image has 18.1's, of Mac OS X 10.6 ([D111](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d111)), and would take 9L30's if its source appeared.
-- A test in QEMU of the compiler, the languages and Samba, which only the iMac has run.
+- A test in QEMU of the compiler, the languages and Samba, which were proved in a chroot and on the iMac only.
 
 ### Samba
 
