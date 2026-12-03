@@ -7,7 +7,7 @@ Run on the build machine. Mounts the image read-only and lists every file on it
 whose MD5 matches no file of the latest Root of each project in
 <build folder>/Roots (every project there if none is named). Fails if a
 program or library in /usr/X11 links a library that the image lacks, such as
-a closed framework."
+a closed framework, looked up inside the image with chroot."
 
 [[ $# -ge 2 ]] || { echo "$usage" >&2; exit 1; }
 image=$1
@@ -57,12 +57,10 @@ awk -v mount="$mount" '
 [[ -d $mount/usr/X11 ]] || exit 0
 sudo find "$mount/usr/X11" -type f -print0 | sudo xargs -0 file | sed -n '/(for architecture/d; s/: *Mach-O.*//p' | sort -u > "$work/x11.macho"
 while IFS= read -r file; do
-   sudo otool -L "$file" | awk '/^\t/ { print $1 }' | sort -u | while IFS= read -r library; do
-      if [[ $library == /* && ! -e $mount$library ]]; then
-         echo "${file#"$mount"}: $library"
-      fi
-   done
-done < "$work/x11.macho" > "$work/x11.missing"
+   sudo otool -L "$file" | awk -v file="${file#"$mount"}" '/^\t\// { print $1 "\t" file }'
+done < "$work/x11.macho" | sort -u > "$work/x11.links"
+cut -f1 "$work/x11.links" | sort -u | sudo chroot "$mount" /bin/sh -c 'while read -r library; do [ -e "$library" ] || echo "$library"; done' > "$work/x11.absent"
+awk -F '\t' 'NR == FNR { absent[$1] = 1; next } $1 in absent { print $2 ": " $1 }' "$work/x11.absent" "$work/x11.links" > "$work/x11.missing"
 echo "$(wc -l < "$work/x11.macho" | tr -d ' ') Mach-O files in /usr/X11; links to libraries the image lacks:"
 cat "$work/x11.missing"
 if [[ -s $work/x11.missing ]]; then
