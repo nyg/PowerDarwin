@@ -11,10 +11,11 @@ USAGE = '''usage: check-x11 [--screen=<WxHxD>] [--xvfb=<arguments>] [--wait=<sec
 
 Logs in to the image as root through scripts/ssh-root, starts Xvfb on display :1
 with --screen (1024x768x24) and any other --xvfb arguments, runs each shell line
-there with DISPLAY=:1 (by default "xterm &"), waits --wait seconds (10), lists the
-windows with xwininfo, saves the screen with xwd, stops Xvfb, which ends its
-clients, and writes the screen as a PNG. Fails if Xvfb does not start, if the
-screen is all one colour, or if the window list lacks an --expect text.'''
+there with DISPLAY=:1 (by default "xterm &" with --expect=xterm), waits --wait
+seconds (10), lists the windows with xwininfo, saves the screen with xwd, stops
+Xvfb, which ends its clients, and writes the screen as a PNG. Fails if Xvfb does
+not start, if the screen is all one colour, or if the window list lacks an
+--expect text.'''
 
 GUEST = r'''PATH=/usr/X11/bin:$PATH; export PATH
 out=/tmp/check-x11.$$
@@ -108,6 +109,8 @@ def main(argv):
         sys.exit(USAGE)
     host, port, png = positional[:3]
     lines = positional[3:] or ['xterm &']
+    if not positional[3:] and not expect:
+        expect = ['xterm']
     script = GUEST.replace('@SCREEN@', screen).replace('@XVFB@', xvfb).replace('@WAIT@', wait).replace('@LINES@', '\n'.join(lines))
     encoded = base64.b64encode(script.encode()).decode()
     ssh_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ssh-root')
