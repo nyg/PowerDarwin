@@ -117,7 +117,7 @@ def main():
 
    lines += ['', '## Projects built', '',
              f'Every project and version built, headers-only builds left out, as [docs/projects-built.tsv]({REPO_URL}/blob/master/docs/projects-built.tsv) lists them, '
-             'with the chapters of The system that name it, or else the Method chapters that do.', '',
+             'with the chapters of The system that name it, or else the Method chapters that do, or else the chapter of the part it belongs to.', '',
              '| Project | Version | Chapters | Deviations |', '|---|---|---|---|']
    for name, version in projects:
       pattern = naming(name, version)
