@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+import base64
+import gzip
+import os
+import struct
+import subprocess
+import sys
+import zlib
+
+USAGE = '''usage: check-x11 [--screen=<WxHxD>] [--xvfb=<arguments>] [--wait=<seconds>] [--expect=<text>]... <host> <port> <screenshot.png> [<shell line>...]
+
+Logs in to the image as root through scripts/ssh-root, starts Xvfb on display :1
+with --screen (1024x768x24) and any other --xvfb arguments, runs each shell line
+there with DISPLAY=:1 (by default "xterm &"), waits --wait seconds (10), lists the
+windows with xwininfo, saves the screen with xwd, stops Xvfb, which ends its
+clients, and writes the screen as a PNG. Fails if Xvfb does not start, if the
+screen is all one colour, or if the window list lacks an --expect text.'''
+
+GUEST = r'''PATH=/usr/X11/bin:$PATH; export PATH
+out=/tmp/check-x11.$$
+mkdir -p $out
+Xvfb :1 -screen 0 @SCREEN@ -nolisten tcp @XVFB@ > $out/Xvfb.log 2>&1 &
+server=$!
+n=0
+until xdpyinfo -display :1 > /dev/null 2>&1; do
+   n=$((n + 1))
+   if [ $n -ge 60 ]; then
+      echo "check-x11: Xvfb did not start"
+      cat $out/Xvfb.log
+      kill $server 2> /dev/null
+      rm -rf $out
+      exit 1
+   fi
+   sleep 1
+done
+DISPLAY=:1; export DISPLAY
+( @LINES@ ) > $out/clients.log 2>&1
+sleep @WAIT@
+echo "==== windows"
+xwininfo -root -tree
+xwd -root -silent -out $out/screen.xwd
+echo "==== clients"
+cat $out/clients.log
+kill $server
+sleep 2
+echo "==== Xvfb"
+cat $out/Xvfb.log
+echo "==== xwd"
+gzip -c $out/screen.xwd | openssl base64
+echo "==== end"
+rm -rf $out
+'''
+
+
+def xwd_to_rgb(data):
+    fields = struct.unpack('>25I', data[:100])
+    (header_size, _, pixmap_format, depth, width, height, _, byte_order, _, _, _, bits_per_pixel, bytes_per_line,
+     visual_class, red_mask, green_mask, blue_mask, _, _, ncolors) = fields[:20]
+    if pixmap_format != 2 or visual_class not in (4, 5) or bits_per_pixel not in (16, 24, 32):
+        raise ValueError(f'unsupported XWD: format {pixmap_format}, class {visual_class}, {bits_per_pixel} bits per pixel')
+    pixels = data[header_size + 12 * ncolors:]
+    step = bits_per_pixel // 8
+    order = 'big' if byte_order == 1 else 'little'
+
+    def channel(value, mask):
+        shift = (mask & -mask).bit_length() - 1
+        top = mask >> shift
+        return ((value & mask) >> shift) * 255 // top
+
+    rows = []
+    for y in range(height):
+        line = pixels[y * bytes_per_line:y * bytes_per_line + width * step]
+        row = bytearray()
+        for x in range(0, width * step, step):
+            value = int.from_bytes(line[x:x + step], order)
+            row += bytes((channel(value, red_mask), channel(value, green_mask), channel(value, blue_mask)))
+        rows.append(bytes(row))
+    return width, height, rows
+
+
+def write_png(path, width, height, rows):
+    def chunk(kind, body):
+        return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body) & 0xffffffff)
+    raw = b''.join(b'\0' + row for row in rows)
+    with open(path, 'wb') as png:
+        png.write(b'\x89PNG\r\n\x1a\n')
+        png.write(chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)))
+        png.write(chunk(b'IDAT', zlib.compress(raw, 9)))
+        png.write(chunk(b'IEND', b''))
+
+
+def main(argv):
+    screen, xvfb, wait, expect, positional = '1024x768x24', '', '10', [], []
+    for arg in argv:
+        if arg.startswith('--screen='):
+            screen = arg.split('=', 1)[1]
+        elif arg.startswith('--xvfb='):
+            xvfb = arg.split('=', 1)[1]
+        elif arg.startswith('--wait='):
+            wait = arg.split('=', 1)[1]
+        elif arg.startswith('--expect='):
+            expect.append(arg.split('=', 1)[1])
+        elif arg.startswith('--'):
+            sys.exit(USAGE)
+        else:
+            positional.append(arg)
+    if len(positional) < 3 or not wait.isdigit():
+        sys.exit(USAGE)
+    host, port, png = positional[:3]
+    lines = positional[3:] or ['xterm &']
+    script = GUEST.replace('@SCREEN@', screen).replace('@XVFB@', xvfb).replace('@WAIT@', wait).replace('@LINES@', '\n'.join(lines))
+    encoded = base64.b64encode(script.encode()).decode()
+    ssh_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ssh-root')
+    result = subprocess.run([ssh_root, host, port, f'echo {encoded} | openssl base64 -d -A | sh'],
+                            stdout=subprocess.PIPE, text=True)
+    output = result.stdout.replace('\r', '')
+    if '==== xwd' not in output or '==== end' not in output:
+        sys.stdout.write(output)
+        sys.exit('check-x11: no screen came back')
+    report, rest = output.split('==== xwd\n', 1)
+    sys.stdout.write(report)
+    encoded_xwd = rest.split('==== end', 1)[0]
+    try:
+        width, height, rows = xwd_to_rgb(gzip.decompress(base64.b64decode(''.join(encoded_xwd.split()))))
+    except (OSError, ValueError, struct.error) as error:
+        sys.exit(f'check-x11: the screen could not be read: {error}')
+    write_png(png, width, height, rows)
+    colours = len({row[i:i + 3] for row in rows for i in range(0, len(row), 3)})
+    print(f'check-x11: {width}x{height} screen with {colours} colours written to {png}')
+    windows = report.split('==== windows\n', 1)[-1].split('==== clients', 1)[0]
+    missing = [text for text in expect if text not in windows]
+    if missing:
+        sys.exit('check-x11: no window with ' + ', '.join(repr(text) for text in missing))
+    if colours < 2:
+        sys.exit('check-x11: the screen is all one colour')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
