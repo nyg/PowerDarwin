@@ -289,7 +289,7 @@ The order follows darwinbuild's logs of the project's builds. darwinbuild keeps 
 5. It runs each step of the order, each build through `run-darwinbuild` (above), writing its progress into `.build/build-image.progress`. The `firmware` step does not run darwinbuild: it runs `assemble-openfwwf` with the latest `gcc` Root, which builds the assembler and checks the three files it makes against `manifest/openfwwf.sha256`, and it puts them in a Root of their own, `Roots/openfwwf/openfwwf-5.2.root~1`. A failed build stops it, with the first errors of darwinbuild's log; so does a `prepare` step that says `waiting`, which here means a step placed before what it needs. Run again, it starts at the step that stopped it.
 6. It runs `make-test-image`, then `check-image`, which must list only the files `make-test-image` writes ([Making the image](making-the-image.md)).
 
-As a test, `build-image` ran on the iMac from a kit made from a fresh clone, in a build folder it made empty, when the order had 272 steps: it ran them all in one go, with no failure, in 9 hours 41 minutes, and the image, installed with `install-image`, started on the iMac. The order has 304 steps now, and no run from an empty folder has gone through all of them.
+As a test, `build-image` ran on the iMac from a kit made from a fresh clone, in a build folder it made empty, when the order had 272 steps: it ran them all in one go, with no failure, in 9 hours 41 minutes, and the image, installed with `install-image`, started on the iMac. The order has 304 steps, and no run from an empty folder has gone through all of them.
 
 ## Andrew-R's patch
 
