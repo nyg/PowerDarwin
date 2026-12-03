@@ -1,0 +1,95 @@
+PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, under the licence of the files changed.
+--- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinEvents.c
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinEvents.c
+@@ -77,6 +77,8 @@
+ 
+ static EventQueueRec darwinEventQueue;
+ xEvent *darwinEvents;
++
++void DarwinUpdateModKeys(int flags);
+ 
+ /*
+  * DarwinPressModifierMask
+@@ -317,33 +319,48 @@
+             switch (xe.u.u.type) {
+             case KeyPress:
+             case KeyRelease:
+-	      ErrorF("Unexpected Keyboard event in DarwinProcessInputEvents\n");
+-	      break;
+-
+-            case ButtonPress:
+-	      ErrorF("Unexpected ButtonPress event in DarwinProcessInputEvents\n");
++                DarwinSendKeyboardEvents(xe.u.u.type, xe.u.u.detail);
+                 break;
+ 
++            case ButtonPress:
+             case ButtonRelease:
+-	      ErrorF("Unexpected ButtonRelease event in DarwinProcessInputEvents\n");
++                DarwinSendPointerEvents(xe.u.u.type, xe.u.u.detail,
++                                        xe.u.keyButtonPointer.rootX,
++                                        xe.u.keyButtonPointer.rootY);
+                 break;
+ 
+             case MotionNotify:
+-	      ErrorF("Unexpected ButtonRelease event in DarwinProcessInputEvents\n");
++                DarwinSendPointerEvents(MotionNotify, 0,
++                                        xe.u.keyButtonPointer.rootX,
++                                        xe.u.keyButtonPointer.rootY);
+                 break;
+ 
+             case kXDarwinUpdateModifiers:
+-	      ErrorF("Unexpected ButtonRelease event in DarwinProcessInputEvents\n");
+-	      break;
++                DarwinUpdateModKeys(xe.u.clientMessage.u.l.longs0);
++                break;
+ 
+             case kXDarwinUpdateButtons:
+-	      ErrorF("Unexpected XDarwinScrollWheel event in DarwinProcessInputEvents\n");
+-	      break;
++            {
++                int hwButton;
+ 
+-            case kXDarwinScrollWheel: 
+-	      ErrorF("Unexpected XDarwinScrollWheel event in DarwinProcessInputEvents\n");
+-	      break;
++                for (hwButton = 1; hwButton <= 2; hwButton++) {
++                    if (xe.u.clientMessage.u.l.longs0 & (1 << hwButton))
++                        DarwinSendPointerEvents(
++                            (xe.u.clientMessage.u.l.longs1 & (1 << hwButton)) ?
++                                ButtonPress : ButtonRelease,
++                            hwButton == 1 ? 3 : 2,
++                            xe.u.keyButtonPointer.rootX,
++                            xe.u.keyButtonPointer.rootY);
++                }
++                break;
++            }
+ 
++            case kXDarwinScrollWheel:
++                DarwinSendScrollEvents(xe.u.clientMessage.u.s.shorts0,
++                                       xe.u.keyButtonPointer.rootX,
++                                       xe.u.keyButtonPointer.rootY);
++                break;
++
+             default:
+                 // Check for mode specific event
+                 DarwinModeProcessEvent(&xe);
+--- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKit.c
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKit.c
+@@ -63,7 +63,7 @@
+ #include <IOKit/IOKitLib.h>
+ #include <IOKit/hidsystem/IOHIDShared.h>
+ #include <IOKit/graphics/IOGraphicsLib.h>
+-#include <drivers/event_status_driver.h>
++#include <IOKit/hidsystem/event_status_driver.h>
+ 
+ // Define this to work around bugs in the display drivers for
+ // older PowerBook G3's. If the X server starts without this
+@@ -584,7 +584,7 @@
+ {
+     DarwinFramebufferPtr dfb = SCREEN_PRIV(pScreen);
+     XFIOKitScreenPtr iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
+-    RegionPtr damage = &pBuf->damage;
++    RegionPtr damage = shadowDamage(pBuf);
+     int numBox = REGION_NUM_RECTS(damage);
+     BoxPtr pBox = REGION_RECTS(damage);
+     int pitch = dfb->pitch;

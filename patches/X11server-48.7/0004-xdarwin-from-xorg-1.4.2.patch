@@ -1,0 +1,5579 @@
+PowerDarwin D???, 2026-12-03: adds X.Org's xorg-server 1.4.2 hw/darwin without its Quartz parts, unchanged, under the licences in the files and X.Org's COPYING.
+Check, from the repository's root, that the files it adds are X.Org's, byte for byte: d=$(mktemp -d) && curl -fsSL -o "$d/x.tar.bz2" https://www.x.org/releases/individual/xserver/xorg-server-1.4.2.tar.bz2 && (cd "$d" && echo "829c66ec4c295822700067c87afae796b8e67530cc65a7b83060ea29a4ff316d  x.tar.bz2" | shasum -a 256 -c) && tar -xjf "$d/x.tar.bz2" -C "$d" && mkdir "$d/p" && patch -s -p1 -d "$d/p" < patches/X11server-48.7/0004-xdarwin-from-xorg-1.4.2.patch && (cd "$d/p/kdrive/xorg-server-1.4.2-apple33/hw/darwin" && find . -type f | sort | while read -r f; do cmp "$f" "$d/xorg-server-1.4.2/hw/darwin/$f" && echo "identical $f"; done)
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/Makefile.am
+@@ -0,0 +1,287 @@
++noinst_LIBRARIES = libdarwinShared.a
++libdarwin_XINPUT_SRCS = darwinXinput.c
++
++AM_CFLAGS = @XORG_CFLAGS@ @DIX_CFLAGS@
++AM_CPPFLAGS = @XORG_CFLAGS@ @DIX_CFLAGS@
++INCLUDES = @XORG_INCS@ -I../../miext/rootless
++
++DEFS = @DEFS@ -DUSE_NEW_CLUT
++
++if XQUARTZ
++XQUARTZ_SUBDIRS = bundle quartz
++endif
++
++SUBDIRS = \
++	  iokit \
++	  $(XQUARTZ_SUBDIRS) \
++	  utils \
++	  .
++
++darwinappdir = @APPLE_APPLICATIONS_DIR@/XDarwin.app
++
++libdarwinShared_a_SOURCES = darwin.c \
++			  darwinEvents.c \
++			  darwinKeyboard.c \
++			  $(darwin_XINPUT_SRCS) 
++
++bin_PROGRAMS = XDarwin Xquartz
++XDarwin_SOURCES = \
++                  $(top_srcdir)/fb/fbcmap_mi.c \
++                  $(top_srcdir)/mi/miinitext.c \
++                  $(top_srcdir)/Xi/stubs.c
++
++Xquartz_SOURCES = \
++                  $(top_srcdir)/fb/fbcmap_mi.c \
++                  $(top_srcdir)/mi/miinitext.c \
++                  $(top_srcdir)/Xi/stubs.c \
++                  apple/X11Application.m \
++                  apple/X11Controller.m \
++                  quartz/Preferences.m \
++                  quartz/applewm.c \
++                  quartz/keysym2ucs.c \
++                  quartz/pseudoramiX.c \
++                  quartz/quartz.c \
++                  quartz/quartzAudio.c \
++                  quartz/quartzCocoa.m \
++                  quartz/quartzKeyboard.c \
++                  quartz/quartzPasteboard.c \
++                  quartz/quartzStartup.c \
++                  quartz/xpr/appledri.c \
++                  quartz/xpr/dri.c \
++                  quartz/xpr/xprAppleWM.c \
++                  quartz/xpr/xprCursor.c \
++                  quartz/xpr/xprFrame.c \
++                  quartz/xpr/xprScreen.c \
++                  quartz/xpr/x-hash.c \
++                  quartz/xpr/x-hook.c \
++                  quartz/xpr/x-list.c
++
++XDarwin_LDADD = \
++		$(top_builddir)/dix/dixfonts.lo \
++		$(top_builddir)/dix/libdix.la \
++		$(top_builddir)/config/libconfig.a \
++		./libdarwinShared.a \
++		./iokit/libiokit.a \
++		$(top_builddir)/miext/shadow/libshadow.la \
++		$(top_builddir)/miext/cw/libcw.la \
++		$(DARWIN_LIBS) \
++		$(top_builddir)/miext/rootless/librootless.la \
++		$(top_builddir)/miext/rootless/safeAlpha/libsafeAlpha.la \
++		$(top_builddir)/miext/rootless/accel/librlAccel.la \
++		@XORG_LIBS@ \
++		$(XSERVER_LIBS)
++
++Xquartz_LDADD = \
++		$(top_builddir)/dix/dixfonts.lo \
++		$(top_builddir)/dix/libdix.la \
++		$(top_builddir)/config/libconfig.a \
++		./libdarwinShared.a \
++		$(top_builddir)/miext/shadow/libshadow.la \
++		$(top_builddir)/miext/cw/libcw.la \
++		$(DARWIN_LIBS) \
++		$(top_builddir)/miext/rootless/librootless.la \
++		$(top_builddir)/miext/rootless/safeAlpha/libsafeAlpha.la \
++		$(top_builddir)/miext/rootless/accel/librlAccel.la \
++		@XORG_LIBS@ \
++		$(XSERVER_LIBS) -lXplugin
++
++XDarwin_LDFLAGS =  \
++                 -XCClinker -Objc \
++                 -Wl,-u,_miDCInitialize \
++                 -Wl,-framework,IOKit
++
++Xquartz_LDFLAGS =  \
++                 -XCClinker -Objc \
++                 -Wl,-u,_miDCInitialize \
++                 -Wl,-framework,Carbon \
++                 -Wl,-framework,OpenGL \
++                 -Wl,-framework,Cocoa \
++                 -Wl,-framework,CoreAudio \
++                 -Wl,-framework,IOKit
++
++XDarwin_CFLAGS = -DINXDARWIN
++Xquartz_CFLAGS = -DINXQUARTZ -DHAS_CG_MACH_PORT -DHAS_KL_API  -DHAVE_XORG_CONFIG_H
++
++if XQUARTZ
++macosdir = $(darwinappdir)/Contents/MacOS
++
++DEFS += -DDARWIN_WITH_QUARTZ -DXFree86Server
++
++macos_PROGRAMS = XDarwinApp
++macos_SCRIPTS = x11app
++
++x11app:
++	cd apple && xcodebuild CFLAGS="$(XSERVERCFLAGS_CFLAGS)" LDFLAGS="$(XSERVERCFLAGS_LIBS)"
++
++XDarwinApp_SOURCES = \
++                $(top_srcdir)/fb/fbcmap_mi.c \
++                $(top_srcdir)/mi/miinitext.c \
++		$(top_srcdir)/Xi/stubs.c 
++
++XDarwinApp_LDADD = \
++		$(top_builddir)/dix/dixfonts.lo \
++		$(top_builddir)/dix/libdix.la \
++		$(top_builddir)/config/libconfig.a \
++		$(top_builddir)/os/libos.la \
++		./quartz/XApplication.o \
++		./libdarwinShared.a \
++		./quartz/libXQuartz.a \
++		 $(top_builddir)/miext/shadow/libshadow.la \
++		 $(top_builddir)/miext/cw/libcw.la \
++		 $(DARWIN_LIBS) \
++		 $(top_builddir)/miext/rootless/librootless.la \
++		 $(top_builddir)/miext/rootless/safeAlpha/libsafeAlpha.la \
++		 $(top_builddir)/miext/rootless/accel/librlAccel.la \
++		 @XORG_LIBS@ \
++		 $(XSERVER_LIBS)
++
++XDarwinApp_LDFLAGS =  \
++		 -XCClinker -Objc \
++		 -Wl,-u,_miDCInitialize \
++		 -Wl,-framework,Carbon \
++		 -Wl,-framework,ApplicationServices \
++		 -Wl,-framework,Cocoa \
++		 -Wl,-framework,CoreAudio \
++		 -Wl,-framework,IOKit
++
++XDarwinApp_CFLAGS = -DINXDARWINAPP
++HOOK_TARGETS = xquartz-install-hook
++
++
++crplugindir = $(darwinappdir)/Contents/Resources/cr.bundle/Contents/MacOS
++crplugin_LTLIBRARIES = cr.la
++cr_la_SOURCES = \
++		quartz/cr/crAppleWM.m \
++		quartz/cr/crFrame.m \
++		quartz/cr/crScreen.m \
++		quartz/fullscreen/quartzCursor.c \
++		quartz/cr/XView.m
++
++cr_la_LIBADD = \
++		$(top_builddir)/miext/rootless/librootless.la \
++		$(top_builddir)/miext/rootless/safeAlpha/libsafeAlpha.la \
++		$(top_builddir)/miext/rootless/accel/librlAccel.la
++
++cr_la_LDFLAGS = -shrext '' -Wl,-framework,ApplicationServices \
++		-Wl,-framework,Cocoa \
++		-Wl,-framework,Carbon \
++		-XCClinker -ObjC \
++		-XCClinker -bundle_loader -XCClinker XDarwinApp \
++		-module -avoid-version -no-undefined
++cr_la_DEPENDENCIES = XDarwinApp	
++
++fullscreenplugindir = $(darwinappdir)/Contents/Resources/fullscreen.bundle/Contents/MacOS
++fullscreenplugin_LTLIBRARIES = fullscreen.la
++fullscreen_la_SOURCES = \
++		quartz/fullscreen/fullscreen.c \
++		quartz/fullscreen/quartzCursor.c
++
++fullscreen_la_LIBADD = \
++		$(top_builddir)/miext/shadow/libshadow.la
++
++fullscreen_la_LDFLAGS = -shrext '' -Wl,-framework,ApplicationServices \
++		-XCClinker -bundle_loader -XCClinker XDarwinApp \
++		-module -avoid-version -no-undefined
++fullscreen_la_DEPENDENCIES = XDarwinApp	
++
++if GLX
++glxMesaplugindir = $(darwinappdir)/Contents/Resources/glxMesa.bundle/Contents/MacOS
++glxMesaplugin_LTLIBRARIES = glxMesa.la
++glxMesa_la_SOURCES =
++glxMesa_la_LIBADD = \
++		$(top_builddir)/GL/glx/libglx.la \
++		$(top_builddir)/GL/mesa/libGLcore.la 
++glxMesa_la_LDFLAGS = -shrext '' \
++		-Wl,-framework,AGL \
++		-Wl,-framework,OpenGL \
++		-XCClinker -ObjC \
++		-XCClinker -bundle_loader -XCClinker XDarwinApp \
++		-module -avoid-version -no-undefined
++glxMesa_la_DEPENDENCIES = XDarwinApp	
++endif
++
++endif
++if HAVE_X_PLUGIN
++
++xprplugindir = $(darwinappdir)/Contents/Resources/xpr.bundle/Contents/MacOS
++xprplugin_LTLIBRARIES = xpr.la
++xpr_la_SOURCES = \
++		quartz/xpr/appledri.c \
++		quartz/xpr/dri.c \
++		quartz/xpr/xprAppleWM.c \
++		quartz/xpr/xprCursor.c \
++		quartz/xpr/xprFrame.c \
++		quartz/xpr/xprScreen.c \
++		quartz/xpr/x-hash.c \
++		quartz/xpr/x-hook.c \
++		quartz/xpr/x-list.c
++
++xpr_la_LIBADD = \
++		$(top_builddir)/miext/rootless/librootless.la \
++		$(top_builddir)/miext/rootless/safeAlpha/libsafeAlpha.la \
++		$(top_builddir)/miext/rootless/accel/librlAccel.la
++
++xpr_la_LDFLAGS = -shrext '' -Wl,-framework,ApplicationServices \
++		-lXplugin \
++		-XCClinker -bundle_loader -XCClinker XDarwinApp \
++		-module -avoid-version -no-undefined
++xpr_la_DEPENDENCIES = XDarwinApp	
++
++endif
++
++if HAVE_AGL_FRAMEWORK
++glxCGLplugindir = $(darwinappdir)/Contents/Resources/glxCGL.bundle/Contents/MacOS
++glxCGLplugin_LTLIBRARIES = glxCGL.la
++glxCGL_la_SOURCES =
++glxCGL_la_LIBADD = \
++		$(top_builddir)/GL/glx/glxext.o \
++		$(top_builddir)/GL/glx/libglx.a \
++		$(top_builddir)/GL/apple/libAGLcore.a
++glxCGL_la_LDFLAGS = -shrext '' -Wl,-framework,ApplicationServices \
++		-Wl,-framework,AGL \
++		-Wl,-framework,OpenGL \
++		-XCClinker -ObjC \
++		-XCClinker -bundle_loader -XCClinker XDarwinApp \
++		-module -avoid-version -no-undefined
++glxCGL_la_DEPENDENCIES = XDarwinApp	
++
++
++glxAGLplugindir = $(darwinappdir)/Contents/Resources/glxAGL.bundle/Contents/MacOS
++glxAGLplugin_LTLIBRARIES = glxAGL.la
++glxAGL_la_SOURCES =
++glxAGL_la_LIBADD = \
++		$(top_builddir)/GL/glx/glxext.o \
++		$(top_builddir)/GL/glx/libglx.a \
++		$(top_builddir)/GL/apple/libAGLcore.a
++glxAGL_la_LDFLAGS = -shrext '' \
++		-Wl,-framework,AGL \
++		-Wl,-framework,OpenGL \
++		-XCClinker -ObjC \
++		-XCClinker -bundle_loader -XCClinker XDarwinApp \
++		-module -avoid-version -no-undefined
++glxAGL_la_DEPENDENCIES = XDarwinApp	
++
++
++
++endif
++
++man1_MANS = XDarwin.man
++
++uninstall-hook:
++	rm -rf $(DESTDIR)$(macosdir)/XDarwin
++
++install-data-hook: $(HOOK_TARGETS)
++
++xquartz-install-hook:
++	mv $(DESTDIR)$(macosdir)/XDarwinApp $(DESTDIR)$(macosdir)/XDarwin
++	cd apple && xcodebuild install
++
++EXTRA_DIST = \
++	darwin.c \
++	darwinClut8.h \
++	darwinEvents.c \
++	darwin.h \
++	darwinKeyboard.c \
++	darwinKeyboard.h \
++	darwinXinput.c \
++	XDarwin.man
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/XDarwin.man
+@@ -0,0 +1,205 @@
++.\" $XFree86: xc/programs/Xserver/hw/darwin/XDarwin.man,v 1.3 2001/09/23 23:02:37 torrey Exp $
++.\"
++.TH XDARWIN 1 __vendorversion__
++.SH NAME
++XDarwin \- X window system server for Darwin operating system
++.SH SYNOPSIS
++.B XDarwin
++[ options ] ...
++.SH DESCRIPTION
++#ifdef DARWIN_WITH_QUARTZ
++.I XDarwin
++is the X window server for Mac OS X and the Darwin operating system
++provided by the X.Org Foundation.
++.I XDarwin
++can run in three different modes. On Mac OS X,
++.I XDarwin
++runs in parallel with Aqua in full screen or rootless modes. These modes
++are called Quartz modes, named after the Quartz 2D compositing engine used
++by Aqua. XDarwin can also be run from the Darwin text console in IOKit mode.
++.PP
++When running from the console,
++.I XDarwin
++acts as the window server and uses IOKit services to access the display
++framebuffer, mouse and keyboard and to provide a layer of hardware
++abstraction. In console mode,
++.I XDarwin
++will normally be started by the \fIxdm(1)\fP display manager or by a script
++that runs the program \fIxinit(1)\fP.
++.PP
++When running with the Mac OS X Aqua GUI,
++.I XDarwin
++will normally be started by launching from the Finder, but it may also be
++started from the command line with the \fB\-quartz\fP, \fB\-fullscreen\fP, or
++\fB\-rootless\fP options. Note that the defaults for various command line
++options are set by the
++.I XDarwin
++application preferences in the Quartz modes.
++.PP
++In full screen Quartz mode, when the X Window System is active, it takes over
++the entire screen. CoreGraphics is used to capture and draw to the screen. The
++.I XDarwin
++application allows easy switching between the Mac OS X and X window
++desktops. More information is available in the Help menu of the
++.I XDarwin
++application.
++.PP
++In rootless mode, the X window system and Aqua share your display.  The root
++window of the X11 display is the size of the screen and contains all the
++other windows. The X11 root window is not displayed in rootless mode as Aqua
++handles the desktop background.
++#else
++.I XDarwin
++is the X window server for Mac OS X and the Darwin operating system
++provided by the X.Org Foundation. This version of
++.I XDarwin
++can only be started from the Darwin text console. The Mac OS X Aqua GUI, if
++present, must be shut down.
++.I XDarwin
++uses IOKit services to access the display
++framebuffer, mouse and keyboard and to provide a layer of hardware
++abstraction.
++.I XDarwin
++will normally be started by the \fIxdm(1)\fP display manager or by a script
++that runs the program \fIxinit(1)\fP.
++#endif
++.SH OPTIONS
++.PP
++In addition to the normal server options described in the \fIXserver(1)\fP
++manual page, \fIXDarwin\fP accepts the following command line switches:
++.TP 8
++.B \-fakebuttons
++Emulates a 3 button mouse using modifier keys. By default, the Command modifier
++is used to emulate button 2 and Option is used for button 3. Thus, clicking the
++first mouse button while holding down Command will act like clicking
++button 2. Holding down Option will simulate button 3.
++.TP 8
++.B \-nofakebuttons
++Do not emulate a 3 button mouse. This is the default.
++.TP 8
++.B "\-fakemouse2 \fImodifiers\fP"
++Change the modifier keys used to emulate the second mouse button. By default,
++Command is used to emulate the second button. Any combination of the following
++modifier names may be used: Shift, Option, Control, Command, Fn. For example,
++.B \-fakemouse2 """Option,Shift""
++will set holding Option, Shift and clicking on button one as equivalent to
++clicking the second mouse button.
++.TP 8
++.B "\-fakemouse3 \fImodifiers\fP"
++Change the modifier keys used to emulate the third mouse button. By default,
++Option is used to emulate the third button. Any combination of the following
++modifier names may be used: Shift, Option, Control, Command, Fn. For example,
++.B \-fakemouse3 """Control,Shift""
++will set holding Control, Shift and clicking on button one as equivalent to
++clicking the third mouse button.
++.TP 8
++.B "\-keymap \fIfile\fP"
++On startup \fIXDarwin\fP translates a Darwin keymapping into an X keymap.
++The default is to read this keymapping from USA.keymapping. With this option
++the keymapping will be read from \fIfile\fP instead. If the file's path is
++not specified, it will be searched for in Library/Keyboards/ underneath the
++following directories (in order): ~, /, /Network, /System.
++.TP 8
++.B \-nokeymap
++On startup \fIXDarwin\fP translates a Darwin keymapping into an X keymap.
++With this option XDarwin queries the kernel for the current keymapping
++instead of reading it from a file. This will often fail on newer kernels.
++#ifdef DARWIN_WITH_QUARTZ
++.TP 8
++.B "\-size \fIwidth\fP \fIheight\fP"
++Sets the screen resolution for the X server to use.
++Ignored in rootless mode.
++.TP 8
++.B "\-depth \fIdepth\fP"
++Specifies the color bit depth to use. Currently only 8, 15, and 24 color bits
++per pixel are supported.
++Ignored in rootless mode.
++.TP 8
++.B "\-refresh \fIrate\fP"
++Gives the refresh rate to use in Hz. For LCD displays this should be 0.
++Ignored in rootless mode.
++.TP 8
++.B \-fullscreen
++Run full screen in parallel with Mac OS X Aqua GUI.
++.TP 8
++.B \-rootless
++Run rootless inside Mac OS X Aqua GUI.
++.TP 8
++.B \-quartz
++Run in parallel with the Mac OS X Aqua GUI using the default mode.
++#else
++.TP 8
++.B "\-size \fIwidth\fP \fIheight\fP"
++Sets the screen resolution for the X server to use.
++.TP 8
++.B "\-depth \fIdepth\fP"
++Specifies the color bit depth to use. Currently only 8, 15, and 24 color bits
++per pixel are supported.
++.TP 8
++.B "\-refresh \fIrate\fP"
++Gives the refresh rate to use in Hz. For LCD displays this should be 0.
++#endif
++.TP 8
++.B \-showconfig
++Print out the server version and patchlevel.
++.TP 8
++.B \-version
++Same as \fB\-showconfig\fP.
++.SH "SEE ALSO"
++.PP
++X(__miscmansuffix__), Xorg(1), Xserver(1), xdm(1), xinit(1)
++.SH BUGS
++.I XDarwin
++and this man page still have many limitations. Some of the more obvious
++ones are:
++.br
++- The display mode cannot be changed once the X server has started.
++.br
++- A screen saver is not supported.
++.PP
++.SH AUTHORS
++XFree86 was originally ported to Mac OS X Server by John Carmack. Dave
++Zarzycki used this as the basis of his port of XFree86 4.0 to Darwin 1.0.
++Torrey T. Lyons improved and integrated this code into the XFree86
++Project's mainline for the 4.0.2 release.
++.PP
++The following members of the XonX Team contributed to the following
++releases (in alphabetical order):
++.TP 4
++XFree86 4.1.0:
++.br
++Rob Braun - Darwin x86 support
++.br
++Torrey T. Lyons - Project Lead
++.br
++Andreas Monitzer - Cocoa version of XDarwin front end
++.br
++Gregory Robert Parker - Original Quartz implementation
++.br
++Christoph Pfisterer - Dynamic shared X libraries
++.br
++Toshimitsu Tanaka - Japanese localization
++.TP 4
++XFree86 4.2.0:
++.br
++Rob Braun - Darwin x86 support
++.br
++Pablo Di Noto - Spanish localization
++.br
++Paul Edens - Dutch localization
++.br
++Kyunghwan Kim - Korean localization
++.br
++Mario Klebsch - Non-US keyboard support
++.br
++Torrey T. Lyons - Project Lead
++.br
++Andreas Monitzer - German localization
++.br
++Patrik Montgomery - Swedish localization
++.br
++Greg Parker - Rootless support
++.br
++Toshimitsu Tanaka - Japanese localization
++.br
++Olivier Verdier - French localization
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwin.c
+@@ -0,0 +1,1116 @@
++/**************************************************************
++ *
++ * Shared code for the Darwin X Server
++ * running with Quartz or IOKit display mode
++ *
++ **************************************************************/
++/*
++ * Copyright (c) 2001-2004 Torrey T. Lyons. All Rights Reserved.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
++ * THE ABOVE LISTED COPYRIGHT HOLDER(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++ * DEALINGS IN THE SOFTWARE.
++ *
++ * Except as contained in this notice, the name(s) of the above copyright
++ * holders shall not be used in advertising or otherwise to promote the sale,
++ * use or other dealings in this Software without prior written authorization.
++ */
++
++#ifdef HAVE_XORG_CONFIG_H
++#include <xorg-config.h>
++#endif
++
++#include <X11/X.h>
++#include <X11/Xproto.h>
++#include "os.h"
++#include "servermd.h"
++#include "inputstr.h"
++#include "scrnintstr.h"
++#include "mibstore.h"		// mi backing store implementation
++#include "mipointer.h"		// mi software cursor
++#include "micmap.h"		// mi colormap code
++#include "fb.h"			// fb framebuffer code
++#include "site.h"
++#include "globals.h"
++#include "xorgVersion.h"
++#include "xf86Date.h"
++#include "dix.h"
++
++#ifdef XINPUT
++# include <X11/extensions/XI.h>
++# include <X11/extensions/XIproto.h>
++# include "exevents.h"
++# include "extinit.h"
++#endif
++
++#include <sys/types.h>
++#include <sys/time.h>
++#include <sys/syslimits.h>
++#include <stdio.h>
++#include <fcntl.h>
++#include <unistd.h>
++
++#define HAS_UTSNAME 1
++#include <sys/utsname.h>
++
++#define NO_CFPLUGIN
++#include <IOKit/IOKitLib.h>
++#include <IOKit/hidsystem/IOHIDLib.h>
++#include <IOKit/hidsystem/ev_keymap.h>
++
++#include "darwin.h"
++#include "darwinClut8.h"
++
++/*
++ * X server shared global variables
++ */
++int                     darwinScreensFound = 0;
++int                     darwinScreenIndex = 0;
++io_connect_t            darwinParamConnect = 0;
++int                     darwinEventReadFD = -1;
++int                     darwinEventWriteFD = -1;
++int                     darwinMouseAccelChange = 1;
++int                     darwinFakeButtons = 0;
++
++// location of X11's (0,0) point in global screen coordinates
++int                     darwinMainScreenX = 0;
++int                     darwinMainScreenY = 0;
++
++// parameters read from the command line or user preferences
++unsigned int            darwinDesiredWidth = 0, darwinDesiredHeight = 0;
++int                     darwinDesiredDepth = -1;
++int                     darwinDesiredRefresh = -1;
++char                    *darwinKeymapFile = "USA.keymapping";
++int                     darwinSyncKeymap = FALSE;
++int                     darwinSwapAltMeta = FALSE;
++
++// modifier masks for faking mouse buttons
++int                     darwinFakeMouse2Mask = NX_COMMANDMASK;
++int                     darwinFakeMouse3Mask = NX_ALTERNATEMASK;
++
++// devices
++DeviceIntPtr            darwinPointer = NULL;
++DeviceIntPtr            darwinKeyboard = NULL;
++
++// Common pixmap formats
++static PixmapFormatRec formats[] = {
++        { 1,    1,      BITMAP_SCANLINE_PAD },
++        { 4,    8,      BITMAP_SCANLINE_PAD },
++        { 8,    8,      BITMAP_SCANLINE_PAD },
++        { 15,   16,     BITMAP_SCANLINE_PAD },
++        { 16,   16,     BITMAP_SCANLINE_PAD },
++        { 24,   32,     BITMAP_SCANLINE_PAD },
++        { 32,   32,     BITMAP_SCANLINE_PAD }
++};
++const int NUMFORMATS = sizeof(formats)/sizeof(formats[0]);
++
++#ifndef OSNAME
++#define OSNAME " Darwin"
++#endif
++#ifndef OSVENDOR
++#define OSVENDOR ""
++#endif
++#ifndef PRE_RELEASE
++#define PRE_RELEASE XORG_VERSION_SNAP
++#endif
++
++void
++DarwinPrintBanner()
++{
++#if PRE_RELEASE
++  ErrorF("\n"
++    "This is a pre-release version of the " XVENDORNAME " X11.\n"
++    "Portions of this release are based on XFree86 4.4RC2 and selected\n"
++    "files from XFree86 4.4RC3. It is not supported in any way.\n"
++    "Bugs may be filed in the bugzilla at http://bugs.freedesktop.org/.\n"
++    "Select the \"xorg\" product for bugs you find in this release.\n"
++    "Before reporting bugs in pre-release versions please check the\n"
++    "latest version in the " XVENDORNAME " \"monolithic tree\" CVS\n"
++    "repository hosted at http://www.freedesktop.org/Software/xorg/");
++#endif
++#if XORG_VERSION_SNAP > 0
++  ErrorF(".%d", XORG_VERSION_SNAP);
++#endif
++
++#if XORG_VERSION_SNAP >= 900
++  ErrorF(" (%d.%d.0 RC %d)", XORG_VERSION_MAJOR, XORG_VERSION_MINOR + 1,
++				XORG_VERSION_SNAP - 900);
++#endif
++
++#ifdef XORG_CUSTOM_VERSION
++  ErrorF(" (%s)", XF86_CUSTOM_VERSION);
++#endif
++  ErrorF("\nRelease Date: %s\n", XF86_DATE);
++  ErrorF("X Protocol Version %d, Revision %d, %s\n",
++         X_PROTOCOL, X_PROTOCOL_REVISION, XORG_RELEASE );
++  ErrorF("Build Operating System: %s %s\n", OSNAME, OSVENDOR);
++#ifdef HAS_UTSNAME
++  {
++    struct utsname name;
++
++    if (uname(&name) == 0) {
++      ErrorF("Current Operating System: %s %s %s %s %s\n",
++	name.sysname, name.nodename, name.release, name.version, name.machine);
++    }
++  }
++#endif
++#if defined(BUILD_DATE) && (BUILD_DATE > 19000000)
++  {
++    struct tm t;
++    char buf[100];
++
++    bzero(&t, sizeof(t));
++    bzero(buf, sizeof(buf));
++    t.tm_mday = BUILD_DATE % 100;
++    t.tm_mon = (BUILD_DATE / 100) % 100 - 1;
++    t.tm_year = BUILD_DATE / 10000 - 1900;
++    if (strftime(buf, sizeof(buf), "%d %B %Y", &t))
++       ErrorF("Build Date: %s\n", buf);
++  }
++#endif
++#if defined(CLOG_DATE) && (CLOG_DATE > 19000000)
++  {
++    struct tm t;
++    char buf[100];
++
++    bzero(&t, sizeof(t));
++    bzero(buf, sizeof(buf));
++    t.tm_mday = CLOG_DATE % 100;
++    t.tm_mon = (CLOG_DATE / 100) % 100 - 1;
++    t.tm_year = CLOG_DATE / 10000 - 1900;
++    if (strftime(buf, sizeof(buf), "%d %B %Y", &t))
++       ErrorF("Changelog Date: %s\n", buf);
++  }
++#endif
++#if defined(BUILDERSTRING)
++  ErrorF("%s \n",BUILDERSTRING);
++#endif
++  ErrorF("\tBefore reporting problems, check "__VENDORDWEBSUPPORT__"\n"
++	 "\tto make sure that you have the latest version.\n");
++}
++
++
++void DDXRingBell(int volume, int pitch, int duration)
++{
++  // FIXME -- make some noise, yo
++}
++
++
++/*
++ * DarwinSaveScreen
++ *  X screensaver support. Not implemented.
++ */
++static Bool DarwinSaveScreen(ScreenPtr pScreen, int on)
++{
++    // FIXME
++    if (on == SCREEN_SAVER_FORCER) {
++    } else if (on == SCREEN_SAVER_ON) {
++    } else {
++    }
++    return TRUE;
++}
++
++
++/*
++ * DarwinAddScreen
++ *  This is a callback from dix during AddScreen() from InitOutput().
++ *  Initialize the screen and communicate information about it back to dix.
++ */
++static Bool DarwinAddScreen(
++    int         index,
++    ScreenPtr   pScreen,
++    int         argc,
++    char        **argv )
++{
++    int         bitsPerRGB, i, dpi;
++    static int  foundIndex = 0;
++    Bool        ret;
++    VisualPtr   visual;
++    ColormapPtr pmap;
++    DarwinFramebufferPtr dfb;
++
++    // reset index of found screens for each server generation
++    if (index == 0) foundIndex = 0;
++
++    // allocate space for private per screen storage
++    dfb = xalloc(sizeof(DarwinFramebufferRec));
++    SCREEN_PRIV(pScreen) = dfb;
++
++    // setup hardware/mode specific details
++    ret = DarwinModeAddScreen(foundIndex, pScreen);
++    foundIndex++;
++    if (! ret)
++        return FALSE;
++
++    bitsPerRGB = dfb->bitsPerComponent;
++
++    // reset the visual list
++    miClearVisualTypes();
++
++    // setup a single visual appropriate for our pixel type
++    if (dfb->colorType == TrueColor) {
++        if (!miSetVisualTypes( dfb->colorBitsPerPixel, TrueColorMask,
++                               bitsPerRGB, TrueColor )) {
++            return FALSE;
++        }
++    } else if (dfb->colorType == PseudoColor) {
++        if (!miSetVisualTypes( dfb->colorBitsPerPixel, PseudoColorMask,
++                               bitsPerRGB, PseudoColor )) {
++            return FALSE;
++        }
++    } else if (dfb->colorType == StaticColor) {
++        if (!miSetVisualTypes( dfb->colorBitsPerPixel, StaticColorMask,
++                               bitsPerRGB, StaticColor )) {
++            return FALSE;
++        }
++    } else {
++        return FALSE;
++    }
++
++    miSetPixmapDepths();
++
++    // machine independent screen init
++    // setup _Screen structure in pScreen
++    if (monitorResolution)
++        dpi = monitorResolution;
++    else
++        dpi = 75;
++
++    // initialize fb
++    if (! fbScreenInit(pScreen,
++                dfb->framebuffer,                 // pointer to screen bitmap
++                dfb->width, dfb->height,          // screen size in pixels
++                dpi, dpi,                         // dots per inch
++                dfb->pitch/(dfb->bitsPerPixel/8), // pixel width of framebuffer
++                dfb->bitsPerPixel))               // bits per pixel for screen
++    {
++        return FALSE;
++    }
++
++    // set the RGB order correctly for TrueColor
++    if (dfb->bitsPerPixel > 8) {
++        for (i = 0, visual = pScreen->visuals;  // someday we may have more than 1
++            i < pScreen->numVisuals; i++, visual++) {
++            if (visual->class == TrueColor) {
++                visual->offsetRed = bitsPerRGB * 2;
++                visual->offsetGreen = bitsPerRGB;
++                visual->offsetBlue = 0;
++                visual->redMask = ((1<<bitsPerRGB)-1) << visual->offsetRed;
++                visual->greenMask = ((1<<bitsPerRGB)-1) << visual->offsetGreen;
++                visual->blueMask = ((1<<bitsPerRGB)-1) << visual->offsetBlue;
++            }
++        }
++    }
++
++#ifdef RENDER
++    if (! fbPictureInit(pScreen, 0, 0)) {
++        return FALSE;
++    }
++#endif
++
++#ifdef MITSHM
++    ShmRegisterFbFuncs(pScreen);
++#endif
++
++    // this must be initialized (why doesn't X have a default?)
++    pScreen->SaveScreen = DarwinSaveScreen;
++
++    // finish mode dependent screen setup including cursor support
++    if (!DarwinModeSetupScreen(index, pScreen)) {
++        return FALSE;
++    }
++
++    // create and install the default colormap and
++    // set pScreen->blackPixel / pScreen->white
++    if (!miCreateDefColormap( pScreen )) {
++        return FALSE;
++    }
++
++    /* Set the colormap to the statically defined one if we're in 8 bit
++     * mode and we're using a fixed color map.  Essentially this translates
++     * to Darwin/x86 in 8-bit mode.
++     */
++    if( (dfb->colorBitsPerPixel == 8) &&
++                (dfb->colorType == StaticColor) )
++    {
++        pmap = miInstalledMaps[pScreen->myNum];
++        visual = pmap->pVisual;
++        for( i = 0; i < visual->ColormapEntries; i++ ) {
++            pmap->red[i].co.local.red   = darwinClut8[i].red;
++            pmap->red[i].co.local.green = darwinClut8[i].green;
++            pmap->red[i].co.local.blue  = darwinClut8[i].blue;
++        }
++    }
++
++    dixScreenOrigins[index].x = dfb->x;
++    dixScreenOrigins[index].y = dfb->y;
++
++    ErrorF("Screen %d added: %dx%d @ (%d,%d)\n",
++            index, dfb->width, dfb->height, dfb->x, dfb->y);
++
++    return TRUE;
++}
++
++/*
++ =============================================================================
++
++ mouse and keyboard callbacks
++
++ =============================================================================
++*/
++
++/*
++ * DarwinChangePointerControl
++ *  Set mouse acceleration and thresholding
++ *  FIXME: We currently ignore the threshold in ctrl->threshold.
++ */
++static void DarwinChangePointerControl(
++    DeviceIntPtr    device,
++    PtrCtrl         *ctrl )
++{
++    kern_return_t   kr;
++    double          acceleration;
++
++    if (!darwinMouseAccelChange)
++        return;
++
++    acceleration = ctrl->num / ctrl->den;
++    kr = IOHIDSetMouseAcceleration( darwinParamConnect, acceleration );
++    if (kr != KERN_SUCCESS)
++        ErrorF( "Could not set mouse acceleration with kernel return = 0x%x.\n", kr );
++}
++
++
++/*
++ * DarwinMouseProc
++ *  Handle the initialization, etc. of a mouse
++ */
++static int DarwinMouseProc(
++    DeviceIntPtr    pPointer,
++    int             what )
++{
++    char map[6];
++
++    switch (what) {
++
++        case DEVICE_INIT:
++            pPointer->public.on = FALSE;
++
++            // Set button map.
++            map[1] = 1;
++            map[2] = 2;
++            map[3] = 3;
++            map[4] = 4;
++            map[5] = 5;
++            InitPointerDeviceStruct( (DevicePtr)pPointer,
++                        map,
++                        5,   // numbuttons (4 & 5 are scroll wheel)
++                        GetMotionHistory,
++                        DarwinChangePointerControl,
++                        GetMotionHistorySize(), 2 );
++#ifdef XINPUT
++            InitValuatorAxisStruct( pPointer,
++                                    0,     // X axis
++                                    0,     // min value
++                                    16000, // max value (fixme screen size?)
++                                    1,     // resolution (fixme ?)
++                                    1,     // min resolution
++                                    1 );   // max resolution
++            InitValuatorAxisStruct( pPointer,
++                                    1,     // X axis
++                                    0,     // min value
++                                    16000, // max value (fixme screen size?)
++                                    1,     // resolution (fixme ?)
++                                    1,     // min resolution
++                                    1 );   // max resolution
++#endif
++            break;
++
++        case DEVICE_ON:
++            pPointer->public.on = TRUE;
++            AddEnabledDevice( darwinEventReadFD );
++            return Success;
++
++        case DEVICE_CLOSE:
++        case DEVICE_OFF:
++            pPointer->public.on = FALSE;
++            RemoveEnabledDevice( darwinEventReadFD );
++            return Success;
++    }
++
++    return Success;
++}
++
++
++/*
++ * DarwinKeybdProc
++ *  Callback from X
++ */
++static int DarwinKeybdProc( DeviceIntPtr pDev, int onoff )
++{
++    switch ( onoff ) {
++        case DEVICE_INIT:
++            DarwinKeyboardInit( pDev );
++            break;
++        case DEVICE_ON:
++            pDev->public.on = TRUE;
++            AddEnabledDevice( darwinEventReadFD );
++            break;
++        case DEVICE_OFF:
++            pDev->public.on = FALSE;
++            RemoveEnabledDevice( darwinEventReadFD );
++            break;
++        case DEVICE_CLOSE:
++            break;
++    }
++
++    return Success;
++}
++
++/*
++===========================================================================
++
++ Utility routines
++
++===========================================================================
++*/
++
++/*
++ * DarwinFindLibraryFile
++ *  Search for a file in the standard Library paths, which are (in order):
++ *
++ *      ~/Library/              user specific
++ *      /Library/               host specific
++ *      /Network/Library/       LAN specific
++ *      /System/Library/        OS specific
++ *
++ *  A sub-path can be specified to search in below the various Library
++ *  directories. Returns a new character string (owned by the caller)
++ *  containing the full path to the first file found.
++ */
++static char * DarwinFindLibraryFile(
++    const char *file,
++    const char *pathext )
++{
++    // Library search paths
++    char *pathList[] = {
++        "",
++        "/Network",
++        "/System",
++        NULL
++    };
++    char *home;
++    char *fullPath;
++    int i = 0;
++
++    // Return the file name as is if it is already a fully qualified path.
++    if (!access(file, F_OK)) {
++        fullPath = xalloc(strlen(file)+1);
++        strcpy(fullPath, file);
++        return fullPath;
++    }
++
++    fullPath = xalloc(PATH_MAX);
++
++    home = getenv("HOME");
++    if (home) {
++        snprintf(fullPath, PATH_MAX, "%s/Library/%s/%s", home, pathext, file);
++        if (!access(fullPath, F_OK))
++            return fullPath;
++    }
++
++    while (pathList[i]) {
++        snprintf(fullPath, PATH_MAX, "%s/Library/%s/%s", pathList[i++],
++                 pathext, file);
++        if (!access(fullPath, F_OK))
++            return fullPath;
++    }
++
++    xfree(fullPath);
++    return NULL;
++}
++
++
++/*
++ * DarwinParseModifierList
++ *  Parse a list of modifier names and return a corresponding modifier mask
++ */
++int DarwinParseModifierList(
++    const char *constmodifiers) // string containing list of modifier names
++{
++    int result = 0;
++
++    if (constmodifiers) {
++        char *modifiers = strdup(constmodifiers);
++        char *modifier;
++        int nxkey;
++        char *p = modifiers;
++
++        while (p) {
++            modifier = strsep(&p, " ,+&|/"); // allow lots of separators
++            nxkey = DarwinModifierStringToNXKey(modifier);
++            if (nxkey != -1)
++                result |= DarwinModifierNXKeyToNXMask(nxkey);
++            else
++                ErrorF("fakebuttons: Unknown modifier \"%s\"\n", modifier);
++        }
++        free(modifiers);
++    }
++    return result;
++}
++
++/*
++===========================================================================
++
++ Functions needed to link against device independent X
++
++===========================================================================
++*/
++
++/*
++ * InitInput
++ *  Register the keyboard and mouse devices
++ */
++void InitInput( int argc, char **argv )
++{
++    darwinPointer = AddInputDevice(DarwinMouseProc, TRUE);
++    RegisterPointerDevice( darwinPointer );
++
++    darwinKeyboard = AddInputDevice(DarwinKeybdProc, TRUE);
++    RegisterKeyboardDevice( darwinKeyboard );
++
++    DarwinEQInit( (DevicePtr)darwinKeyboard, (DevicePtr)darwinPointer );
++
++    DarwinModeInitInput(argc, argv);
++}
++
++
++/*
++ * DarwinAdjustScreenOrigins
++ *  Shift all screens so the X11 (0, 0) coordinate is at the top
++ *  left of the global screen coordinates.
++ *
++ *  Screens can be arranged so the top left isn't on any screen, so
++ *  instead use the top left of the leftmost screen as (0,0). This
++ *  may mean some screen space is in -y, but it's better that (0,0)
++ *  be onscreen, or else default xterms disappear. It's better that
++ *  -y be used than -x, because when popup menus are forced
++ *  "onscreen" by dumb window managers like twm, they'll shift the
++ *  menus down instead of left, which still looks funny but is an
++ *  easier target to hit.
++ */
++void
++DarwinAdjustScreenOrigins(ScreenInfo *pScreenInfo)
++{
++    int i, left, top;
++
++    left = dixScreenOrigins[0].x;
++    top  = dixScreenOrigins[0].y;
++
++    /* Find leftmost screen. If there's a tie, take the topmost of the two. */
++    for (i = 1; i < pScreenInfo->numScreens; i++) {
++        if (dixScreenOrigins[i].x < left  ||
++            (dixScreenOrigins[i].x == left &&
++             dixScreenOrigins[i].y < top))
++        {
++            left = dixScreenOrigins[i].x;
++            top = dixScreenOrigins[i].y;
++        }
++    }
++
++    darwinMainScreenX = left;
++    darwinMainScreenY = top;
++
++    /* Shift all screens so that there is a screen whose top left
++       is at X11 (0,0) and at global screen coordinate
++       (darwinMainScreenX, darwinMainScreenY). */
++
++    if (darwinMainScreenX != 0 || darwinMainScreenY != 0) {
++        for (i = 0; i < pScreenInfo->numScreens; i++) {
++            dixScreenOrigins[i].x -= darwinMainScreenX;
++            dixScreenOrigins[i].y -= darwinMainScreenY;
++            ErrorF("Screen %d placed at X11 coordinate (%d,%d).\n",
++                   i, dixScreenOrigins[i].x, dixScreenOrigins[i].y);
++        }
++    }
++}
++
++
++/*
++ * InitOutput
++ *  Initialize screenInfo for all actually accessible framebuffers.
++ *
++ *  The display mode dependent code gets called three times. The mode
++ *  specific InitOutput routines are expected to discover the number
++ *  of potentially useful screens and cache routes to them internally.
++ *  Inside DarwinAddScreen are two other mode specific calls.
++ *  A mode specific AddScreen routine is called for each screen to
++ *  actually initialize the screen with the ScreenPtr structure.
++ *  After other screen setup has been done, a mode specific
++ *  SetupScreen function can be called to finalize screen setup.
++ */
++void InitOutput( ScreenInfo *pScreenInfo, int argc, char **argv )
++{
++    int i;
++    static unsigned long generation = 0;
++
++    pScreenInfo->imageByteOrder = IMAGE_BYTE_ORDER;
++    pScreenInfo->bitmapScanlineUnit = BITMAP_SCANLINE_UNIT;
++    pScreenInfo->bitmapScanlinePad = BITMAP_SCANLINE_PAD;
++    pScreenInfo->bitmapBitOrder = BITMAP_BIT_ORDER;
++
++    // List how we want common pixmap formats to be padded
++    pScreenInfo->numPixmapFormats = NUMFORMATS;
++    for (i = 0; i < NUMFORMATS; i++)
++        pScreenInfo->formats[i] = formats[i];
++
++    // Allocate private storage for each screen's Darwin specific info
++    if (generation != serverGeneration) {
++        darwinScreenIndex = AllocateScreenPrivateIndex();
++        generation = serverGeneration;
++    }
++
++    // Discover screens and do mode specific initialization
++    DarwinModeInitOutput(argc, argv);
++
++    // Add screens
++    for (i = 0; i < darwinScreensFound; i++) {
++        AddScreen( DarwinAddScreen, argc, argv );
++    }
++
++    DarwinAdjustScreenOrigins(pScreenInfo);
++}
++
++
++/*
++ * OsVendorFataError
++ */
++void OsVendorFatalError( void )
++{
++    ErrorF( "   OsVendorFatalError\n" );
++}
++
++
++/*
++ * OsVendorInit
++ *  Initialization of Darwin OS support.
++ */
++void OsVendorInit(void)
++{
++    if (serverGeneration == 1) {
++        DarwinPrintBanner();
++    }
++
++    // Find the full path to the keymapping file.
++    if ( darwinKeymapFile ) {
++        char *tempStr = DarwinFindLibraryFile(darwinKeymapFile, "Keyboards");
++        if ( !tempStr ) {
++            ErrorF("Could not find keymapping file %s.\n", darwinKeymapFile);
++        } else {
++            ErrorF("Using keymapping provided in %s.\n", tempStr);
++        }
++        darwinKeymapFile = tempStr;
++    }
++
++    if ( !darwinKeymapFile ) {
++        ErrorF("Reading keymap from the system.\n");
++    }
++}
++
++
++/*
++ * ddxInitGlobals
++ *  Called by InitGlobals() from os/util.c.
++ */
++void ddxInitGlobals(void)
++{
++}
++
++
++/*
++ * ddxProcessArgument
++ *  Process device-dependent command line args. Returns 0 if argument is
++ *  not device dependent, otherwise Count of number of elements of argv
++ *  that are part of a device dependent commandline option.
++ */
++int ddxProcessArgument( int argc, char *argv[], int i )
++{
++    int numDone;
++
++    if ((numDone = DarwinModeProcessArgument( argc, argv, i )))
++        return numDone;
++
++    if ( !strcmp( argv[i], "-fakebuttons" ) ) {
++        darwinFakeButtons = TRUE;
++        ErrorF( "Faking a three button mouse\n" );
++        return 1;
++    }
++
++    if ( !strcmp( argv[i], "-nofakebuttons" ) ) {
++        darwinFakeButtons = FALSE;
++        ErrorF( "Not faking a three button mouse\n" );
++        return 1;
++    }
++
++    if (!strcmp( argv[i], "-fakemouse2" ) ) {
++        if ( i == argc-1 ) {
++            FatalError( "-fakemouse2 must be followed by a modifer list\n" );
++        }
++        if (!strcasecmp(argv[i+1], "none") || !strcmp(argv[i+1], ""))
++            darwinFakeMouse2Mask = 0;
++        else
++            darwinFakeMouse2Mask = DarwinParseModifierList(argv[i+1]);
++        ErrorF("Modifier mask to fake mouse button 2 = 0x%x\n",
++               darwinFakeMouse2Mask);
++        return 2;
++    }
++
++    if (!strcmp( argv[i], "-fakemouse3" ) ) {
++        if ( i == argc-1 ) {
++            FatalError( "-fakemouse3 must be followed by a modifer list\n" );
++        }
++        if (!strcasecmp(argv[i+1], "none") || !strcmp(argv[i+1], ""))
++            darwinFakeMouse3Mask = 0;
++        else
++            darwinFakeMouse3Mask = DarwinParseModifierList(argv[i+1]);
++        ErrorF("Modifier mask to fake mouse button 3 = 0x%x\n",
++               darwinFakeMouse3Mask);
++        return 2;
++    }
++
++    if ( !strcmp( argv[i], "-swapAltMeta" ) ) {
++        darwinSwapAltMeta = 1;
++        return 1;
++    }
++
++    if ( !strcmp( argv[i], "-keymap" ) ) {
++        if ( i == argc-1 ) {
++            FatalError( "-keymap must be followed by a filename\n" );
++        }
++        darwinKeymapFile = argv[i+1];
++        return 2;
++    }
++
++    if ( !strcmp( argv[i], "-nokeymap" ) ) {
++        darwinKeymapFile = NULL;
++        return 1;
++    }
++
++    if ( !strcmp( argv[i], "+synckeymap" ) ) {
++        darwinSyncKeymap = TRUE;
++        return 1;
++    }
++
++    if ( !strcmp( argv[i], "-synckeymap" ) ) {
++        darwinSyncKeymap = FALSE;
++        return 1;
++    }
++
++    if ( !strcmp( argv[i], "-size" ) ) {
++        if ( i >= argc-2 ) {
++            FatalError( "-size must be followed by two numbers\n" );
++        }
++#ifdef OLD_POWERBOOK_G3
++        ErrorF( "Ignoring unsupported -size option on old PowerBook G3\n" );
++#else
++        darwinDesiredWidth = atoi( argv[i+1] );
++        darwinDesiredHeight = atoi( argv[i+2] );
++        ErrorF( "Attempting to use width x height = %i x %i\n",
++                darwinDesiredWidth, darwinDesiredHeight );
++#endif
++        return 3;
++    }
++
++    if ( !strcmp( argv[i], "-depth" ) ) {
++        int     bitDepth;
++
++        if ( i == argc-1 ) {
++            FatalError( "-depth must be followed by a number\n" );
++        }
++#ifdef OLD_POWERBOOK_G3
++        ErrorF( "Ignoring unsupported -depth option on old PowerBook G3\n");
++#else
++        bitDepth = atoi( argv[i+1] );
++        if (bitDepth == 8)
++            darwinDesiredDepth = 0;
++        else if (bitDepth == 15)
++            darwinDesiredDepth = 1;
++        else if (bitDepth == 24)
++            darwinDesiredDepth = 2;
++        else
++            FatalError( "Unsupported pixel depth. Use 8, 15, or 24 bits\n" );
++        ErrorF( "Attempting to use pixel depth of %i\n", bitDepth );
++#endif
++        return 2;
++    }
++
++    if ( !strcmp( argv[i], "-refresh" ) ) {
++        if ( i == argc-1 ) {
++            FatalError( "-refresh must be followed by a number\n" );
++        }
++#ifdef OLD_POWERBOOK_G3
++        ErrorF( "Ignoring unsupported -refresh option on old PowerBook G3\n");
++#else
++        darwinDesiredRefresh = atoi( argv[i+1] );
++        ErrorF( "Attempting to use refresh rate of %i\n", darwinDesiredRefresh );
++#endif
++        return 2;
++    }
++
++    if (!strcmp( argv[i], "-showconfig" ) || !strcmp( argv[i], "-version" )) {
++        DarwinPrintBanner();
++        exit(0);
++    }
++
++    // XDarwinStartup uses this argument to indicate the IOKit X server
++    // should be started. Ignore it here.
++    if ( !strcmp( argv[i], "-iokit" ) ) {
++        return 1;
++    }
++
++    return 0;
++}
++
++
++/*
++ * ddxUseMsg --
++ *  Print out correct use of device dependent commandline options.
++ *  Maybe the user now knows what really to do ...
++ */
++void ddxUseMsg( void )
++{
++    ErrorF("\n");
++    ErrorF("\n");
++    ErrorF("Device Dependent Usage:\n");
++    ErrorF("\n");
++    ErrorF("-fakebuttons : fake a three button mouse with Command and Option keys.\n");
++    ErrorF("-nofakebuttons : don't fake a three button mouse.\n");
++    ErrorF("-fakemouse2 <modifiers> : fake middle mouse button with modifier keys.\n");
++    ErrorF("-fakemouse3 <modifiers> : fake right mouse button with modifier keys.\n");
++    ErrorF("  ex: -fakemouse2 \"option,shift\" = option-shift-click is middle button.\n");
++    ErrorF("-keymap <file> : read the keymapping from a file instead of the kernel.\n");
++    ErrorF("-version : show the server version.\n");
++    ErrorF("\n");
++#ifdef DARWIN_WITH_QUARTZ
++    ErrorF("Quartz modes:\n");
++    ErrorF("-fullscreen : run full screen in parallel with Mac OS X window server.\n");
++    ErrorF("-rootless : run rootless inside Mac OS X window server.\n");
++    ErrorF("-quartz : use default Mac OS X window server mode\n");
++    ErrorF("\n");
++    ErrorF("Options ignored in rootless mode:\n");
++#endif
++    ErrorF("-size <height> <width> : use a screen resolution of <height> x <width>.\n");
++    ErrorF("-depth <8,15,24> : use this bit depth.\n");
++    ErrorF("-refresh <rate> : use a monitor refresh rate of <rate> Hz.\n");
++    ErrorF("\n");
++}
++
++
++/*
++ * ddxGiveUp --
++ *      Device dependent cleanup. Called by dix before normal server death.
++ */
++void ddxGiveUp( void )
++{
++    ErrorF( "Quitting XDarwin...\n" );
++
++    DarwinModeGiveUp();
++}
++
++
++/*
++ * AbortDDX --
++ *      DDX - specific abort routine.  Called by AbortServer(). The attempt is
++ *      made to restore all original setting of the displays. Also all devices
++ *      are closed.
++ */
++void AbortDDX( void )
++{
++    ErrorF( "   AbortDDX\n" );
++    /*
++     * This is needed for a abnormal server exit, since the normal exit stuff
++     * MUST also be performed (i.e. the vt must be left in a defined state)
++     */
++    ddxGiveUp();
++}
++
++
++#ifdef DPMSExtension
++/*
++ * DPMS extension stubs
++ */
++Bool DPMSSupported(void)
++{
++    return FALSE;
++}
++
++void DPMSSet(int level)
++{
++}
++
++int DPMSGet(int *level)
++{
++    return -1;
++}
++#endif
++
++
++#include "mivalidate.h" // for union _Validate used by windowstr.h
++#include "windowstr.h"  // for struct _Window
++#include "scrnintstr.h" // for struct _Screen
++
++// This is copied from Xserver/hw/xfree86/common/xf86Helper.c.
++// Quartz mode uses this when switching in and out of Quartz.
++// Quartz or IOKit can use this when waking from sleep.
++// Copyright (c) 1997-1998 by The XFree86 Project, Inc.
++
++/*
++ * xf86SetRootClip --
++ *	Enable or disable rendering to the screen by
++ *	setting the root clip list and revalidating
++ *	all of the windows
++ */
++
++void
++xf86SetRootClip (ScreenPtr pScreen, BOOL enable)
++{
++    WindowPtr	pWin = WindowTable[pScreen->myNum];
++    WindowPtr	pChild;
++    Bool	WasViewable = (Bool)(pWin->viewable);
++    Bool	anyMarked = TRUE;
++    RegionPtr	pOldClip = NULL, bsExposed;
++#ifdef DO_SAVE_UNDERS
++    Bool	dosave = FALSE;
++#endif
++    WindowPtr   pLayerWin;
++    BoxRec	box;
++
++    if (WasViewable)
++    {
++	for (pChild = pWin->firstChild; pChild; pChild = pChild->nextSib)
++	{
++	    (void) (*pScreen->MarkOverlappedWindows)(pChild,
++						     pChild,
++						     &pLayerWin);
++	}
++	(*pScreen->MarkWindow) (pWin);
++	anyMarked = TRUE;
++	if (pWin->valdata)
++	{
++	    if (HasBorder (pWin))
++	    {
++		RegionPtr	borderVisible;
++
++		borderVisible = REGION_CREATE(pScreen, NullBox, 1);
++		REGION_SUBTRACT(pScreen, borderVisible,
++				&pWin->borderClip, &pWin->winSize);
++		pWin->valdata->before.borderVisible = borderVisible;
++	    }
++	    pWin->valdata->before.resized = TRUE;
++	}
++    }
++
++    /*
++     * Use REGION_BREAK to avoid optimizations in ValidateTree
++     * that assume the root borderClip can't change well, normally
++     * it doesn't...)
++     */
++    if (enable)
++    {
++	box.x1 = 0;
++	box.y1 = 0;
++	box.x2 = pScreen->width;
++	box.y2 = pScreen->height;
++	REGION_RESET(pScreen, &pWin->borderClip, &box);
++	REGION_BREAK (pWin->drawable.pScreen, &pWin->clipList);
++    }
++    else
++    {
++	REGION_EMPTY(pScreen, &pWin->borderClip);
++	REGION_BREAK (pWin->drawable.pScreen, &pWin->clipList);
++    }
++
++    ResizeChildrenWinSize (pWin, 0, 0, 0, 0);
++
++    if (WasViewable)
++    {
++	if (pWin->backStorage)
++	{
++	    pOldClip = REGION_CREATE(pScreen, NullBox, 1);
++	    REGION_COPY(pScreen, pOldClip, &pWin->clipList);
++	}
++
++	if (pWin->firstChild)
++	{
++	    anyMarked |= (*pScreen->MarkOverlappedWindows)(pWin->firstChild,
++							   pWin->firstChild,
++							   (WindowPtr *)NULL);
++	}
++	else
++	{
++	    (*pScreen->MarkWindow) (pWin);
++	    anyMarked = TRUE;
++	}
++
++#ifdef DO_SAVE_UNDERS
++	if (DO_SAVE_UNDERS(pWin))
++	{
++	    dosave = (*pScreen->ChangeSaveUnder)(pLayerWin, pLayerWin);
++	}
++#endif /* DO_SAVE_UNDERS */
++
++	if (anyMarked)
++	    (*pScreen->ValidateTree)(pWin, NullWindow, VTOther);
++    }
++
++    if (pWin->backStorage &&
++	((pWin->backingStore == Always) || WasViewable))
++    {
++	if (!WasViewable)
++	    pOldClip = &pWin->clipList; /* a convenient empty region */
++	bsExposed = (*pScreen->TranslateBackingStore)
++			     (pWin, 0, 0, pOldClip,
++			      pWin->drawable.x, pWin->drawable.y);
++	if (WasViewable)
++	    REGION_DESTROY(pScreen, pOldClip);
++	if (bsExposed)
++	{
++	    RegionPtr	valExposed = NullRegion;
++
++	    if (pWin->valdata)
++		valExposed = &pWin->valdata->after.exposed;
++	    (*pScreen->WindowExposures) (pWin, valExposed, bsExposed);
++	    if (valExposed)
++		REGION_EMPTY(pScreen, valExposed);
++	    REGION_DESTROY(pScreen, bsExposed);
++	}
++    }
++    if (WasViewable)
++    {
++	if (anyMarked)
++	    (*pScreen->HandleExposures)(pWin);
++#ifdef DO_SAVE_UNDERS
++	if (dosave)
++	    (*pScreen->PostChangeSaveUnder)(pLayerWin, pLayerWin);
++#endif /* DO_SAVE_UNDERS */
++	if (anyMarked && pScreen->PostValidateTree)
++	    (*pScreen->PostValidateTree)(pWin, NullWindow, VTOther);
++    }
++    if (pWin->realized)
++	WindowsRestructured ();
++    FlushAllOutput ();
++}
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwin.h
+@@ -0,0 +1,157 @@
++/*
++ * Copyright (c) 2001-2004 Torrey T. Lyons. All Rights Reserved.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
++ * THE ABOVE LISTED COPYRIGHT HOLDER(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++ * DEALINGS IN THE SOFTWARE.
++ *
++ * Except as contained in this notice, the name(s) of the above copyright
++ * holders shall not be used in advertising or otherwise to promote the sale,
++ * use or other dealings in this Software without prior written authorization.
++ */
++
++#ifndef _DARWIN_H
++#define _DARWIN_H
++
++#include <IOKit/IOTypes.h>
++#include "inputstr.h"
++#include "scrnintstr.h"
++#include <X11/extensions/XKB.h>
++#include <assert.h>
++
++typedef struct {
++    void                *framebuffer;
++    int                 x;
++    int                 y;
++    int                 width;
++    int                 height;
++    int                 pitch;
++    int                 colorType;
++    int                 bitsPerPixel;
++    int                 colorBitsPerPixel;
++    int                 bitsPerComponent;
++} DarwinFramebufferRec, *DarwinFramebufferPtr;
++
++
++// From darwin.c
++void DarwinPrintBanner();
++int DarwinParseModifierList(const char *constmodifiers);
++void DarwinAdjustScreenOrigins(ScreenInfo *pScreenInfo);
++void xf86SetRootClip (ScreenPtr pScreen, BOOL enable);
++
++// From darwinEvents.c
++Bool DarwinEQInit(DevicePtr pKbd, DevicePtr pPtr);
++void DarwinEQEnqueue(const xEvent *e);
++void DarwinEQPointerPost(xEvent *e);
++void DarwinEQSwitchScreen(ScreenPtr pScreen, Bool fromDIX);
++void DarwinPokeEQ(void);
++void DarwinSendPointerEvents(int ev_type, int ev_button, int pointer_x, int pointer_y);
++void DarwinSendKeyboardEvents(int ev_type, int keycode);
++void DarwinSendScrollEvents(float count, int pointer_x, int pointer_y);
++
++// From darwinKeyboard.c
++int DarwinModifierNXKeyToNXKeycode(int key, int side);
++void DarwinKeyboardInit(DeviceIntPtr pDev);
++int DarwinModifierNXKeycodeToNXKey(unsigned char keycode, int *outSide);
++int DarwinModifierNXKeyToNXMask(int key);
++int DarwinModifierNXMaskToNXKey(int mask);
++int DarwinModifierStringToNXKey(const char *string);
++
++// Mode specific functions
++Bool DarwinModeAddScreen(int index, ScreenPtr pScreen);
++Bool DarwinModeSetupScreen(int index, ScreenPtr pScreen);
++void DarwinModeInitOutput(int argc,char **argv);
++void DarwinModeInitInput(int argc, char **argv);
++int DarwinModeProcessArgument(int argc, char *argv[], int i);
++void DarwinModeProcessEvent(xEvent *xe);
++void DarwinModeGiveUp(void);
++void DarwinModeBell(int volume, DeviceIntPtr pDevice, pointer ctrl, int class);
++
++
++#undef assert
++#define assert(x) { if ((x) == 0) \
++    FatalError("assert failed on line %d of %s!\n", __LINE__, __FILE__); }
++#define kern_assert(x) { if ((x) != KERN_SUCCESS) \
++    FatalError("assert failed on line %d of %s with kernel return 0x%x!\n", \
++                __LINE__, __FILE__, x); }
++#define SCREEN_PRIV(pScreen) \
++    ((DarwinFramebufferPtr)pScreen->devPrivates[darwinScreenIndex].ptr)
++
++
++#define MIN_KEYCODE XkbMinLegalKeyCode     // unfortunately, this isn't 0...
++
++
++/*
++ * Global variables from darwin.c
++ */
++extern int              darwinScreenIndex; // index into pScreen.devPrivates
++extern int              darwinScreensFound;
++extern io_connect_t     darwinParamConnect;
++extern int              darwinEventReadFD;
++extern int              darwinEventWriteFD;
++extern DeviceIntPtr     darwinPointer;
++extern DeviceIntPtr     darwinKeyboard;
++
++// User preferences
++extern int              darwinMouseAccelChange;
++extern int              darwinFakeButtons;
++extern int              darwinFakeMouse2Mask;
++extern int              darwinFakeMouse3Mask;
++extern int              darwinSwapAltMeta;
++extern char            *darwinKeymapFile;
++extern int              darwinSyncKeymap;
++extern unsigned int     darwinDesiredWidth, darwinDesiredHeight;
++extern int              darwinDesiredDepth;
++extern int              darwinDesiredRefresh;
++
++// location of X11's (0,0) point in global screen coordinates
++extern int              darwinMainScreenX;
++extern int              darwinMainScreenY;
++
++
++/*
++ * Special ddx events understood by the X server
++ */
++enum {
++    kXDarwinUpdateModifiers   // update all modifier keys
++            = LASTEvent+1,    // (from X.h list of event names)
++    kXDarwinUpdateButtons,    // update state of mouse buttons 2 and up
++    kXDarwinScrollWheel,      // scroll wheel event
++
++    /*
++     * Quartz-specific events -- not used in IOKit mode
++     */
++    kXDarwinActivate,         // restore X drawing and cursor
++    kXDarwinDeactivate,       // clip X drawing and switch to Aqua cursor
++    kXDarwinSetRootClip,      // enable or disable drawing to the X screen
++    kXDarwinQuit,             // kill the X server and release the display
++    kXDarwinReadPasteboard,   // copy Mac OS X pasteboard into X cut buffer
++    kXDarwinWritePasteboard,  // copy X cut buffer onto Mac OS X pasteboard
++    /*
++     * AppleWM events
++     */
++    kXDarwinControllerNotify, // send an AppleWMControllerNotify event
++    kXDarwinPasteboardNotify, // notify the WM to copy or paste
++    /*
++     * Xplugin notification events
++     */
++    kXDarwinDisplayChanged,   // display configuration has changed
++    kXDarwinWindowState,      // window visibility state has changed
++    kXDarwinWindowMoved       // window has moved on screen
++};
++
++#endif  /* _DARWIN_H */
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinClut8.h
+@@ -0,0 +1,531 @@
++/*
++ * Darwin default 8-bit Colormap for StaticColor
++ */
++
++#ifndef _DARWIN_CLUT8_
++#define _DARWIN_CLUT8_
++
++#ifdef USE_NEW_CLUT
++
++static xColorItem darwinClut8[] = {    
++    { 0, 0xffff, 0xffff, 0xffff,  0, 0 },
++    { 1, 0xfefe, 0xfefe, 0xfefe,  0, 0 },
++    { 2, 0xfdfd, 0xfdfd, 0xfdfd,  0, 0 },
++    { 3, 0xb8b8, 0x2727, 0x2b2b,  0, 0 },
++    { 4, 0xfcfc, 0xfcfc, 0xfcfc,  0, 0 },
++    { 5, 0xffff, 0xffff, 0x0,  0, 0 },
++    { 6, 0xfafa, 0xfafa, 0xfafa,  0, 0 },
++    { 7, 0xf9f9, 0xf9f9, 0xf9f9,  0, 0 },
++    { 8, 0xf8f8, 0xf8f8, 0xf8f8,  0, 0 },
++    { 9, 0xf7f7, 0xf7f7, 0xf7f7,  0, 0 },
++    { 10, 0xf6f6, 0xf6f6, 0xf6f6,  0, 0 },
++    { 11, 0xf5f5, 0xf5f5, 0xf5f5,  0, 0 },
++    { 12, 0xf4f4, 0xf4f4, 0xf4f4,  0, 0 },
++    { 13, 0xf2f2, 0xf2f2, 0xf2f2,  0, 0 },
++    { 14, 0xf1f1, 0xf1f1, 0xf1f1,  0, 0 },
++    { 15, 0x0, 0x0, 0x0,  0, 0 },
++    { 16, 0xefef, 0xefef, 0xefef,  0, 0 },
++    { 17, 0xeeee, 0xeeee, 0xeeee,  0, 0 },
++    { 18, 0xeded, 0xeded, 0xeded,  0, 0 },
++    { 19, 0xebeb, 0xebeb, 0xebeb,  0, 0 },
++    { 20, 0xe8e8, 0xe8e8, 0xe8e8,  0, 0 },
++    { 21, 0xe7e7, 0xe7e7, 0xe7e7,  0, 0 },
++    { 22, 0xc9c9, 0x3838, 0x3e3e,  0, 0 },
++    { 23, 0xe5e5, 0xe5e5, 0xe5e5,  0, 0 },
++    { 24, 0xffff, 0x0, 0xffff,  0, 0 },
++    { 25, 0xfbfb, 0xfbfb, 0xfbfb,  0, 0 },
++    { 26, 0xdede, 0x6c6c, 0x7272,  0, 0 },
++    { 27, 0xe0e0, 0xe0e0, 0xe0e0,  0, 0 },
++    { 28, 0xe8e8, 0x8686, 0x9090,  0, 0 },
++    { 29, 0xdede, 0xdede, 0xdede,  0, 0 },
++    { 30, 0xdddd, 0xdddd, 0xdddd,  0, 0 },
++    { 31, 0xd3d3, 0x7e7e, 0x8d8d,  0, 0 },
++    { 32, 0xd9d9, 0xd9d9, 0xd9d9,  0, 0 },
++    { 33, 0xf3f3, 0x9696, 0xa6a6,  0, 0 },
++    { 34, 0xb1b1, 0x1c1c, 0x3939,  0, 0 },
++    { 35, 0xffff, 0x0, 0x0,  0, 0 },
++    { 36, 0xbebe, 0x5e5e, 0x7272,  0, 0 },
++    { 37, 0xd3d3, 0xd3d3, 0xd3d3,  0, 0 },
++    { 38, 0xc6c6, 0x2e2e, 0x6767,  0, 0 },
++    { 39, 0xd1d1, 0xd1d1, 0xd1d1,  0, 0 },
++    { 40, 0xa3a3, 0x606, 0x4545,  0, 0 },
++    { 41, 0xcece, 0xcece, 0xcece,  0, 0 },
++    { 42, 0xcccc, 0xcccc, 0xffff,  0, 0 },
++    { 43, 0xcccc, 0xcccc, 0xcccc,  0, 0 },
++    { 44, 0xc6c6, 0x8f8f, 0xa7a7,  0, 0 },
++    { 45, 0xe1e1, 0xd3d3, 0xd9d9,  0, 0 },
++    { 46, 0xcece, 0x9e9e, 0xb4b4,  0, 0 },
++    { 47, 0xcaca, 0xcaca, 0xcaca,  0, 0 },
++    { 48, 0xbfbf, 0x3f3f, 0x7d7d,  0, 0 },
++    { 49, 0xc9c9, 0xc9c9, 0xc9c9,  0, 0 },
++    { 50, 0xf4f4, 0x8989, 0xbebe,  0, 0 },
++    { 51, 0xc6c6, 0xc6c6, 0xc6c6,  0, 0 },
++    { 52, 0xd6d6, 0x5151, 0x9797,  0, 0 },
++    { 53, 0xc9c9, 0x2c2c, 0x8484,  0, 0 },
++    { 54, 0x9696, 0x1a1a, 0x6a6a,  0, 0 },
++    { 55, 0xc2c2, 0xc2c2, 0xc2c2,  0, 0 },
++    { 56, 0xf3f3, 0x6f6f, 0xc6c6,  0, 0 },
++    { 57, 0xe5e5, 0x4c4c, 0xbbbb,  0, 0 },
++    { 58, 0xb7b7, 0x5a5a, 0x9c9c,  0, 0 },
++    { 59, 0xbfbf, 0xbfbf, 0xbfbf,  0, 0 },
++    { 60, 0xbebe, 0xbebe, 0xbebe,  0, 0 },
++    { 61, 0xbdbd, 0xbdbd, 0xbdbd,  0, 0 },
++    { 62, 0xb8b8, 0x2121, 0xa2a2,  0, 0 },
++    { 63, 0xd3d3, 0x4444, 0xc0c0,  0, 0 },
++    { 64, 0xc2c2, 0x6666, 0xb7b7,  0, 0 },
++    { 65, 0xf4f4, 0x6666, 0xe6e6,  0, 0 },
++    { 66, 0xfcfc, 0x7373, 0xfdfd,  0, 0 },
++    { 67, 0xb9b9, 0xb9b9, 0xb9b9,  0, 0 },
++    { 68, 0xeaea, 0xdfdf, 0xeaea,  0, 0 },
++    { 69, 0xd4d4, 0x7171, 0xd5d5,  0, 0 },
++    { 70, 0xf9f9, 0x8b8b, 0xffff,  0, 0 },
++    { 71, 0xf5f5, 0xadad, 0xffff,  0, 0 },
++    { 72, 0xbcbc, 0x9292, 0xc2c2,  0, 0 },
++    { 73, 0xc7c7, 0x4f4f, 0xd9d9,  0, 0 },
++    { 74, 0xa0a0, 0x4444, 0xafaf,  0, 0 },
++    { 75, 0xc8c8, 0x8c8c, 0xd5d5,  0, 0 },
++    { 76, 0xd7d7, 0x7474, 0xf7f7,  0, 0 },
++    { 77, 0xb4b4, 0xb4b4, 0xb4b4,  0, 0 },
++    { 78, 0xdada, 0x9595, 0xf9f9,  0, 0 },
++    { 79, 0xeded, 0xcbcb, 0xffff,  0, 0 },
++    { 80, 0xb2b2, 0xb2b2, 0xb2b2,  0, 0 },
++    { 81, 0xa1a1, 0x6161, 0xd7d7,  0, 0 },
++    { 82, 0xb2b2, 0x8585, 0xe2e2,  0, 0 },
++    { 83, 0x5959, 0x2626, 0x9c9c,  0, 0 },
++    { 84, 0x7c7c, 0x5151, 0xcccc,  0, 0 },
++    { 85, 0xb0b0, 0xb0b0, 0xb0b0,  0, 0 },
++    { 86, 0xb4b4, 0x8e8e, 0xfcfc,  0, 0 },
++    { 87, 0xd5d5, 0xc0c0, 0xffff,  0, 0 },
++    { 88, 0x5d5d, 0x3232, 0xcccc,  0, 0 },
++    { 89, 0x7b7b, 0x5c5c, 0xe5e5,  0, 0 },
++    { 90, 0xc0c0, 0xb0b0, 0xfdfd,  0, 0 },
++    { 91, 0x6060, 0x5353, 0xadad,  0, 0 },
++    { 92, 0x1212, 0xc0c, 0x7e7e,  0, 0 },
++    { 93, 0x2e2e, 0x2929, 0x9999,  0, 0 },
++    { 94, 0x7979, 0x7878, 0xe9e9,  0, 0 },
++    { 95, 0x5b5b, 0x5c5c, 0xd0d0,  0, 0 },
++    { 96, 0x6969, 0x6a6a, 0xcccc,  0, 0 },
++    { 97, 0x9393, 0x9494, 0xf8f8,  0, 0 },
++    { 98, 0x9292, 0x9292, 0xc3c3,  0, 0 },
++    { 99, 0x4141, 0x4444, 0xbaba,  0, 0 },
++    { 100, 0xa8a8, 0xabab, 0xffff,  0, 0 },
++    { 101, 0xa3a3, 0xa3a3, 0xa3a3,  0, 0 },
++    { 102, 0xdbdb, 0xdddd, 0xeaea,  0, 0 },
++    { 103, 0x3131, 0x4949, 0xaaaa,  0, 0 },
++    { 104, 0x7070, 0x8f8f, 0xf9f9,  0, 0 },
++    { 105, 0x4848, 0x6666, 0xc1c1,  0, 0 },
++    { 106, 0x5c5c, 0x7e7e, 0xe9e9,  0, 0 },
++    { 107, 0xe2e2, 0xe5e5, 0xebeb,  0, 0 },
++    { 108, 0xb0b0, 0xcdcd, 0xffff,  0, 0 },
++    { 109, 0x6c6c, 0x8989, 0xb7b7,  0, 0 },
++    { 110, 0x3434, 0x6565, 0xafaf,  0, 0 },
++    { 111, 0x8c8c, 0xb9b9, 0xffff,  0, 0 },
++    { 112, 0x3737, 0x7979, 0xd4d4,  0, 0 },
++    { 113, 0x5a5a, 0x9999, 0xeaea,  0, 0 },
++    { 114, 0xe0e, 0x4c4c, 0x9595,  0, 0 },
++    { 115, 0x7979, 0xb9b9, 0xffff,  0, 0 },
++    { 116, 0x8a8a, 0xa3a3, 0xbcbc,  0, 0 },
++    { 117, 0x2020, 0x6161, 0x9d9d,  0, 0 },
++    { 118, 0x8f8f, 0xaeae, 0xcaca,  0, 0 },
++    { 119, 0xa0a, 0x6060, 0xa8a8,  0, 0 },
++    { 120, 0x3f3f, 0x9494, 0xd9d9,  0, 0 },
++    { 121, 0x6363, 0xb5b5, 0xf9f9,  0, 0 },
++    { 122, 0xe2e2, 0xe8e8, 0xeded,  0, 0 },
++    { 123, 0x2828, 0x6a6a, 0x9999,  0, 0 },
++    { 124, 0x5555, 0xb2b2, 0xe7e7,  0, 0 },
++    { 125, 0x3232, 0x8989, 0xa9a9,  0, 0 },
++    { 126, 0xcfcf, 0xdada, 0xdede,  0, 0 },
++    { 127, 0x2929, 0xa1a1, 0xc7c7,  0, 0 },
++    { 128, 0x8686, 0xa9a9, 0xb4b4,  0, 0 },
++    { 129, 0x0, 0x5f5f, 0x7979,  0, 0 },
++    { 130, 0xc0c, 0x7777, 0x8e8e,  0, 0 },
++    { 131, 0x1212, 0x8f8f, 0xabab,  0, 0 },
++    { 132, 0x4141, 0xbaba, 0xd5d5,  0, 0 },
++    { 133, 0x2424, 0x8282, 0x8383,  0, 0 },
++    { 134, 0x2c2c, 0xc4c4, 0xc3c3,  0, 0 },
++    { 135, 0x1a1a, 0xabab, 0xa6a6,  0, 0 },
++    { 136, 0x4b4b, 0xa8a8, 0xa2a2,  0, 0 },
++    { 137, 0xa0a, 0x9393, 0x8585,  0, 0 },
++    { 138, 0xd0d, 0xa5a5, 0x9696,  0, 0 },
++    { 139, 0x2626, 0xbcbc, 0xacac,  0, 0 },
++    { 140, 0x404, 0x8181, 0x7272,  0, 0 },
++    { 141, 0x1919, 0xb3b3, 0x8686,  0, 0 },
++    { 142, 0x2929, 0xc1c1, 0x9494,  0, 0 },
++    { 143, 0x2121, 0x9c9c, 0x7171,  0, 0 },
++    { 144, 0x202, 0x8c8c, 0x5050,  0, 0 },
++    { 145, 0x3535, 0xd0d0, 0x8989,  0, 0 },
++    { 146, 0x4646, 0xa5a5, 0x7676,  0, 0 },
++    { 147, 0x202, 0x7d7d, 0x3939,  0, 0 },
++    { 148, 0x2929, 0xc9c9, 0x7171,  0, 0 },
++    { 149, 0x5757, 0xd6d6, 0x8f8f,  0, 0 },
++    { 150, 0xa2a2, 0xb5b5, 0xaaaa,  0, 0 },
++    { 151, 0x101, 0x8888, 0x2a2a,  0, 0 },
++    { 152, 0x7474, 0xbebe, 0x8a8a,  0, 0 },
++    { 153, 0x1919, 0xb6b6, 0x4747,  0, 0 },
++    { 154, 0x2d2d, 0xc6c6, 0x5151,  0, 0 },
++    { 155, 0x3838, 0xdede, 0x5d5d,  0, 0 },
++    { 156, 0x4c4c, 0xf4f4, 0x6f6f,  0, 0 },
++    { 157, 0x9191, 0x9c9c, 0x9393,  0, 0 },
++    { 158, 0x0, 0x8e8e, 0x1919,  0, 0 },
++    { 159, 0x1010, 0xafaf, 0x2828,  0, 0 },
++    { 160, 0xe3e3, 0xe3e3, 0xe3e3,  0, 0 },
++    { 161, 0x808, 0xa1a1, 0x1a1a,  0, 0 },
++    { 162, 0x5959, 0xc2c2, 0x6161,  0, 0 },
++    { 163, 0xf0f0, 0xf0f0, 0xf0f0,  0, 0 },
++    { 164, 0x8f8f, 0x9c9c, 0x9090,  0, 0 },
++    { 165, 0x2323, 0xcece, 0x2a2a,  0, 0 },
++    { 166, 0x1212, 0xbaba, 0x1717,  0, 0 },
++    { 167, 0x101, 0x8a8a, 0x202,  0, 0 },
++    { 168, 0x303, 0x9a9a, 0x202,  0, 0 },
++    { 169, 0x4040, 0xe4e4, 0x4040,  0, 0 },
++    { 170, 0x808, 0xb2b2, 0x505,  0, 0 },
++    { 171, 0x1313, 0xcccc, 0xf0f,  0, 0 },
++    { 172, 0x3636, 0xd7d7, 0x3232,  0, 0 },
++    { 173, 0x2828, 0xe9e9, 0x1f1f,  0, 0 },
++    { 174, 0x5353, 0xfbfb, 0x4c4c,  0, 0 },
++    { 175, 0x6f6f, 0xafaf, 0x6a6a,  0, 0 },
++    { 176, 0x7171, 0xe0e0, 0x6767,  0, 0 },
++    { 177, 0x3232, 0xc0c0, 0x1212,  0, 0 },
++    { 178, 0x2929, 0xa5a5, 0x808,  0, 0 },
++    { 179, 0x5c5c, 0xdddd, 0x3535,  0, 0 },
++    { 180, 0x0, 0xffff, 0xffff,  0, 0 },
++    { 181, 0x6363, 0xc8c8, 0x4545,  0, 0 },
++    { 182, 0x8686, 0xfdfd, 0x5b5b,  0, 0 },
++    { 183, 0x7171, 0xf6f6, 0x3939,  0, 0 },
++    { 184, 0x5555, 0xcccc, 0x1515,  0, 0 },
++    { 185, 0x0, 0xffff, 0x0,  0, 0 },
++    { 186, 0x9090, 0xcaca, 0x6e6e,  0, 0 },
++    { 187, 0x4343, 0xa7a7, 0x101,  0, 0 },
++    { 188, 0x8d8d, 0xe4e4, 0x3737,  0, 0 },
++    { 189, 0xb3b3, 0xf0f0, 0x6464,  0, 0 },
++    { 190, 0x8585, 0x8e8e, 0x7a7a,  0, 0 },
++    { 191, 0xb0b0, 0xfafa, 0x4d4d,  0, 0 },
++    { 192, 0xd6d6, 0xd6d6, 0xd6d6,  0, 0 },
++    { 193, 0x8888, 0xd0d0, 0x1a1a,  0, 0 },
++    { 194, 0x6a6a, 0xa7a7, 0x303,  0, 0 },
++    { 195, 0x9898, 0xbfbf, 0x4141,  0, 0 },
++    { 196, 0xcdcd, 0xf8f8, 0x5151,  0, 0 },
++    { 197, 0x9494, 0xa4a4, 0x5555,  0, 0 },
++    { 198, 0x9191, 0xb0b0, 0xa0a,  0, 0 },
++    { 199, 0xdada, 0xf1f1, 0x3c3c,  0, 0 },
++    { 200, 0xbaba, 0xcaca, 0x5353,  0, 0 },
++    { 201, 0xb9b9, 0xc3c3, 0x2828,  0, 0 },
++    { 202, 0xb1b1, 0xbaba, 0x1212,  0, 0 },
++    { 203, 0xd2d2, 0xd9d9, 0x2626,  0, 0 },
++    { 204, 0xe8e8, 0xecec, 0x2d2d,  0, 0 },
++    { 205, 0x9898, 0x9696, 0x202,  0, 0 },
++    { 206, 0xadad, 0xadad, 0x5c5c,  0, 0 },
++    { 207, 0xe2e2, 0xd8d8, 0x3838,  0, 0 },
++    { 208, 0xd9d9, 0xc4c4, 0x3838,  0, 0 },
++    { 209, 0xa8a8, 0x9a9a, 0x5050,  0, 0 },
++    { 210, 0x0, 0x0, 0xffff,  0, 0 },
++    { 211, 0xbebe, 0xaeae, 0x5e5e,  0, 0 },
++    { 212, 0x9a9a, 0x9898, 0x8e8e,  0, 0 },
++    { 213, 0xacac, 0x8d8d, 0xd0d,  0, 0 },
++    { 214, 0xc5c5, 0xa0a0, 0x2b2b,  0, 0 },
++    { 215, 0xdbdb, 0xb5b5, 0x4848,  0, 0 },
++    { 216, 0xdddd, 0x0, 0x0,  0, 0 },
++    { 217, 0x9c9c, 0x6d6d, 0x303,  0, 0 },
++    { 218, 0xd4d4, 0xa8a8, 0x4747,  0, 0 },
++    { 219, 0xb7b7, 0x7171, 0x1717,  0, 0 },
++    { 220, 0xdcdc, 0xa1a1, 0x5a5a,  0, 0 },
++    { 221, 0xb9b9, 0x9c9c, 0x7c7c,  0, 0 },
++    { 222, 0xb4b4, 0xabab, 0xa2a2,  0, 0 },
++    { 223, 0x9e9e, 0x4b4b, 0x101,  0, 0 },
++    { 224, 0xc8c8, 0x7878, 0x3535,  0, 0 },
++    { 225, 0xd2d2, 0x8d8d, 0x5151,  0, 0 },
++    { 226, 0xadad, 0x5252, 0xf0f,  0, 0 },
++    { 227, 0x0, 0xbbbb, 0x0,  0, 0 },
++    { 228, 0xb2b2, 0x6666, 0x3838,  0, 0 },
++    { 229, 0xb1b1, 0xa6a6, 0x9f9f,  0, 0 },
++    { 230, 0xb1b1, 0x8787, 0x6f6f,  0, 0 },
++    { 231, 0xa4a4, 0x3434, 0x303,  0, 0 },
++    { 232, 0xeeee, 0x9e9e, 0x8585,  0, 0 },
++    { 233, 0xc9c9, 0x7373, 0x5a5a,  0, 0 },
++    { 234, 0xe6e6, 0x9494, 0x7c7c,  0, 0 },
++    { 235, 0xa9a9, 0x2222, 0x606,  0, 0 },
++    { 236, 0xdbdb, 0x8787, 0x7474,  0, 0 },
++    { 237, 0xb0b0, 0x2e2e, 0x1515,  0, 0 },
++    { 238, 0xb7b7, 0x5a5a, 0x5050,  0, 0 },
++    { 239, 0xb2b2, 0x4242, 0x3b3b,  0, 0 },
++    { 240, 0xcdcd, 0x7373, 0x6e6e,  0, 0 },
++    { 241, 0xd9d9, 0x5858, 0x5858,  0, 0 },
++    { 242, 0xacac, 0xacac, 0xacac,  0, 0 },
++    { 243, 0xa0a0, 0xa0a0, 0xa0a0,  0, 0 },
++    { 244, 0x9a9a, 0x9a9a, 0x9a9a,  0, 0 },
++    { 245, 0x9292, 0x9292, 0x9292,  0, 0 },
++    { 246, 0x8e8e, 0x8e8e, 0x8e8e,  0, 0 },
++    { 247, 0xbbbb, 0xbbbb, 0xbbbb,  0, 0 },
++    { 248, 0x8181, 0x8181, 0x8181,  0, 0 },
++    { 249, 0x8888, 0x8888, 0x8888,  0, 0 },
++    { 250, 0x7777, 0x7777, 0x7777,  0, 0 },
++    { 251, 0x5555, 0x5555, 0x5555,  0, 0 },
++    { 252, 0x4444, 0x4444, 0x4444,  0, 0 },
++    { 253, 0x2222, 0x2222, 0x2222,  0, 0 },
++    { 254, 0x7b7b, 0x7b7b, 0x7b7b,  0, 0 },
++    { 255, 0x0, 0x0, 0x0,  0, 0 },
++};
++
++#else /* !USE_NEW_CLUT */
++
++static xColorItem darwinClut8[] = {
++    { 0, 0x0000, 0x0000, 0x0000,  0, 0 },
++    { 1, 0xffff, 0xffff, 0xcccc,  0, 0 },
++    { 2, 0xffff, 0xffff, 0x9999,  0, 0 },
++    { 3, 0xffff, 0xffff, 0x6666,  0, 0 },
++    { 4, 0xffff, 0xffff, 0x3333,  0, 0 },
++    { 5, 0xffff, 0xffff, 0x0000,  0, 0 },
++    { 6, 0xffff, 0xcccc, 0xffff,  0, 0 },
++    { 7, 0xffff, 0xcccc, 0xcccc,  0, 0 },
++    { 8, 0xffff, 0xcccc, 0x9999,  0, 0 },
++    { 9, 0xffff, 0xcccc, 0x6666,  0, 0 },
++    { 10, 0xffff, 0xcccc, 0x3333,  0, 0 },
++    { 11, 0xffff, 0xcccc, 0x0000,  0, 0 },
++    { 12, 0xffff, 0x9999, 0xffff,  0, 0 },
++    { 13, 0xffff, 0x9999, 0xcccc,  0, 0 },
++    { 14, 0xffff, 0x9999, 0x9999,  0, 0 },
++    { 15, 0xffff, 0x9999, 0x6666,  0, 0 },
++    { 16, 0xffff, 0x9999, 0x3333,  0, 0 },
++    { 17, 0xffff, 0x9999, 0x0000,  0, 0 },
++    { 18, 0xffff, 0x6666, 0xffff,  0, 0 },
++    { 19, 0xffff, 0x6666, 0xcccc,  0, 0 },
++    { 20, 0xffff, 0x6666, 0x9999,  0, 0 },
++    { 21, 0xffff, 0x6666, 0x6666,  0, 0 },
++    { 22, 0xffff, 0x6666, 0x3333,  0, 0 },
++    { 23, 0xffff, 0x6666, 0x0000,  0, 0 },
++    { 24, 0xffff, 0x3333, 0xffff,  0, 0 },
++    { 25, 0xffff, 0x3333, 0xcccc,  0, 0 },
++    { 26, 0xffff, 0x3333, 0x9999,  0, 0 },
++    { 27, 0xffff, 0x3333, 0x6666,  0, 0 },
++    { 28, 0xffff, 0x3333, 0x3333,  0, 0 },
++    { 29, 0xffff, 0x3333, 0x0000,  0, 0 },
++    { 30, 0xffff, 0x0000, 0xffff,  0, 0 },
++    { 31, 0xffff, 0x0000, 0xcccc,  0, 0 },
++    { 32, 0xffff, 0x0000, 0x9999,  0, 0 },
++    { 33, 0xffff, 0x0000, 0x6666,  0, 0 },
++    { 34, 0xffff, 0x0000, 0x3333,  0, 0 },
++    { 35, 0xffff, 0x0000, 0x0000,  0, 0 },
++    { 36, 0xcccc, 0xffff, 0xffff,  0, 0 },
++    { 37, 0xcccc, 0xffff, 0xcccc,  0, 0 },
++    { 38, 0xcccc, 0xffff, 0x9999,  0, 0 },
++    { 39, 0xcccc, 0xffff, 0x6666,  0, 0 },
++    { 40, 0xcccc, 0xffff, 0x3333,  0, 0 },
++    { 41, 0xcccc, 0xffff, 0x0000,  0, 0 },
++    { 42, 0xcccc, 0xcccc, 0xffff,  0, 0 },
++    { 43, 0xcccc, 0xcccc, 0xcccc,  0, 0 },
++    { 44, 0xcccc, 0xcccc, 0x9999,  0, 0 },
++    { 45, 0xcccc, 0xcccc, 0x6666,  0, 0 },
++    { 46, 0xcccc, 0xcccc, 0x3333,  0, 0 },
++    { 47, 0xcccc, 0xcccc, 0x0000,  0, 0 },
++    { 48, 0xcccc, 0x9999, 0xffff,  0, 0 },
++    { 49, 0xcccc, 0x9999, 0xcccc,  0, 0 },
++    { 50, 0xcccc, 0x9999, 0x9999,  0, 0 },
++    { 51, 0xcccc, 0x9999, 0x6666,  0, 0 },
++    { 52, 0xcccc, 0x9999, 0x3333,  0, 0 },
++    { 53, 0xcccc, 0x9999, 0x0000,  0, 0 },
++    { 54, 0xcccc, 0x6666, 0xffff,  0, 0 },
++    { 55, 0xcccc, 0x6666, 0xcccc,  0, 0 },
++    { 56, 0xcccc, 0x6666, 0x9999,  0, 0 },
++    { 57, 0xcccc, 0x6666, 0x6666,  0, 0 },
++    { 58, 0xcccc, 0x6666, 0x3333,  0, 0 },
++    { 59, 0xcccc, 0x6666, 0x0000,  0, 0 },
++    { 60, 0xcccc, 0x3333, 0xffff,  0, 0 },
++    { 61, 0xcccc, 0x3333, 0xcccc,  0, 0 },
++    { 62, 0xcccc, 0x3333, 0x9999,  0, 0 },
++    { 63, 0xcccc, 0x3333, 0x6666,  0, 0 },
++    { 64, 0xcccc, 0x3333, 0x3333,  0, 0 },
++    { 65, 0xcccc, 0x3333, 0x0000,  0, 0 },
++    { 66, 0xcccc, 0x0000, 0xffff,  0, 0 },
++    { 67, 0xcccc, 0x0000, 0xcccc,  0, 0 },
++    { 68, 0xcccc, 0x0000, 0x9999,  0, 0 },
++    { 69, 0xcccc, 0x0000, 0x6666,  0, 0 },
++    { 70, 0xcccc, 0x0000, 0x3333,  0, 0 },
++    { 71, 0xcccc, 0x0000, 0x0000,  0, 0 },
++    { 72, 0x9999, 0xffff, 0xffff,  0, 0 },
++    { 73, 0x9999, 0xffff, 0xcccc,  0, 0 },
++    { 74, 0x9999, 0xffff, 0x9999,  0, 0 },
++    { 75, 0x9999, 0xffff, 0x6666,  0, 0 },
++    { 76, 0x9999, 0xffff, 0x3333,  0, 0 },
++    { 77, 0x9999, 0xffff, 0x0000,  0, 0 },
++    { 78, 0x9999, 0xcccc, 0xffff,  0, 0 },
++    { 79, 0x9999, 0xcccc, 0xcccc,  0, 0 },
++    { 80, 0x9999, 0xcccc, 0x9999,  0, 0 },
++    { 81, 0x9999, 0xcccc, 0x6666,  0, 0 },
++    { 82, 0x9999, 0xcccc, 0x3333,  0, 0 },
++    { 83, 0x9999, 0xcccc, 0x0000,  0, 0 },
++    { 84, 0x9999, 0x9999, 0xffff,  0, 0 },
++    { 85, 0x9999, 0x9999, 0xcccc,  0, 0 },
++    { 86, 0x9999, 0x9999, 0x9999,  0, 0 },
++    { 87, 0x9999, 0x9999, 0x6666,  0, 0 },
++    { 88, 0x9999, 0x9999, 0x3333,  0, 0 },
++    { 89, 0x9999, 0x9999, 0x0000,  0, 0 },
++    { 90, 0x9999, 0x6666, 0xffff,  0, 0 },
++    { 91, 0x9999, 0x6666, 0xcccc,  0, 0 },
++    { 92, 0x9999, 0x6666, 0x9999,  0, 0 },
++    { 93, 0x9999, 0x6666, 0x6666,  0, 0 },
++    { 94, 0x9999, 0x6666, 0x3333,  0, 0 },
++    { 95, 0x9999, 0x6666, 0x0000,  0, 0 },
++    { 96, 0x9999, 0x3333, 0xffff,  0, 0 },
++    { 97, 0x9999, 0x3333, 0xcccc,  0, 0 },
++    { 98, 0x9999, 0x3333, 0x9999,  0, 0 },
++    { 99, 0x9999, 0x3333, 0x6666,  0, 0 },
++    { 100, 0x9999, 0x3333, 0x3333,  0, 0 },
++    { 101, 0x9999, 0x3333, 0x0000,  0, 0 },
++    { 102, 0x9999, 0x0000, 0xffff,  0, 0 },
++    { 103, 0x9999, 0x0000, 0xcccc,  0, 0 },
++    { 104, 0x9999, 0x0000, 0x9999,  0, 0 },
++    { 105, 0x9999, 0x0000, 0x6666,  0, 0 },
++    { 106, 0x9999, 0x0000, 0x3333,  0, 0 },
++    { 107, 0x9999, 0x0000, 0x0000,  0, 0 },
++    { 108, 0x6666, 0xffff, 0xffff,  0, 0 },
++    { 109, 0x6666, 0xffff, 0xcccc,  0, 0 },
++    { 110, 0x6666, 0xffff, 0x9999,  0, 0 },
++    { 111, 0x6666, 0xffff, 0x6666,  0, 0 },
++    { 112, 0x6666, 0xffff, 0x3333,  0, 0 },
++    { 113, 0x6666, 0xffff, 0x0000,  0, 0 },
++    { 114, 0x6666, 0xcccc, 0xffff,  0, 0 },
++    { 115, 0x6666, 0xcccc, 0xcccc,  0, 0 },
++    { 116, 0x6666, 0xcccc, 0x9999,  0, 0 },
++    { 117, 0x6666, 0xcccc, 0x6666,  0, 0 },
++    { 118, 0x6666, 0xcccc, 0x3333,  0, 0 },
++    { 119, 0x6666, 0xcccc, 0x0000,  0, 0 },
++    { 120, 0x6666, 0x9999, 0xffff,  0, 0 },
++    { 121, 0x6666, 0x9999, 0xcccc,  0, 0 },
++    { 122, 0x6666, 0x9999, 0x9999,  0, 0 },
++    { 123, 0x6666, 0x9999, 0x6666,  0, 0 },
++    { 124, 0x6666, 0x9999, 0x3333,  0, 0 },
++    { 125, 0x6666, 0x9999, 0x0000,  0, 0 },
++    { 126, 0x6666, 0x6666, 0xffff,  0, 0 },
++    { 127, 0x6666, 0x6666, 0xcccc,  0, 0 },
++    { 128, 0x6666, 0x6666, 0x9999,  0, 0 },
++    { 129, 0x6666, 0x6666, 0x6666,  0, 0 },
++    { 130, 0x6666, 0x6666, 0x3333,  0, 0 },
++    { 131, 0x6666, 0x6666, 0x0000,  0, 0 },
++    { 132, 0x6666, 0x3333, 0xffff,  0, 0 },
++    { 133, 0x6666, 0x3333, 0xcccc,  0, 0 },
++    { 134, 0x6666, 0x3333, 0x9999,  0, 0 },
++    { 135, 0x6666, 0x3333, 0x6666,  0, 0 },
++    { 136, 0x6666, 0x3333, 0x3333,  0, 0 },
++    { 137, 0x6666, 0x3333, 0x0000,  0, 0 },
++    { 138, 0x6666, 0x0000, 0xffff,  0, 0 },
++    { 139, 0x6666, 0x0000, 0xcccc,  0, 0 },
++    { 140, 0x6666, 0x0000, 0x9999,  0, 0 },
++    { 141, 0x6666, 0x0000, 0x6666,  0, 0 },
++    { 142, 0x6666, 0x0000, 0x3333,  0, 0 },
++    { 143, 0x6666, 0x0000, 0x0000,  0, 0 },
++    { 144, 0x3333, 0xffff, 0xffff,  0, 0 },
++    { 145, 0x3333, 0xffff, 0xcccc,  0, 0 },
++    { 146, 0x3333, 0xffff, 0x9999,  0, 0 },
++    { 147, 0x3333, 0xffff, 0x6666,  0, 0 },
++    { 148, 0x3333, 0xffff, 0x3333,  0, 0 },
++    { 149, 0x3333, 0xffff, 0x0000,  0, 0 },
++    { 150, 0x3333, 0xcccc, 0xffff,  0, 0 },
++    { 151, 0x3333, 0xcccc, 0xcccc,  0, 0 },
++    { 152, 0x3333, 0xcccc, 0x9999,  0, 0 },
++    { 153, 0x3333, 0xcccc, 0x6666,  0, 0 },
++    { 154, 0x3333, 0xcccc, 0x3333,  0, 0 },
++    { 155, 0x3333, 0xcccc, 0x0000,  0, 0 },
++    { 156, 0x3333, 0x9999, 0xffff,  0, 0 },
++    { 157, 0x3333, 0x9999, 0xcccc,  0, 0 },
++    { 158, 0x3333, 0x9999, 0x9999,  0, 0 },
++    { 159, 0x3333, 0x9999, 0x6666,  0, 0 },
++    { 160, 0x3333, 0x9999, 0x3333,  0, 0 },
++    { 161, 0x3333, 0x9999, 0x0000,  0, 0 },
++    { 162, 0x3333, 0x6666, 0xffff,  0, 0 },
++    { 163, 0x3333, 0x6666, 0xcccc,  0, 0 },
++    { 164, 0x3333, 0x6666, 0x9999,  0, 0 },
++    { 165, 0x3333, 0x6666, 0x6666,  0, 0 },
++    { 166, 0x3333, 0x6666, 0x3333,  0, 0 },
++    { 167, 0x3333, 0x6666, 0x0000,  0, 0 },
++    { 168, 0x3333, 0x3333, 0xffff,  0, 0 },
++    { 169, 0x3333, 0x3333, 0xcccc,  0, 0 },
++    { 170, 0x3333, 0x3333, 0x9999,  0, 0 },
++    { 171, 0x3333, 0x3333, 0x6666,  0, 0 },
++    { 172, 0x3333, 0x3333, 0x3333,  0, 0 },
++    { 173, 0x3333, 0x3333, 0x0000,  0, 0 },
++    { 174, 0x3333, 0x0000, 0xffff,  0, 0 },
++    { 175, 0x3333, 0x0000, 0xcccc,  0, 0 },
++    { 176, 0x3333, 0x0000, 0x9999,  0, 0 },
++    { 177, 0x3333, 0x0000, 0x6666,  0, 0 },
++    { 178, 0x3333, 0x0000, 0x3333,  0, 0 },
++    { 179, 0x3333, 0x0000, 0x0000,  0, 0 },
++    { 180, 0x0000, 0xffff, 0xffff,  0, 0 },
++    { 181, 0x0000, 0xffff, 0xcccc,  0, 0 },
++    { 182, 0x0000, 0xffff, 0x9999,  0, 0 },
++    { 183, 0x0000, 0xffff, 0x6666,  0, 0 },
++    { 184, 0x0000, 0xffff, 0x3333,  0, 0 },
++    { 185, 0x0000, 0xffff, 0x0000,  0, 0 },
++    { 186, 0x0000, 0xcccc, 0xffff,  0, 0 },
++    { 187, 0x0000, 0xcccc, 0xcccc,  0, 0 },
++    { 188, 0x0000, 0xcccc, 0x9999,  0, 0 },
++    { 189, 0x0000, 0xcccc, 0x6666,  0, 0 },
++    { 190, 0x0000, 0xcccc, 0x3333,  0, 0 },
++    { 191, 0x0000, 0xcccc, 0x0000,  0, 0 },
++    { 192, 0x0000, 0x9999, 0xffff,  0, 0 },
++    { 193, 0x0000, 0x9999, 0xcccc,  0, 0 },
++    { 194, 0x0000, 0x9999, 0x9999,  0, 0 },
++    { 195, 0x0000, 0x9999, 0x6666,  0, 0 },
++    { 196, 0x0000, 0x9999, 0x3333,  0, 0 },
++    { 197, 0x0000, 0x9999, 0x0000,  0, 0 },
++    { 198, 0x0000, 0x6666, 0xffff,  0, 0 },
++    { 199, 0x0000, 0x6666, 0xcccc,  0, 0 },
++    { 200, 0x0000, 0x6666, 0x9999,  0, 0 },
++    { 201, 0x0000, 0x6666, 0x6666,  0, 0 },
++    { 202, 0x0000, 0x6666, 0x3333,  0, 0 },
++    { 203, 0x0000, 0x6666, 0x0000,  0, 0 },
++    { 204, 0x0000, 0x3333, 0xffff,  0, 0 },
++    { 205, 0x0000, 0x3333, 0xcccc,  0, 0 },
++    { 206, 0x0000, 0x3333, 0x9999,  0, 0 },
++    { 207, 0x0000, 0x3333, 0x6666,  0, 0 },
++    { 208, 0x0000, 0x3333, 0x3333,  0, 0 },
++    { 209, 0x0000, 0x3333, 0x0000,  0, 0 },
++    { 210, 0x0000, 0x0000, 0xffff,  0, 0 },
++    { 211, 0x0000, 0x0000, 0xcccc,  0, 0 },
++    { 212, 0x0000, 0x0000, 0x9999,  0, 0 },
++    { 213, 0x0000, 0x0000, 0x6666,  0, 0 },
++    { 214, 0x0000, 0x0000, 0x3333,  0, 0 },
++    { 215, 0xeeee, 0x0000, 0x0000,  0, 0 },
++    { 216, 0xdddd, 0x0000, 0x0000,  0, 0 },
++    { 217, 0xbbbb, 0x0000, 0x0000,  0, 0 },
++    { 218, 0xaaaa, 0x0000, 0x0000,  0, 0 },
++    { 219, 0x8888, 0x0000, 0x0000,  0, 0 },
++    { 220, 0x7777, 0x0000, 0x0000,  0, 0 },
++    { 221, 0x5555, 0x0000, 0x0000,  0, 0 },
++    { 222, 0x4444, 0x0000, 0x0000,  0, 0 },
++    { 223, 0x2222, 0x0000, 0x0000,  0, 0 },
++    { 224, 0x1111, 0x0000, 0x0000,  0, 0 },
++    { 225, 0x0000, 0xeeee, 0x0000,  0, 0 },
++    { 226, 0x0000, 0xdddd, 0x0000,  0, 0 },
++    { 227, 0x0000, 0xbbbb, 0x0000,  0, 0 },
++    { 228, 0x0000, 0xaaaa, 0x0000,  0, 0 },
++    { 229, 0x0000, 0x8888, 0x0000,  0, 0 },
++    { 230, 0x0000, 0x7777, 0x0000,  0, 0 },
++    { 231, 0x0000, 0x5555, 0x0000,  0, 0 },
++    { 232, 0x0000, 0x4444, 0x0000,  0, 0 },
++    { 233, 0x0000, 0x2222, 0x0000,  0, 0 },
++    { 234, 0x0000, 0x1111, 0x0000,  0, 0 },
++    { 235, 0x0000, 0x0000, 0xeeee,  0, 0 },
++    { 236, 0x0000, 0x0000, 0xdddd,  0, 0 },
++    { 237, 0x0000, 0x0000, 0xbbbb,  0, 0 },
++    { 238, 0x0000, 0x0000, 0xaaaa,  0, 0 },
++    { 239, 0x0000, 0x0000, 0x8888,  0, 0 },
++    { 240, 0x0000, 0x0000, 0x7777,  0, 0 },
++    { 241, 0x0000, 0x0000, 0x5555,  0, 0 },
++    { 242, 0x0000, 0x0000, 0x4444,  0, 0 },
++    { 243, 0x0000, 0x0000, 0x2222,  0, 0 },
++    { 244, 0x0000, 0x0000, 0x1111,  0, 0 },
++    { 245, 0xeeee, 0xeeee, 0xeeee,  0, 0 },
++    { 246, 0xdddd, 0xdddd, 0xdddd,  0, 0 },
++    { 247, 0xbbbb, 0xbbbb, 0xbbbb,  0, 0 },
++    { 248, 0xaaaa, 0xaaaa, 0xaaaa,  0, 0 },
++    { 249, 0x8888, 0x8888, 0x8888,  0, 0 },
++    { 250, 0x7777, 0x7777, 0x7777,  0, 0 },
++    { 251, 0x5555, 0x5555, 0x5555,  0, 0 },
++    { 252, 0x4444, 0x4444, 0x4444,  0, 0 },
++    { 253, 0x2222, 0x2222, 0x2222,  0, 0 },
++    { 254, 0x1111, 0x1111, 0x1111,  0, 0 },
++    { 255, 0xffff, 0xffff, 0xffff,  0, 0 }
++};
++#endif /* USE_NEW_CLUT */
++
++#endif /* _DARWIN_CLUT8_ */
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinEvents.c
+@@ -0,0 +1,446 @@
++/*
++Darwin event queue and event handling
++
++Copyright 2007 Apple Inc.
++Copyright 2004 Kaleb S. KEITHLEY. All Rights Reserved.
++Copyright (c) 2002-2004 Torrey T. Lyons. All Rights Reserved.
++
++This file is based on mieq.c by Keith Packard,
++which contains the following copyright:
++Copyright 1990, 1998  The Open Group
++
++Permission to use, copy, modify, distribute, and sell this software and its
++documentation for any purpose is hereby granted without fee, provided that
++the above copyright notice appear in all copies and that both that
++copyright notice and this permission notice appear in supporting
++documentation.
++
++The above copyright notice and this permission notice shall be included in
++all copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
++OPEN GROUP BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
++AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
++CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++
++Except as contained in this notice, the name of The Open Group shall not be
++used in advertising or otherwise to promote the sale, use or other dealings
++in this Software without prior written authorization from The Open Group.
++ */
++
++#define NEED_EVENTS
++#include   <X11/X.h>
++#include   <X11/Xmd.h>
++#include   <X11/Xproto.h>
++#include   "misc.h"
++#include   "windowstr.h"
++#include   "pixmapstr.h"
++#include   "inputstr.h"
++#include   "mi.h"
++#include   "scrnintstr.h"
++#include   "mipointer.h"
++
++#include "darwin.h"
++#include "darwinKeyboard.h"
++
++#include <sys/types.h>
++#include <sys/uio.h>
++#include <unistd.h>
++#include <IOKit/hidsystem/IOLLEvent.h>
++
++/* Fake button press/release for scroll wheel move. */
++#define SCROLLWHEELUPFAKE   4
++#define SCROLLWHEELDOWNFAKE 5
++
++#define QUEUE_SIZE 256
++
++typedef struct _Event {
++    xEvent      event;
++    ScreenPtr   pScreen;
++} EventRec, *EventPtr;
++
++int input_check_zero, input_check_flag;
++
++static int old_flags = 0;  // last known modifier state
++
++typedef struct _EventQueue {
++    HWEventQueueType    head, tail; /* long for SetInputCheck */
++    CARD32      lastEventTime;      /* to avoid time running backwards */
++    Bool        lastMotion;
++    EventRec    events[QUEUE_SIZE]; /* static allocation for signals */
++    DevicePtr   pKbd, pPtr;         /* device pointer, to get funcs */
++    ScreenPtr   pEnqueueScreen;     /* screen events are being delivered to */
++    ScreenPtr   pDequeueScreen;     /* screen events are being dispatched to */
++} EventQueueRec, *EventQueuePtr;
++
++static EventQueueRec darwinEventQueue;
++xEvent *darwinEvents;
++
++/*
++ * DarwinPressModifierMask
++ *  Press or release the given modifier key, specified by its mask.
++ */
++static void DarwinPressModifierMask(
++    int pressed,				    
++    int mask)       // one of NX_*MASK constants
++{
++    int key = DarwinModifierNXMaskToNXKey(mask);
++
++    if (key != -1) {
++        int keycode = DarwinModifierNXKeyToNXKeycode(key, 0);
++        if (keycode != 0)
++	  DarwinSendKeyboardEvents(pressed, keycode);
++    }
++}
++
++#ifdef NX_DEVICELCTLKEYMASK
++#define CONTROL_MASK(flags) (flags & (NX_DEVICELCTLKEYMASK|NX_DEVICERCTLKEYMASK))
++#else
++#define CONTROL_MASK(flags) (NX_CONTROLMASK)
++#endif /* NX_DEVICELCTLKEYMASK */
++
++#ifdef NX_DEVICELSHIFTKEYMASK
++#define SHIFT_MASK(flags) (flags & (NX_DEVICELSHIFTKEYMASK|NX_DEVICERSHIFTKEYMASK))
++#else
++#define SHIFT_MASK(flags) (NX_SHIFTMASK)
++#endif /* NX_DEVICELSHIFTKEYMASK */
++
++#ifdef NX_DEVICELCMDKEYMASK
++#define COMMAND_MASK(flags) (flags & (NX_DEVICELCMDKEYMASK|NX_DEVICERCMDKEYMASK))
++#else
++#define COMMAND_MASK(flags) (NX_COMMANDMASK)
++#endif /* NX_DEVICELCMDKEYMASK */
++
++#ifdef NX_DEVICELALTKEYMASK
++#define ALTERNATE_MASK(flags) (flags & (NX_DEVICELALTKEYMASK|NX_DEVICERALTKEYMASK))
++#else
++#define ALTERNATE_MASK(flags) (NX_ALTERNATEMASK)
++#endif /* NX_DEVICELALTKEYMASK */
++
++/*
++ * DarwinUpdateModifiers
++ *  Send events to update the modifier state.
++ */
++static void DarwinUpdateModifiers(
++    int pressed,        // KeyPress or KeyRelease
++    int flags )         // modifier flags that have changed
++{
++    if (flags & NX_ALPHASHIFTMASK) {
++        DarwinPressModifierMask(pressed, NX_ALPHASHIFTMASK);
++    }
++    if (flags & NX_COMMANDMASK) {
++        DarwinPressModifierMask(pressed, COMMAND_MASK(flags));
++    }
++    if (flags & NX_CONTROLMASK) {
++        DarwinPressModifierMask(pressed, CONTROL_MASK(flags));
++    }
++    if (flags & NX_ALTERNATEMASK) {
++        DarwinPressModifierMask(pressed, ALTERNATE_MASK(flags));
++    }
++    if (flags & NX_SHIFTMASK) {
++        DarwinPressModifierMask(pressed, SHIFT_MASK(flags));
++    }
++    if (flags & NX_SECONDARYFNMASK) {
++        DarwinPressModifierMask(pressed, NX_SECONDARYFNMASK);
++    }
++}
++
++
++/*
++ * DarwinSimulateMouseClick
++ *  Send a mouse click to X when multiple mouse buttons are simulated
++ *  with modifier-clicks, such as command-click for button 2. The dix
++ *  layer is told that the previously pressed modifier key(s) are
++ *  released, the simulated click event is sent. After the mouse button
++ *  is released, the modifier keys are reverted to their actual state,
++ *  which may or may not be pressed at that point. This is usually
++ *  closest to what the user wants. Ie. the user typically wants to
++ *  simulate a button 2 press instead of Command-button 2.
++ */
++static void DarwinSimulateMouseClick(
++    int pointer_x,
++    int pointer_y,
++    int whichButton,    // mouse button to be pressed
++    int modifierMask)   // modifiers used for the fake click
++{
++    // first fool X into forgetting about the keys
++    DarwinUpdateModifiers(KeyRelease, modifierMask);
++
++    // push the mouse button
++    DarwinSendPointerEvents(ButtonPress, whichButton, pointer_x, pointer_y);
++    DarwinSendPointerEvents(ButtonRelease, whichButton, pointer_x, pointer_y);
++
++    // restore old modifiers
++    DarwinUpdateModifiers(KeyPress, modifierMask);
++}
++
++
++Bool DarwinEQInit(DevicePtr pKbd, DevicePtr pPtr) { 
++    darwinEvents = (xEvent *)malloc(sizeof(xEvent) * GetMaximumEventsNum());
++    mieqInit();
++    darwinEventQueue.head = darwinEventQueue.tail = 0;
++    darwinEventQueue.lastEventTime = GetTimeInMillis ();
++    darwinEventQueue.pKbd = pKbd;
++    darwinEventQueue.pPtr = pPtr;
++    darwinEventQueue.pEnqueueScreen = screenInfo.screens[0];
++    darwinEventQueue.pDequeueScreen = darwinEventQueue.pEnqueueScreen;
++    SetInputCheck(&input_check_zero, &input_check_flag);
++    return TRUE;
++}
++
++
++/*
++ * DarwinEQEnqueue
++ *  Must be thread safe with ProcessInputEvents.
++ *    DarwinEQEnqueue    - called from event gathering thread
++ *    ProcessInputEvents - called from X server thread
++ *  DarwinEQEnqueue should never be called from more than one thread.
++ * 
++ * This should be deprecated in favor of miEQEnqueue -- BB
++ */
++void DarwinEQEnqueue(const xEvent *e) {
++    HWEventQueueType oldtail, newtail;
++    char byte = 0;
++
++    oldtail = darwinEventQueue.tail;
++
++    // mieqEnqueue() collapses successive motion events into one event.
++    // This is difficult to do in a thread-safe way and rarely useful.
++
++    newtail = oldtail + 1;
++    if (newtail == QUEUE_SIZE) newtail = 0;
++    /* Toss events which come in late */
++    if (newtail == darwinEventQueue.head) return;
++
++    darwinEventQueue.events[oldtail].event = *e;
++
++    /*
++     * Make sure that event times don't go backwards - this
++     * is "unnecessary", but very useful
++     */
++    if (e->u.keyButtonPointer.time < darwinEventQueue.lastEventTime &&
++        darwinEventQueue.lastEventTime - e->u.keyButtonPointer.time < 10000)
++    {
++        darwinEventQueue.events[oldtail].event.u.keyButtonPointer.time =
++        darwinEventQueue.lastEventTime;
++    }
++    darwinEventQueue.events[oldtail].pScreen = darwinEventQueue.pEnqueueScreen;
++
++    // Update the tail after the event is prepared
++    darwinEventQueue.tail = newtail;
++
++    // Signal there is an event ready to handle
++    DarwinPokeEQ();
++}
++
++
++/*
++ * DarwinEQPointerPost
++ *  Post a pointer event. Used by the mipointer.c routines.
++ */
++void DarwinEQPointerPost(xEvent *e) {
++    (*darwinEventQueue.pPtr->processInputProc)
++            (e, (DeviceIntPtr)darwinEventQueue.pPtr, 1);
++}
++
++
++void DarwinEQSwitchScreen(ScreenPtr pScreen, Bool fromDIX) {
++    darwinEventQueue.pEnqueueScreen = pScreen;
++    if (fromDIX)
++        darwinEventQueue.pDequeueScreen = pScreen;
++}
++
++
++/*
++ * ProcessInputEvents
++ *  Read and process events from the event queue until it is empty.
++ */
++void ProcessInputEvents(void) {
++    EventRec *e;
++    int     x, y;
++    xEvent  xe;
++    static int  old_flags = 0;  // last known modifier state
++    // button number and modifier mask of currently pressed fake button
++    input_check_flag=0;
++
++    //    ErrorF("calling mieqProcessInputEvents\n");
++    mieqProcessInputEvents();
++
++    // Empty the signaling pipe
++    x = sizeof(xe);
++    while (x == sizeof(xe)) 
++        x = read(darwinEventReadFD, &xe, sizeof(xe));
++
++    while (darwinEventQueue.head != darwinEventQueue.tail)
++    {
++        if (screenIsSaved == SCREEN_SAVER_ON)
++            SaveScreens (SCREEN_SAVER_OFF, ScreenSaverReset);
++
++        e = &darwinEventQueue.events[darwinEventQueue.head];
++        xe = e->event;
++
++        // Shift from global screen coordinates to coordinates relative to
++        // the origin of the current screen.
++        xe.u.keyButtonPointer.rootX -= darwinMainScreenX +
++                dixScreenOrigins[miPointerCurrentScreen()->myNum].x;
++        xe.u.keyButtonPointer.rootY -= darwinMainScreenY +
++                dixScreenOrigins[miPointerCurrentScreen()->myNum].y;
++	
++	/*	ErrorF("old rootX = (%d,%d) darwinMainScreen = (%d,%d) dixScreenOrigins[%d]=(%d,%d)\n",
++	       xe.u.keyButtonPointer.rootX, xe.u.keyButtonPointer.rootY,
++	       darwinMainScreenX, darwinMainScreenY,
++	       miPointerCurrentScreen()->myNum,
++	       dixScreenOrigins[miPointerCurrentScreen()->myNum].x,
++	       dixScreenOrigins[miPointerCurrentScreen()->myNum].y); */
++
++	//Assumption - screen switching can only occur on motion events
++
++        if (e->pScreen != darwinEventQueue.pDequeueScreen)
++        {
++            darwinEventQueue.pDequeueScreen = e->pScreen;
++            x = xe.u.keyButtonPointer.rootX;
++            y = xe.u.keyButtonPointer.rootY;
++            if (darwinEventQueue.head == QUEUE_SIZE - 1)
++                darwinEventQueue.head = 0;
++            else
++                ++darwinEventQueue.head;
++            NewCurrentScreen (darwinEventQueue.pDequeueScreen, x, y);
++        }
++        else
++        {
++            if (darwinEventQueue.head == QUEUE_SIZE - 1)
++                darwinEventQueue.head = 0;
++            else
++                ++darwinEventQueue.head;
++            switch (xe.u.u.type) {
++            case KeyPress:
++            case KeyRelease:
++	      ErrorF("Unexpected Keyboard event in DarwinProcessInputEvents\n");
++	      break;
++
++            case ButtonPress:
++	      ErrorF("Unexpected ButtonPress event in DarwinProcessInputEvents\n");
++                break;
++
++            case ButtonRelease:
++	      ErrorF("Unexpected ButtonRelease event in DarwinProcessInputEvents\n");
++                break;
++
++            case MotionNotify:
++	      ErrorF("Unexpected ButtonRelease event in DarwinProcessInputEvents\n");
++                break;
++
++            case kXDarwinUpdateModifiers:
++	      ErrorF("Unexpected ButtonRelease event in DarwinProcessInputEvents\n");
++	      break;
++
++            case kXDarwinUpdateButtons:
++	      ErrorF("Unexpected XDarwinScrollWheel event in DarwinProcessInputEvents\n");
++	      break;
++
++            case kXDarwinScrollWheel: 
++	      ErrorF("Unexpected XDarwinScrollWheel event in DarwinProcessInputEvents\n");
++	      break;
++
++            default:
++                // Check for mode specific event
++                DarwinModeProcessEvent(&xe);
++            }
++        }
++    }
++
++    //    miPointerUpdate();
++}
++
++/* Sends a null byte down darwinEventWriteFD, which will cause the
++   Dispatch() event loop to check out event queue */
++void DarwinPokeEQ(void) {
++  char nullbyte=0;
++  input_check_flag++;
++  //  <daniels> bushing: oh, i ... er ... christ.
++  write(darwinEventWriteFD, &nullbyte, 1);
++}
++
++void DarwinSendPointerEvents(int ev_type, int ev_button, int pointer_x, int pointer_y) {
++  static int darwinFakeMouseButtonDown = 0;
++  static int darwinFakeMouseButtonMask = 0;
++  int i, num_events;
++  int valuators[2] = {pointer_x, pointer_y};
++  if (ev_type == ButtonPress && darwinFakeButtons && ev_button == 1) {
++    // Mimic multi-button mouse with modifier-clicks
++    // If both sets of modifiers are pressed,
++    // button 2 is clicked.
++    if ((old_flags & darwinFakeMouse2Mask) == darwinFakeMouse2Mask) {
++      DarwinSimulateMouseClick(pointer_x, pointer_y, 2, darwinFakeMouse2Mask);
++      darwinFakeMouseButtonDown = 2;
++      darwinFakeMouseButtonMask = darwinFakeMouse2Mask;
++    } else if ((old_flags & darwinFakeMouse3Mask) == darwinFakeMouse3Mask) {
++      DarwinSimulateMouseClick(pointer_x, pointer_y, 3, darwinFakeMouse3Mask);
++      darwinFakeMouseButtonDown = 3;
++      darwinFakeMouseButtonMask = darwinFakeMouse3Mask;
++    }
++  }
++  if (ev_type == ButtonRelease && darwinFakeButtons && darwinFakeMouseButtonDown) {
++    // If last mousedown was a fake click, don't check for
++    // mouse modifiers here. The user may have released the
++    // modifiers before the mouse button.
++    ev_button = darwinFakeMouseButtonDown;
++    darwinFakeMouseButtonDown = 0;
++    // Bring modifiers back up to date
++    DarwinUpdateModifiers(KeyPress, darwinFakeMouseButtonMask & old_flags);
++    darwinFakeMouseButtonMask = 0;
++  } 
++
++  num_events = GetPointerEvents(darwinEvents, darwinPointer, ev_type, ev_button, 
++				POINTER_ABSOLUTE, 0, 2, valuators);
++      
++  for(i=0; i<num_events; i++) mieqEnqueue (darwinPointer,&darwinEvents[i]);
++  DarwinPokeEQ();
++}
++
++void DarwinSendKeyboardEvents(int ev_type, int keycode) {
++  int i, num_events;
++  if (old_flags == 0 && darwinSyncKeymap && darwinKeymapFile == NULL) {
++    /* See if keymap has changed. */
++
++    static unsigned int last_seed;
++    unsigned int this_seed;
++
++    this_seed = DarwinModeSystemKeymapSeed();
++    if (this_seed != last_seed) {
++      last_seed = this_seed;
++      DarwinKeyboardReload(darwinKeyboard);
++    }
++  }
++
++  num_events = GetKeyboardEvents(darwinEvents, darwinKeyboard, ev_type, keycode + MIN_KEYCODE);
++  for(i=0; i<num_events; i++) mieqEnqueue(darwinKeyboard,&darwinEvents[i]);
++  DarwinPokeEQ();
++}
++
++/* Send the appropriate number of button 4 / 5 clicks to emulate scroll wheel */
++void DarwinSendScrollEvents(float count, int pointer_x, int pointer_y) {
++  int i;
++  int ev_button = count > 0.0f ? 4 : 5;
++  int valuators[2] = {pointer_x, pointer_y};
++
++  for (count = fabs(count); count > 0.0; count = count - 1.0f) {
++    int num_events = GetPointerEvents(darwinEvents, darwinPointer, ButtonPress, ev_button, 
++				      POINTER_ABSOLUTE, 0, 2, valuators);
++    for(i=0; i<num_events; i++) mieqEnqueue(darwinPointer,&darwinEvents[i]);
++    num_events = GetPointerEvents(darwinEvents, darwinPointer, ButtonRelease, ev_button, 
++				      POINTER_ABSOLUTE, 0, 2, valuators);
++    for(i=0; i<num_events; i++) mieqEnqueue(darwinPointer,&darwinEvents[i]);
++  }
++  DarwinPokeEQ();
++}
++
++/* Send the appropriate KeyPress/KeyRelease events to GetKeyboardEvents to
++   reflect changing modifier flags (alt, control, meta, etc) */
++void DarwinUpdateModKeys(int flags) {
++  DarwinUpdateModifiers(KeyRelease, old_flags & ~flags);
++  DarwinUpdateModifiers(KeyPress, ~old_flags & flags);
++  old_flags = flags;
++}
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinKeyboard.c
+@@ -0,0 +1,1026 @@
++//=============================================================================
++//
++// Keyboard support for the Darwin X Server
++//
++// Copyright (c) 2001-2004 Torrey T. Lyons. All Rights Reserved.
++// Copyright (c) 2003 Apple Computer, Inc. All Rights Reserved.
++// Copyright 2004 Kaleb S. KEITHLEY. All Rights Reserved.
++//
++// The code to parse the Darwin keymap is derived from dumpkeymap.c
++// by Eric Sunshine, which includes the following copyright:
++//
++// Copyright (C) 1999,2000 by Eric Sunshine <sunshine@sunshineco.com>
++// All rights reserved.
++//
++//-----------------------------------------------------------------------------
++//
++// Redistribution and use in source and binary forms, with or without
++// modification, are permitted provided that the following conditions are met:
++//
++//   1. Redistributions of source code must retain the above copyright
++//      notice, this list of conditions and the following disclaimer.
++//   2. Redistributions in binary form must reproduce the above copyright
++//      notice, this list of conditions and the following disclaimer in the
++//      documentation and/or other materials provided with the distribution.
++//   3. The name of the author may not be used to endorse or promote products
++//      derived from this software without specific prior written permission.
++//
++// THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
++// IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
++// OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.  IN
++// NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
++// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
++// TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
++// PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
++// LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
++// NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
++// SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++//
++//=============================================================================
++
++
++/*
++===========================================================================
++
++ An X keyCode must be in the range XkbMinLegalKeyCode (8) to
++ XkbMaxLegalKeyCode(255).
++
++ The keyCodes we get from the kernel range from 0 to 127, so we need to
++ offset the range before passing the keyCode to X.
++
++ An X KeySym is an extended ascii code that is device independent.
++
++ The modifier map is accessed by the keyCode, but the normal map is
++ accessed by keyCode - MIN_KEYCODE.  Sigh.
++
++===========================================================================
++*/
++
++// Define this to get a diagnostic output to stderr which is helpful
++// in determining how the X server is interpreting the Darwin keymap.
++#undef DUMP_DARWIN_KEYMAP
++
++/* Define this to use Alt for Mode_switch. */
++#define ALT_IS_MODE_SWITCH 1
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <errno.h>
++#include <sys/stat.h>
++#include <IOKit/hidsystem/event_status_driver.h>
++#include <IOKit/hidsystem/ev_keymap.h>
++#include <architecture/byte_order.h>  // For the NXSwap*
++#include "darwin.h"
++#include "darwinKeyboard.h"
++#include <assert.h>
++#define AltMask         Mod1Mask
++#define MetaMask        Mod2Mask
++#define FunctionMask    Mod3Mask
++
++// FIXME: It would be nice to support some of the extra keys in XF86keysym.h,
++// at least the volume controls that now ship on every Apple keyboard.
++
++#define UK(a)           NoSymbol    // unknown symbol
++
++static KeySym const next_to_x[256] = {
++	NoSymbol,	NoSymbol,	NoSymbol,	XK_KP_Enter,
++	NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
++	XK_BackSpace,	XK_Tab,		XK_Linefeed,	NoSymbol,
++	NoSymbol,	XK_Return,	NoSymbol,	NoSymbol,
++	NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
++	NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
++	NoSymbol,	NoSymbol,	NoSymbol,	XK_Escape,
++	NoSymbol,	NoSymbol,	NoSymbol,	NoSymbol,
++	XK_space,	XK_exclam,	XK_quotedbl,	XK_numbersign,
++	XK_dollar,	XK_percent,	XK_ampersand,	XK_apostrophe,
++	XK_parenleft,	XK_parenright,	XK_asterisk,	XK_plus,
++	XK_comma,	XK_minus,	XK_period,	XK_slash,
++	XK_0,		XK_1,		XK_2,		XK_3,
++	XK_4,		XK_5,		XK_6,		XK_7,
++	XK_8,		XK_9,		XK_colon,	XK_semicolon,
++	XK_less,	XK_equal,	XK_greater,	XK_question,
++	XK_at,		XK_A,		XK_B,		XK_C,
++	XK_D,		XK_E,		XK_F,		XK_G,
++	XK_H,		XK_I,		XK_J,		XK_K,
++	XK_L,		XK_M,		XK_N,		XK_O,
++	XK_P,		XK_Q,		XK_R,		XK_S,
++	XK_T,		XK_U,		XK_V,		XK_W,
++	XK_X,		XK_Y,		XK_Z,		XK_bracketleft,
++	XK_backslash,	XK_bracketright,XK_asciicircum,	XK_underscore,
++	XK_grave,	XK_a,		XK_b,		XK_c,
++	XK_d,		XK_e,		XK_f,		XK_g,
++	XK_h,		XK_i,		XK_j,		XK_k,
++	XK_l,		XK_m,		XK_n,		XK_o,
++	XK_p,		XK_q,		XK_r,		XK_s,
++	XK_t,		XK_u,		XK_v,		XK_w,
++	XK_x,		XK_y,		XK_z,		XK_braceleft,
++	XK_bar,		XK_braceright,	XK_asciitilde,	XK_BackSpace,
++// 128
++	NoSymbol,	XK_Agrave,	XK_Aacute,	XK_Acircumflex,
++	XK_Atilde,	XK_Adiaeresis,	XK_Aring,	XK_Ccedilla,
++	XK_Egrave,	XK_Eacute,	XK_Ecircumflex,	XK_Ediaeresis,
++	XK_Igrave,	XK_Iacute,	XK_Icircumflex,	XK_Idiaeresis,
++// 144
++	XK_ETH,		XK_Ntilde,	XK_Ograve,	XK_Oacute,
++	XK_Ocircumflex,	XK_Otilde,	XK_Odiaeresis,	XK_Ugrave,
++	XK_Uacute,	XK_Ucircumflex,	XK_Udiaeresis,	XK_Yacute,
++	XK_THORN,	XK_mu,		XK_multiply,	XK_division,
++// 160
++	XK_copyright,	XK_exclamdown,	XK_cent,	XK_sterling,
++	UK(fraction),	XK_yen,		UK(fhook),	XK_section,
++	XK_currency,	XK_rightsinglequotemark,
++					XK_leftdoublequotemark,
++							XK_guillemotleft,
++	XK_leftanglebracket,
++			XK_rightanglebracket,
++					UK(filigature),	UK(flligature),
++// 176
++	XK_registered,	XK_endash,	XK_dagger,	XK_doubledagger,
++	XK_periodcentered,XK_brokenbar,	XK_paragraph,	UK(bullet),
++	XK_singlelowquotemark,
++			XK_doublelowquotemark,
++					XK_rightdoublequotemark,
++							XK_guillemotright,
++	XK_ellipsis,	UK(permille),	XK_notsign,	XK_questiondown,
++// 192
++	XK_onesuperior,	XK_dead_grave,	XK_dead_acute,	XK_dead_circumflex,
++	XK_dead_tilde,	XK_dead_macron,	XK_dead_breve,	XK_dead_abovedot,
++	XK_dead_diaeresis,
++			XK_twosuperior,	XK_dead_abovering,
++							XK_dead_cedilla,
++	XK_threesuperior,
++			XK_dead_doubleacute,
++					XK_dead_ogonek,	XK_dead_caron,
++// 208
++	XK_emdash,	XK_plusminus,	XK_onequarter,	XK_onehalf,
++	XK_threequarters,
++			XK_agrave,	XK_aacute,	XK_acircumflex,
++	XK_atilde,	XK_adiaeresis,	XK_aring,	XK_ccedilla,
++	XK_egrave,	XK_eacute,	XK_ecircumflex,	XK_ediaeresis,
++// 224
++	XK_igrave,	XK_AE,		XK_iacute,	XK_ordfeminine,
++	XK_icircumflex,	XK_idiaeresis,	XK_eth,		XK_ntilde,
++	XK_Lstroke,	XK_Ooblique,	XK_OE,		XK_masculine,
++	XK_ograve,	XK_oacute,	XK_ocircumflex, XK_otilde,
++// 240
++	XK_odiaeresis,	XK_ae,		XK_ugrave,	XK_uacute,
++	XK_ucircumflex,	XK_idotless,	XK_udiaeresis,	XK_ygrave,
++	XK_lstroke,	XK_ooblique,	XK_oe,		XK_ssharp,
++	XK_thorn,	XK_ydiaeresis,	NoSymbol,	NoSymbol,
++  };
++
++#define MIN_SYMBOL      0xAC
++static KeySym const symbol_to_x[] = {
++    XK_Left,        XK_Up,          XK_Right,      XK_Down
++  };
++int const NUM_SYMBOL = sizeof(symbol_to_x) / sizeof(symbol_to_x[0]);
++
++#define MIN_FUNCKEY     0x20
++static KeySym const funckey_to_x[] = {
++    XK_F1,          XK_F2,          XK_F3,          XK_F4,
++    XK_F5,          XK_F6,          XK_F7,          XK_F8,
++    XK_F9,          XK_F10,         XK_F11,         XK_F12,
++    XK_Insert,      XK_Delete,      XK_Home,        XK_End,
++    XK_Page_Up,     XK_Page_Down,   XK_F13,         XK_F14,
++    XK_F15
++  };
++int const NUM_FUNCKEY = sizeof(funckey_to_x) / sizeof(funckey_to_x[0]);
++
++typedef struct {
++    KeySym      normalSym;
++    KeySym      keypadSym;
++} darwinKeyPad_t;
++
++static darwinKeyPad_t const normal_to_keypad[] = {
++    { XK_0,         XK_KP_0 },
++    { XK_1,         XK_KP_1 },
++    { XK_2,         XK_KP_2 },
++    { XK_3,         XK_KP_3 },
++    { XK_4,         XK_KP_4 },
++    { XK_5,         XK_KP_5 },
++    { XK_6,         XK_KP_6 },
++    { XK_7,         XK_KP_7 },
++    { XK_8,         XK_KP_8 },
++    { XK_9,         XK_KP_9 },
++    { XK_equal,     XK_KP_Equal },
++    { XK_asterisk,  XK_KP_Multiply },
++    { XK_plus,      XK_KP_Add },
++    { XK_comma,     XK_KP_Separator },
++    { XK_minus,     XK_KP_Subtract },
++    { XK_period,    XK_KP_Decimal },
++    { XK_slash,     XK_KP_Divide }
++};
++int const NUM_KEYPAD = sizeof(normal_to_keypad) / sizeof(normal_to_keypad[0]);
++
++static void DarwinChangeKeyboardControl( DeviceIntPtr device, KeybdCtrl *ctrl )
++{
++    // keyclick, bell volume / pitch, autorepead, LED's
++}
++
++static darwinKeyboardInfo keyInfo;
++static FILE *fref = NULL;
++static char *inBuffer = NULL;
++
++//-----------------------------------------------------------------------------
++// Data Stream Object
++//      Can be configured to treat embedded "numbers" as being composed of
++//      either 1, 2, or 4 bytes, apiece.
++//-----------------------------------------------------------------------------
++typedef struct _DataStream
++{
++    unsigned char const *data;
++    unsigned char const *data_end;
++    short number_size;  // Size in bytes of a "number" in the stream.
++} DataStream;
++
++static DataStream* new_data_stream( unsigned char const* data, int size )
++{
++    DataStream* s = (DataStream*)xalloc( sizeof(DataStream) );
++    s->data = data;
++    s->data_end = data + size;
++    s->number_size = 1; // Default to byte-sized numbers.
++    return s;
++}
++
++static void destroy_data_stream( DataStream* s )
++{
++    xfree(s);
++}
++
++static unsigned char get_byte( DataStream* s )
++{
++    assert(s->data + 1 <= s->data_end);
++    return *s->data++;
++}
++
++static short get_word( DataStream* s )
++{
++    short hi, lo;
++    assert(s->data + 2 <= s->data_end);
++    hi = *s->data++;
++    lo = *s->data++;
++    return ((hi << 8) | lo);
++}
++
++static int get_dword( DataStream* s )
++{
++    int b1, b2, b3, b4;
++    assert(s->data + 4 <= s->data_end);
++    b4 = *s->data++;
++    b3 = *s->data++;
++    b2 = *s->data++;
++    b1 = *s->data++;
++    return ((b4 << 24) | (b3 << 16) | (b2 << 8) | b1);
++}
++
++static int get_number( DataStream* s )
++{
++    switch (s->number_size) {
++        case 4:  return get_dword(s);
++        case 2:  return get_word(s);
++        default: return get_byte(s);
++    }
++}
++
++//-----------------------------------------------------------------------------
++// Utility functions to help parse Darwin keymap
++//-----------------------------------------------------------------------------
++
++/*
++ * bits_set
++ *      Calculate number of bits set in the modifier mask.
++ */
++static short bits_set( short mask )
++{
++    short n = 0;
++
++    for ( ; mask != 0; mask >>= 1)
++        if ((mask & 0x01) != 0)
++            n++;
++    return n;
++}
++
++/*
++ * parse_next_char_code
++ *      Read the next character code from the Darwin keymapping
++ *      and write it to the X keymap.
++ */
++static void parse_next_char_code(
++    DataStream  *s,
++    KeySym      *k )
++{
++    const short charSet = get_number(s);
++    const short charCode = get_number(s);
++
++    if (charSet == 0) {                 // ascii character
++        if (charCode >= 0 && charCode < 256)
++            *k = next_to_x[charCode];
++    } else if (charSet == 0x01) {       // symbol character
++        if (charCode >= MIN_SYMBOL &&
++            charCode <= MIN_SYMBOL + NUM_SYMBOL)
++            *k = symbol_to_x[charCode - MIN_SYMBOL];
++    } else if (charSet == 0xFE) {       // function key
++        if (charCode >= MIN_FUNCKEY &&
++            charCode <= MIN_FUNCKEY + NUM_FUNCKEY)
++            *k = funckey_to_x[charCode - MIN_FUNCKEY];
++    }
++}
++
++
++/*
++ * DarwinReadKeymapFile
++ *      Read the appropriate keymapping from a keymapping file.
++ */
++Bool DarwinReadKeymapFile(
++    NXKeyMapping        *keyMap)
++{
++    struct stat         st;
++    NXEventSystemDevice info[20];
++    int                 interface = 0, handler_id = 0;
++    int                 map_interface, map_handler_id, map_size = 0;
++    unsigned int        i, size;
++    int                 *bufferEnd;
++    union km_tag {
++        int             *intP;
++        char            *charP;
++    } km;
++
++    fref = fopen( darwinKeymapFile, "rb" );
++    if (fref == NULL) {
++        ErrorF("Unable to open keymapping file '%s' (errno %d).\n",
++               darwinKeymapFile, errno);
++        return FALSE;
++    }
++    if (fstat(fileno(fref), &st) == -1) {
++        ErrorF("Could not stat keymapping file '%s' (errno %d).\n",
++               darwinKeymapFile, errno);
++        return FALSE;
++    }
++
++    // check to make sure we don't crash later
++    if (st.st_size <= 16*sizeof(int)) {
++        ErrorF("Keymapping file '%s' is invalid (too small).\n",
++               darwinKeymapFile);
++        return FALSE;
++    }
++
++    inBuffer = (char*) xalloc( st.st_size );
++    bufferEnd = (int *) (inBuffer + st.st_size);
++    if (fread(inBuffer, st.st_size, 1, fref) != 1) {
++        ErrorF("Could not read %qd bytes from keymapping file '%s' (errno %d).\n",
++               st.st_size, darwinKeymapFile, errno);
++        return FALSE;
++    }
++
++    if (strncmp( inBuffer, "KYM1", 4 ) == 0) {
++        // Magic number OK.
++    } else if (strncmp( inBuffer, "KYMP", 4 ) == 0) {
++        ErrorF("Keymapping file '%s' is intended for use with the original NeXT keyboards and cannot be used by XDarwin.\n", darwinKeymapFile);
++        return FALSE;
++    } else {
++        ErrorF("Keymapping file '%s' has a bad magic number and cannot be used by XDarwin.\n", darwinKeymapFile);
++        return FALSE;
++    }
++
++    // find the keyboard interface and handler id
++    size = sizeof( info ) / sizeof( int );
++    if (!NXEventSystemInfo( darwinParamConnect, NX_EVS_DEVICE_INFO,
++                            (NXEventSystemInfoType) info, &size )) {
++        ErrorF("Error reading event status driver info.\n");
++        return FALSE;
++    }
++
++    size = size * sizeof( int ) / sizeof( info[0] );
++    for( i = 0; i < size; i++) {
++        if (info[i].dev_type == NX_EVS_DEVICE_TYPE_KEYBOARD) {
++            Bool hasInterface = FALSE;
++            Bool hasMatch = FALSE;
++
++            interface = info[i].interface;
++            handler_id = info[i].id;
++
++            // Find an appropriate keymapping:
++            // The first time we try to match both interface and handler_id.
++            // If we can't match both, we take the first match for interface.
++
++            do {
++                km.charP = inBuffer;
++                km.intP++;
++                while (km.intP+3 < bufferEnd) {
++                    map_interface = NXSwapBigIntToHost(*(km.intP++));
++                    map_handler_id = NXSwapBigIntToHost(*(km.intP++));
++                    map_size = NXSwapBigIntToHost(*(km.intP++));
++                    if (map_interface == interface) {
++                        if (map_handler_id == handler_id || hasInterface) {
++                            hasMatch = TRUE;
++                            break;
++                        } else {
++                            hasInterface = TRUE;
++                        }
++                    }
++                    km.charP += map_size;
++                }
++            } while (hasInterface && !hasMatch);
++
++            if (hasMatch) {
++                // fill in NXKeyMapping structure
++                keyMap->size = map_size;
++                keyMap->mapping = (char*) xalloc(map_size);
++                memcpy(keyMap->mapping, km.charP, map_size);
++                return TRUE;
++            }
++        } // if dev_id == keyboard device
++    } // foreach info struct
++
++    // The keymapping file didn't match any of the info structs
++    // returned by NXEventSystemInfo.
++    ErrorF("Keymapping file '%s' did not contain appropriate keyboard interface.\n", darwinKeymapFile);
++    return FALSE;
++}
++
++
++/*
++ * DarwinParseNXKeyMapping
++ */
++Bool DarwinParseNXKeyMapping(
++    darwinKeyboardInfo  *info)
++{
++    KeySym              *k;
++    int                 i;
++    short               numMods, numKeys, numPadKeys = 0;
++    Bool                haveKeymap = FALSE;
++    NXKeyMapping        keyMap;
++    DataStream          *keyMapStream;
++    unsigned char const *numPadStart = 0;
++
++    if (darwinKeymapFile) {
++        haveKeymap = DarwinReadKeymapFile(&keyMap);
++        if (fref)
++            fclose(fref);
++        if (inBuffer)
++            xfree(inBuffer);
++        if (!haveKeymap) {
++            ErrorF("Reverting to kernel keymapping.\n");
++        }
++    }
++
++    if (!haveKeymap) {
++        // get the Darwin keyboard map
++        keyMap.size = NXKeyMappingLength( darwinParamConnect );
++        keyMap.mapping = (char*) xalloc( keyMap.size );
++        if (!NXGetKeyMapping( darwinParamConnect, &keyMap )) {
++            return FALSE;
++        }
++    }
++
++    keyMapStream = new_data_stream( (unsigned char const*)keyMap.mapping,
++                                    keyMap.size );
++
++    // check the type of map
++    if (get_word(keyMapStream)) {
++        keyMapStream->number_size = 2;
++        ErrorF("Current 16-bit keymapping may not be interpreted correctly.\n");
++    }
++
++    // Insert X modifier KeySyms into the keyboard map.
++    numMods = get_number(keyMapStream);
++    while (numMods-- > 0) {
++        int             left = 1;               // first keycode is left
++        short const     charCode = get_number(keyMapStream);
++        short           numKeyCodes = get_number(keyMapStream);
++
++        // This is just a marker, not a real modifier.
++        // Store numeric keypad keys for later.
++        if (charCode == NX_MODIFIERKEY_NUMERICPAD) {
++            numPadStart = keyMapStream->data;
++            numPadKeys = numKeyCodes;
++        }
++
++        while (numKeyCodes-- > 0) {
++            const short keyCode = get_number(keyMapStream);
++            if (charCode != NX_MODIFIERKEY_NUMERICPAD) {
++                switch (charCode) {
++                    case NX_MODIFIERKEY_ALPHALOCK:
++                        info->keyMap[keyCode * GLYPHS_PER_KEY] = XK_Caps_Lock;
++                        break;
++                    case NX_MODIFIERKEY_SHIFT:
++                        info->keyMap[keyCode * GLYPHS_PER_KEY] =
++                                (left ? XK_Shift_L : XK_Shift_R);
++                        break;
++                    case NX_MODIFIERKEY_CONTROL:
++                        info->keyMap[keyCode * GLYPHS_PER_KEY] =
++                                (left ? XK_Control_L : XK_Control_R);
++                        break;
++                    case NX_MODIFIERKEY_ALTERNATE:
++                        info->keyMap[keyCode * GLYPHS_PER_KEY] =
++                                (left ? XK_Mode_switch : XK_Alt_R);
++                        break;
++                    case NX_MODIFIERKEY_COMMAND:
++                        info->keyMap[keyCode * GLYPHS_PER_KEY] =
++                                (left ? XK_Meta_L : XK_Meta_R);
++                        break;
++                    case NX_MODIFIERKEY_SECONDARYFN:
++                        info->keyMap[keyCode * GLYPHS_PER_KEY] =
++                                (left ? XK_Control_L : XK_Control_R);
++                        break;
++                    case NX_MODIFIERKEY_HELP:
++                        // Help is not an X11 modifier; treat as normal key
++                        info->keyMap[keyCode * GLYPHS_PER_KEY] = XK_Help;
++                        break;
++                }
++            }
++            left = 0;
++        }
++    }
++
++    // Convert the Darwin keyboard mapping to an X keyboard map.
++    // A key can have a different character code for each combination of
++    // modifiers. We currently ignore all modifier combinations except
++    // those with Shift, AlphaLock, and Alt.
++    numKeys = get_number(keyMapStream);
++    for (i = 0, k = info->keyMap; i < numKeys; i++, k += GLYPHS_PER_KEY) {
++        short const     charGenMask = get_number(keyMapStream);
++        if (charGenMask != 0xFF) {              // is key bound?
++            short       numKeyCodes = 1 << bits_set(charGenMask);
++
++            // Record unmodified case
++            parse_next_char_code( keyMapStream, k );
++            numKeyCodes--;
++
++            // If AlphaLock and Shift modifiers produce different codes,
++            // we record the Shift case since X handles AlphaLock.
++            if (charGenMask & 0x01) {       // AlphaLock
++                parse_next_char_code( keyMapStream, k+1 );
++                numKeyCodes--;
++            }
++
++            if (charGenMask & 0x02) {       // Shift
++                parse_next_char_code( keyMapStream, k+1 );
++                numKeyCodes--;
++
++                if (charGenMask & 0x01) {   // Shift-AlphaLock
++                    get_number(keyMapStream); get_number(keyMapStream);
++                    numKeyCodes--;
++                }
++            }
++
++            // Skip the Control cases
++            if (charGenMask & 0x04) {       // Control
++                get_number(keyMapStream); get_number(keyMapStream);
++                numKeyCodes--;
++
++                if (charGenMask & 0x01) {   // Control-AlphaLock
++                    get_number(keyMapStream); get_number(keyMapStream);
++                    numKeyCodes--;
++                }
++
++                if (charGenMask & 0x02) {   // Control-Shift
++                    get_number(keyMapStream); get_number(keyMapStream);
++                    numKeyCodes--;
++
++                    if (charGenMask & 0x01) {   // Shift-Control-AlphaLock
++                        get_number(keyMapStream); get_number(keyMapStream);
++                        numKeyCodes--;
++                    }
++                }
++            }
++
++            // Process Alt cases
++            if (charGenMask & 0x08) {       // Alt
++                parse_next_char_code( keyMapStream, k+2 );
++                numKeyCodes--;
++
++                if (charGenMask & 0x01) {   // Alt-AlphaLock
++                    parse_next_char_code( keyMapStream, k+3 );
++                    numKeyCodes--;
++                }
++
++                if (charGenMask & 0x02) {   // Alt-Shift
++                    parse_next_char_code( keyMapStream, k+3 );
++                    numKeyCodes--;
++
++                    if (charGenMask & 0x01) {   // Alt-Shift-AlphaLock
++                        get_number(keyMapStream); get_number(keyMapStream);
++                        numKeyCodes--;
++                    }
++                }
++            }
++
++            while (numKeyCodes-- > 0) {
++                get_number(keyMapStream); get_number(keyMapStream);
++            }
++
++            if (k[3] == k[2]) k[3] = NoSymbol;
++            if (k[2] == k[1]) k[2] = NoSymbol;
++            if (k[1] == k[0]) k[1] = NoSymbol;
++            if (k[0] == k[2] && k[1] == k[3]) k[2] = k[3] = NoSymbol;
++        }
++    }
++
++    // Now we have to go back through the list of keycodes that are on the
++    // numeric keypad and update the X keymap.
++    keyMapStream->data = numPadStart;
++    while(numPadKeys-- > 0) {
++        const short keyCode = get_number(keyMapStream);
++        k = &info->keyMap[keyCode * GLYPHS_PER_KEY];
++        for (i = 0; i < NUM_KEYPAD; i++) {
++            if (*k == normal_to_keypad[i].normalSym) {
++                k[0] = normal_to_keypad[i].keypadSym;
++                break;
++            }
++        }
++    }
++
++    // free Darwin keyboard map
++    destroy_data_stream( keyMapStream );
++    xfree( keyMap.mapping );
++
++    return TRUE;
++}
++
++
++/*
++ * DarwinBuildModifierMaps
++ *      Use the keyMap field of keyboard info structure to populate
++ *      the modMap and modifierKeycodes fields.
++ */
++static void
++DarwinBuildModifierMaps(
++    darwinKeyboardInfo *info)
++{
++    int i;
++    KeySym *k;
++
++    memset(info->modMap, NoSymbol, sizeof(info->modMap));
++    memset(info->modifierKeycodes, 0, sizeof(info->modifierKeycodes));
++
++    for (i = 0; i < NUM_KEYCODES; i++)
++    {
++        k = info->keyMap + i * GLYPHS_PER_KEY;
++
++        switch (k[0]) {
++            case XK_Shift_L:
++                info->modifierKeycodes[NX_MODIFIERKEY_SHIFT][0] = i;
++                info->modMap[MIN_KEYCODE + i] = ShiftMask;
++                break;
++
++            case XK_Shift_R:
++#ifdef NX_MODIFIERKEY_RSHIFT
++                info->modifierKeycodes[NX_MODIFIERKEY_RSHIFT][0] = i;
++#else
++                info->modifierKeycodes[NX_MODIFIERKEY_SHIFT][0] = i;
++#endif
++                info->modMap[MIN_KEYCODE + i] = ShiftMask;
++                break;
++
++            case XK_Control_L:
++                info->modifierKeycodes[NX_MODIFIERKEY_CONTROL][0] = i;
++                info->modMap[MIN_KEYCODE + i] = ControlMask;
++                break;
++
++            case XK_Control_R:
++#ifdef NX_MODIFIERKEY_RCONTROL
++                info->modifierKeycodes[NX_MODIFIERKEY_RCONTROL][0] = i;
++#else
++                info->modifierKeycodes[NX_MODIFIERKEY_CONTROL][0] = i;
++#endif
++                info->modMap[MIN_KEYCODE + i] = ControlMask;
++                break;
++
++            case XK_Caps_Lock:
++                info->modifierKeycodes[NX_MODIFIERKEY_ALPHALOCK][0] = i;
++                info->modMap[MIN_KEYCODE + i] = LockMask;
++                break;
++
++            case XK_Alt_L:
++                info->modifierKeycodes[NX_MODIFIERKEY_ALTERNATE][0] = i;
++                info->modMap[MIN_KEYCODE + i] = Mod1Mask;
++                break;
++
++            case XK_Alt_R:
++#ifdef NX_MODIFIERKEY_RALTERNATE
++                info->modifierKeycodes[NX_MODIFIERKEY_RALTERNATE][0] = i;
++#else
++                info->modifierKeycodes[NX_MODIFIERKEY_ALTERNATE][0] = i;
++#endif
++                info->modMap[MIN_KEYCODE + i] = Mod1Mask;
++                break;
++
++            case XK_Mode_switch:
++                info->modMap[MIN_KEYCODE + i] = Mod1Mask;
++                break;
++
++            case XK_Meta_L:
++                info->modifierKeycodes[NX_MODIFIERKEY_COMMAND][0] = i;
++                info->modMap[MIN_KEYCODE + i] = Mod2Mask;
++                break;
++
++            case XK_Meta_R:
++#ifdef NX_MODIFIERKEY_RCOMMAND
++                info->modifierKeycodes[NX_MODIFIERKEY_RCOMMAND][0] = i;
++#else
++                info->modifierKeycodes[NX_MODIFIERKEY_COMMAND][0] = i;
++#endif
++                info->modMap[MIN_KEYCODE + i] = Mod2Mask;
++                break;
++
++            case XK_Num_Lock:
++                info->modMap[MIN_KEYCODE + i] = Mod3Mask;
++                break;
++        }
++
++        if (darwinSwapAltMeta)
++        {
++            switch (k[0])
++            {
++            case XK_Alt_L:
++                k[0] = XK_Meta_L;
++                break;
++            case XK_Alt_R:
++                k[0] = XK_Meta_R;
++                break;
++            case XK_Meta_L:
++                k[0] = XK_Alt_L;
++                break;
++            case XK_Meta_R:
++                k[0] = XK_Alt_R;
++                break;
++            }
++        }
++
++#if ALT_IS_MODE_SWITCH
++        if (k[0] == XK_Alt_L)
++            k[0] = XK_Mode_switch;
++#endif
++    }
++}
++
++
++/*
++ * DarwinLoadKeyboardMapping
++ *  Load the keyboard map from a file or system and convert
++ *  it to an equivalent X keyboard map and modifier map.
++ */
++static void
++DarwinLoadKeyboardMapping(KeySymsRec *keySyms)
++{
++    memset(keyInfo.keyMap, 0, sizeof(keyInfo.keyMap));
++
++    if (!DarwinParseNXKeyMapping(&keyInfo)) {
++        if (!DarwinModeReadSystemKeymap(&keyInfo)) {
++            FatalError("Could not build a valid keymap.");
++        }
++    }
++
++    DarwinBuildModifierMaps(&keyInfo);
++
++#ifdef DUMP_DARWIN_KEYMAP
++    ErrorF("Darwin -> X converted keyboard map\n");
++    for (i = 0, k = info->keyMap; i < NX_NUMKEYCODES;
++         i++, k += GLYPHS_PER_KEY)
++    {
++        int j;
++        ErrorF("0x%02x:", i);
++        for (j = 0; j < GLYPHS_PER_KEY; j++) {
++            if (k[j] == NoSymbol) {
++                ErrorF("\tNoSym");
++            } else {
++                ErrorF("\t0x%x", k[j]);
++            }
++        }
++        ErrorF("\n");
++    }
++#endif
++
++    keySyms->map        = keyInfo.keyMap;
++    keySyms->mapWidth   = GLYPHS_PER_KEY;
++    keySyms->minKeyCode = MIN_KEYCODE;
++    keySyms->maxKeyCode = MAX_KEYCODE;
++}
++
++
++/*
++ * DarwinKeyboardInit
++ *      Get the Darwin keyboard map and compute an equivalent
++ *      X keyboard map and modifier map. Set the new keyboard
++ *      device structure.
++ */
++void DarwinKeyboardInit(
++    DeviceIntPtr        pDev )
++{
++    KeySymsRec          keySyms;
++
++    // Open a shared connection to the HID System.
++    // Note that the Event Status Driver is really just a wrapper
++    // for a kIOHIDParamConnectType connection.
++    assert( darwinParamConnect = NXOpenEventStatus() );
++
++    DarwinLoadKeyboardMapping(&keySyms);
++
++    /* Initialize the seed, so we don't reload the keymap unnecessarily
++       (and possibly overwrite xinitrc changes) */
++    DarwinModeSystemKeymapSeed();
++
++    assert( InitKeyboardDeviceStruct( (DevicePtr)pDev, &keySyms,
++                                      keyInfo.modMap, DarwinModeBell,
++                                      DarwinChangeKeyboardControl ));
++}
++
++
++/* Borrowed from dix/devices.c */
++static Bool
++InitModMap(register KeyClassPtr keyc)
++{
++    int i, j;
++    CARD8 keysPerModifier[8];
++    CARD8 mask;
++
++    if (keyc->modifierKeyMap != NULL)
++        xfree (keyc->modifierKeyMap);
++
++    keyc->maxKeysPerModifier = 0;
++    for (i = 0; i < 8; i++)
++        keysPerModifier[i] = 0;
++    for (i = 8; i < MAP_LENGTH; i++)
++    {
++        for (j = 0, mask = 1; j < 8; j++, mask <<= 1)
++        {
++            if (mask & keyc->modifierMap[i])
++            {
++                if (++keysPerModifier[j] > keyc->maxKeysPerModifier)
++                    keyc->maxKeysPerModifier = keysPerModifier[j];
++            }
++        }
++    }
++    keyc->modifierKeyMap = (KeyCode *)xalloc(8*keyc->maxKeysPerModifier);
++    if (!keyc->modifierKeyMap && keyc->maxKeysPerModifier)
++        return (FALSE);
++    bzero((char *)keyc->modifierKeyMap, 8*(int)keyc->maxKeysPerModifier);
++    for (i = 0; i < 8; i++)
++        keysPerModifier[i] = 0;
++    for (i = 8; i < MAP_LENGTH; i++)
++    {
++        for (j = 0, mask = 1; j < 8; j++, mask <<= 1)
++        {
++            if (mask & keyc->modifierMap[i])
++            {
++                keyc->modifierKeyMap[(j*keyc->maxKeysPerModifier) +
++                         keysPerModifier[j]] = i;
++                keysPerModifier[j]++;
++            }
++        }
++    }
++    return TRUE;
++}
++
++
++void
++DarwinKeyboardReload(DeviceIntPtr pDev)
++{
++    KeySymsRec keySyms;
++
++    DarwinLoadKeyboardMapping(&keySyms);
++
++    if (SetKeySymsMap(&pDev->key->curKeySyms, &keySyms)) {
++        /* now try to update modifiers. */
++
++        memmove(pDev->key->modifierMap, keyInfo.modMap, MAP_LENGTH);
++        InitModMap(pDev->key);
++    }
++
++    SendMappingNotify(MappingKeyboard, MIN_KEYCODE, NUM_KEYCODES, 0);
++    SendMappingNotify(MappingModifier, 0, 0, 0);
++}
++
++
++//-----------------------------------------------------------------------------
++// Modifier translation functions
++//
++// There are three different ways to specify a Mac modifier key:
++// keycode - specifies hardware key, read from keymapping
++// key     - NX_MODIFIERKEY_*, really an index
++// mask    - NX_*MASK, mask for modifier flags in event record
++// Left and right side have different keycodes but the same key and mask.
++//-----------------------------------------------------------------------------
++
++/*
++ * DarwinModifierNXKeyToNXKeycode
++ *      Return the keycode for an NX_MODIFIERKEY_* modifier.
++ *      side = 0 for left or 1 for right.
++ *      Returns 0 if key+side is not a known modifier.
++ */
++int DarwinModifierNXKeyToNXKeycode(int key, int side)
++{
++    return keyInfo.modifierKeycodes[key][side];
++}
++
++/*
++ * DarwinModifierNXKeycodeToNXKey
++ *      Returns -1 if keycode+side is not a modifier key
++ *      outSide may be NULL, else it gets 0 for left and 1 for right.
++ */
++int DarwinModifierNXKeycodeToNXKey(unsigned char keycode, int *outSide)
++{
++    int key, side;
++
++    keycode += MIN_KEYCODE;
++    // search modifierKeycodes for this keycode+side
++    for (key = 0; key < NX_NUMMODIFIERS; key++) {
++        for (side = 0; side <= 1; side++) {
++            if (keyInfo.modifierKeycodes[key][side] == keycode) break;
++        }
++    }
++    if (key == NX_NUMMODIFIERS) return -1;
++    if (outSide) *outSide = side;
++    return key;
++}
++
++/*
++ * DarwinModifierNXMaskToNXKey
++ *      Returns -1 if mask is not a known modifier mask.
++ */
++int DarwinModifierNXMaskToNXKey(int mask)
++{
++    switch (mask) {
++        case NX_ALPHASHIFTMASK:       return NX_MODIFIERKEY_ALPHALOCK;
++        case NX_SHIFTMASK:            return NX_MODIFIERKEY_SHIFT;
++#ifdef NX_DEVICELSHIFTKEYMASK
++        case NX_DEVICELSHIFTKEYMASK:  return NX_MODIFIERKEY_SHIFT;
++        case NX_DEVICERSHIFTKEYMASK:  return NX_MODIFIERKEY_RSHIFT;
++#endif
++        case NX_CONTROLMASK:          return NX_MODIFIERKEY_CONTROL;
++#ifdef NX_DEVICELCTLKEYMASK
++        case NX_DEVICELCTLKEYMASK:    return NX_MODIFIERKEY_CONTROL;
++        case NX_DEVICERCTLKEYMASK:    return NX_MODIFIERKEY_RCONTROL;
++#endif
++        case NX_ALTERNATEMASK:        return NX_MODIFIERKEY_ALTERNATE;
++#ifdef NX_DEVICELALTKEYMASK
++        case NX_DEVICELALTKEYMASK:    return NX_MODIFIERKEY_ALTERNATE;
++        case NX_DEVICERALTKEYMASK:    return NX_MODIFIERKEY_RALTERNATE;
++#endif
++        case NX_COMMANDMASK:          return NX_MODIFIERKEY_COMMAND;
++#ifdef NX_DEVICELCMDKEYMASK
++        case NX_DEVICELCMDKEYMASK:    return NX_MODIFIERKEY_COMMAND;
++        case NX_DEVICERCMDKEYMASK:    return NX_MODIFIERKEY_RCOMMAND;
++#endif
++        case NX_NUMERICPADMASK:       return NX_MODIFIERKEY_NUMERICPAD;
++        case NX_HELPMASK:             return NX_MODIFIERKEY_HELP;
++        case NX_SECONDARYFNMASK:      return NX_MODIFIERKEY_SECONDARYFN;
++    }
++    return -1;
++}
++
++/*
++ * DarwinModifierNXKeyToNXMask
++ *      Returns 0 if key is not a known modifier key.
++ */
++int DarwinModifierNXKeyToNXMask(int key)
++{
++    switch (key) {
++        case NX_MODIFIERKEY_ALPHALOCK:   return NX_ALPHASHIFTMASK;
++        case NX_MODIFIERKEY_SHIFT:       return NX_SHIFTMASK;
++#ifdef NX_MODIFIERKEY_RSHIFT
++        case NX_MODIFIERKEY_RSHIFT:      return NX_SHIFTMASK;
++#endif
++        case NX_MODIFIERKEY_CONTROL:     return NX_CONTROLMASK;
++#ifdef NX_MODIFIERKEY_RCONTROL
++        case NX_MODIFIERKEY_RCONTROL:    return NX_CONTROLMASK;
++#endif
++        case NX_MODIFIERKEY_ALTERNATE:   return NX_ALTERNATEMASK;
++#ifdef NX_MODIFIERKEY_RALTERNATE
++        case NX_MODIFIERKEY_RALTERNATE:  return NX_ALTERNATEMASK;
++#endif
++        case NX_MODIFIERKEY_COMMAND:     return NX_COMMANDMASK;
++#ifdef NX_MODIFIERKEY_RCOMMAND
++        case NX_MODIFIERKEY_RCOMMAND:    return NX_COMMANDMASK;
++#endif
++        case NX_MODIFIERKEY_NUMERICPAD:  return NX_NUMERICPADMASK;
++        case NX_MODIFIERKEY_HELP:        return NX_HELPMASK;
++        case NX_MODIFIERKEY_SECONDARYFN: return NX_SECONDARYFNMASK;
++    }
++    return 0;
++}
++
++/*
++ * DarwinModifierStringToNXKey
++ *      Returns -1 if string is not a known modifier.
++ */
++int DarwinModifierStringToNXKey(const char *str)
++{
++    if      (!strcasecmp(str, "shift"))   return NX_MODIFIERKEY_SHIFT;
++    else if (!strcasecmp(str, "control")) return NX_MODIFIERKEY_CONTROL;
++    else if (!strcasecmp(str, "option"))  return NX_MODIFIERKEY_ALTERNATE;
++    else if (!strcasecmp(str, "command")) return NX_MODIFIERKEY_COMMAND;
++    else if (!strcasecmp(str, "fn"))      return NX_MODIFIERKEY_SECONDARYFN;
++    else return -1;
++}
++
++/*
++ * LegalModifier
++ *      This allows the ddx layer to prevent some keys from being remapped
++ *      as modifier keys.
++ */
++Bool LegalModifier(unsigned int key, DeviceIntPtr pDev)
++{
++    return 1;
++}
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinKeyboard.h
+@@ -0,0 +1,51 @@
++/*
++ * Copyright (c) 2003-2004 Torrey T. Lyons. All Rights Reserved.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
++ * THE ABOVE LISTED COPYRIGHT HOLDER(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++ * DEALINGS IN THE SOFTWARE.
++ *
++ * Except as contained in this notice, the name(s) of the above copyright
++ * holders shall not be used in advertising or otherwise to promote the sale,
++ * use or other dealings in this Software without prior written authorization.
++ */
++
++#ifndef DARWIN_KEYBOARD_H
++#define DARWIN_KEYBOARD_H 1
++
++#define XK_TECHNICAL		// needed to get XK_Escape
++#define XK_PUBLISHING
++#include "X11/keysym.h"
++#include "inputstr.h"
++
++// Each key can generate 4 glyphs. They are, in order:
++// unshifted, shifted, modeswitch unshifted, modeswitch shifted
++#define GLYPHS_PER_KEY  4
++#define NUM_KEYCODES    248	// NX_NUMKEYCODES might be better
++#define MAX_KEYCODE     NUM_KEYCODES + MIN_KEYCODE - 1
++
++typedef struct darwinKeyboardInfo_struct {
++    CARD8 modMap[MAP_LENGTH];
++    KeySym keyMap[MAP_LENGTH * GLYPHS_PER_KEY];
++    unsigned char modifierKeycodes[32][2];
++} darwinKeyboardInfo;
++
++void DarwinKeyboardReload(DeviceIntPtr pDev);
++unsigned int DarwinModeSystemKeymapSeed(void);
++Bool DarwinModeReadSystemKeymap(darwinKeyboardInfo *info);
++
++#endif /* DARWIN_KEYBOARD_H */
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/Makefile.am
+@@ -0,0 +1,17 @@
++noinst_LIBRARIES = libiokit.a
++
++AM_CFLAGS = @XORG_CFLAGS@ @DIX_CFLAGS@
++INCLUDES = -I. -I.. -I$(srcdir) -I$(srcdir)/.. @XORG_INCS@
++AM_DEFS =
++if XQUARTZ
++AM_DEFS += -DDARWIN_WITH_QUARTZ -DXFree86Server
++XQUARTZ_SUBDIRS = bundle quartz
++endif
++DEFS = @DEFS@ $(AM_DEFS)
++
++libiokit_a_SOURCES = xfIOKit.c \
++	           xfIOKitCursor.c \
++	           xfIOKitStartup.c
++
++EXTRA_DIST = \
++	xfIOKit.h
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKit.c
+@@ -0,0 +1,775 @@
++/**************************************************************
++ *
++ * IOKit support for the Darwin X Server
++ *
++ * HISTORY:
++ * Original port to Mac OS X Server by John Carmack
++ * Port to Darwin 1.0 by Dave Zarzycki
++ * Significantly rewritten for XFree86 4.0.1 by Torrey Lyons
++ *
++ **************************************************************/
++/*
++ * Copyright (c) 2001-2004 Torrey T. Lyons. All Rights Reserved.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
++ * THE ABOVE LISTED COPYRIGHT HOLDER(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++ * DEALINGS IN THE SOFTWARE.
++ *
++ * Except as contained in this notice, the name(s) of the above copyright
++ * holders shall not be used in advertising or otherwise to promote the sale,
++ * use or other dealings in this Software without prior written authorization.
++ */
++
++#if HAVE_XORG_CONFIG_H
++#include <xorg-config.h>
++#endif
++
++#include <X11/X.h>
++#include <X11/Xproto.h>
++#include "os.h"
++#include "servermd.h"
++#include "inputstr.h"
++#include "scrnintstr.h"
++#include "mi.h"
++#include "mibstore.h"
++#include "mipointer.h"
++#include "micmap.h"
++#include "shadow.h"
++
++#include <sys/types.h>
++#include <sys/time.h>
++#include <unistd.h>
++#include <fcntl.h>
++#include <pthread.h>
++#include <assert.h>
++
++#include <mach/mach_interface.h>
++
++#define NO_CFPLUGIN
++#include <IOKit/IOKitLib.h>
++#include <IOKit/hidsystem/IOHIDShared.h>
++#include <IOKit/graphics/IOGraphicsLib.h>
++#include <drivers/event_status_driver.h>
++
++// Define this to work around bugs in the display drivers for
++// older PowerBook G3's. If the X server starts without this
++// #define, you don't need it.
++#undef OLD_POWERBOOK_G3
++
++#include "darwin.h"
++#include "xfIOKit.h"
++
++// Globals
++int             xfIOKitScreenIndex = 0;
++io_connect_t    xfIOKitInputConnect = 0;
++
++static pthread_t                inputThread;
++static EvGlobals *              evg;
++static mach_port_t              masterPort;
++static mach_port_t              notificationPort;
++static IONotificationPortRef    NotificationPortRef;
++static mach_port_t              pmNotificationPort;
++static io_iterator_t            fbIter;
++
++
++/*
++ * XFIOKitStoreColors
++ * This is a callback from X to change the hardware colormap
++ * when using PsuedoColor.
++ */
++static void XFIOKitStoreColors(
++    ColormapPtr     pmap,
++    int             numEntries,
++    xColorItem      *pdefs)
++{
++    kern_return_t   kr;
++    int             i;
++    IOColorEntry    *newColors;
++    ScreenPtr       pScreen = pmap->pScreen;
++    XFIOKitScreenPtr iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
++
++    assert( newColors = (IOColorEntry *)
++                xalloc( numEntries*sizeof(IOColorEntry) ));
++
++    // Convert xColorItem values to IOColorEntry
++    // assume the colormap is PsuedoColor
++    // as we do not support DirectColor
++    for (i = 0; i < numEntries; i++) {
++        newColors[i].index = pdefs[i].pixel;
++        newColors[i].red =   pdefs[i].red;
++        newColors[i].green = pdefs[i].green;
++        newColors[i].blue =  pdefs[i].blue;
++    }
++
++    kr = IOFBSetCLUT( iokitScreen->fbService, 0, numEntries,
++                      kSetCLUTByValue, newColors );
++    kern_assert( kr );
++
++    xfree( newColors );
++}
++
++
++/*
++ * DarwinModeBell
++ *  FIXME
++ */
++void DarwinModeBell(
++    int             loud,
++    DeviceIntPtr    pDevice,
++    pointer         ctrl,
++    int             fbclass)
++{
++}
++
++
++/*
++ * DarwinModeGiveUp
++ *  Closes the connections to IOKit services
++ */
++void DarwinModeGiveUp( void )
++{
++    int i;
++
++    // we must close the HID System first
++    // because it is a client of the framebuffer
++    NXCloseEventStatus( darwinParamConnect );
++    IOServiceClose( xfIOKitInputConnect );
++    for (i = 0; i < screenInfo.numScreens; i++) {
++        XFIOKitScreenPtr iokitScreen =
++                            XFIOKIT_SCREEN_PRIV(screenInfo.screens[i]);
++        IOServiceClose( iokitScreen->fbService );
++    }
++}
++
++
++/*
++ * ClearEvent
++ *  Clear an event from the HID System event queue
++ */
++static void ClearEvent(NXEvent * ep)
++{
++    static NXEvent nullEvent = {NX_NULLEVENT, {0, 0 }, 0, -1, 0 };
++
++    *ep = nullEvent;
++    ep->data.compound.subType = ep->data.compound.misc.L[0] =
++                                ep->data.compound.misc.L[1] = 0;
++}
++
++
++/*
++ * XFIOKitHIDThread
++ *  Read the HID System event queue, translate it to an X event,
++ *  and queue it for processing.
++ */
++static void *XFIOKitHIDThread(void *unused)
++{
++    for (;;) {
++        NXEQElement             *oldHead;
++        mach_msg_return_t       kr;
++        mach_msg_empty_rcv_t    msg;
++
++        kr = mach_msg((mach_msg_header_t*) &msg, MACH_RCV_MSG, 0,
++                      sizeof(msg), notificationPort, 0, MACH_PORT_NULL);
++        kern_assert(kr);
++
++        while (evg->LLEHead != evg->LLETail) {
++            NXEvent ev;
++            xEvent xe;
++
++            // Extract the next event from the kernel queue
++            oldHead = (NXEQElement*)&evg->lleq[evg->LLEHead];
++            ev_lock(&oldHead->sema);
++            ev = oldHead->event;
++            ClearEvent(&oldHead->event);
++            evg->LLEHead = oldHead->next;
++            ev_unlock(&oldHead->sema);
++
++            memset(&xe, 0, sizeof(xe));
++
++            // These fields should be filled in for every event
++            xe.u.keyButtonPointer.rootX = ev.location.x;
++            xe.u.keyButtonPointer.rootY = ev.location.y;
++            xe.u.keyButtonPointer.time = GetTimeInMillis();
++
++            switch( ev.type ) {
++                case NX_MOUSEMOVED:
++                    xe.u.u.type = MotionNotify;
++                    break;
++
++                case NX_LMOUSEDOWN:
++                    xe.u.u.type = ButtonPress;
++                    xe.u.u.detail = 1;
++                    break;
++
++                case NX_LMOUSEUP:
++                    xe.u.u.type = ButtonRelease;
++                    xe.u.u.detail = 1;
++                    break;
++
++                // A newer kernel generates multi-button events with
++                // NX_SYSDEFINED. Button 2 isn't handled correctly by
++                // older kernels anyway. Just let NX_SYSDEFINED events
++                // handle these.
++#if 0
++                case NX_RMOUSEDOWN:
++                    xe.u.u.type = ButtonPress;
++                    xe.u.u.detail = 2;
++                    break;
++
++                case NX_RMOUSEUP:
++                    xe.u.u.type = ButtonRelease;
++                    xe.u.u.detail = 2;
++                    break;
++#endif
++
++                case NX_KEYDOWN:
++                    xe.u.u.type = KeyPress;
++                    xe.u.u.detail = ev.data.key.keyCode;
++                    break;
++
++                case NX_KEYUP:
++                    xe.u.u.type = KeyRelease;
++                    xe.u.u.detail = ev.data.key.keyCode;
++                    break;
++
++                case NX_FLAGSCHANGED:
++                    xe.u.u.type = kXDarwinUpdateModifiers;
++                    xe.u.clientMessage.u.l.longs0 = ev.flags;
++                    break;
++
++                case NX_SYSDEFINED:
++                    if (ev.data.compound.subType == 7) {
++                        xe.u.u.type = kXDarwinUpdateButtons;
++                        xe.u.clientMessage.u.l.longs0 =
++                                        ev.data.compound.misc.L[0];
++                        xe.u.clientMessage.u.l.longs1 =
++                                        ev.data.compound.misc.L[1];
++                    } else {
++                        continue;
++                    }
++                    break;
++
++                case NX_SCROLLWHEELMOVED:
++                    xe.u.u.type = kXDarwinScrollWheel;
++                    xe.u.clientMessage.u.s.shorts0 =
++                                    ev.data.scrollWheel.deltaAxis1;
++                    break;
++
++                default:
++                    continue;
++            }
++
++            DarwinEQEnqueue(&xe);
++        }
++    }
++
++    return NULL;
++}
++
++
++/*
++ * XFIOKitPMThread
++ *  Handle power state notifications
++ */
++static void *XFIOKitPMThread(void *arg)
++{
++    ScreenPtr pScreen = (ScreenPtr)arg;
++    XFIOKitScreenPtr iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
++
++    for (;;) {
++        mach_msg_return_t       kr;
++        mach_msg_empty_rcv_t    msg;
++
++        kr = mach_msg((mach_msg_header_t*) &msg, MACH_RCV_MSG, 0,
++                      sizeof(msg), pmNotificationPort, 0, MACH_PORT_NULL);
++        kern_assert(kr);
++
++        // display is powering down
++        if (msg.header.msgh_id == 0) {
++            IOFBAcknowledgePM( iokitScreen->fbService );
++            xf86SetRootClip(pScreen, FALSE);
++        }
++        // display just woke up
++        else if (msg.header.msgh_id == 1) {
++            xf86SetRootClip(pScreen, TRUE);
++        }
++    }
++    return NULL;
++}
++
++
++/*
++ * SetupFBandHID
++ *  Setup an IOFramebuffer service and connect the HID system to it.
++ */
++static Bool SetupFBandHID(
++    int                    index,
++    DarwinFramebufferPtr   dfb,
++    XFIOKitScreenPtr       iokitScreen)
++{
++    kern_return_t           kr;
++    io_service_t            service;
++    io_connect_t            fbService;
++    vm_address_t            vram;
++    vm_size_t               shmemSize;
++    int                     i;
++    UInt32                  numModes;
++    IODisplayModeInformation modeInfo;
++    IODisplayModeID         displayMode, *allModes;
++    IOIndex                 displayDepth;
++    IOFramebufferInformation fbInfo;
++    IOPixelInformation      pixelInfo;
++    StdFBShmem_t            *cshmem;
++
++    // find and open the IOFrameBuffer service
++    service = IOIteratorNext(fbIter);
++    if (service == 0)
++        return FALSE;
++
++    kr = IOServiceOpen( service, mach_task_self(),
++                        kIOFBServerConnectType, &iokitScreen->fbService );
++    IOObjectRelease( service );
++    if (kr != KERN_SUCCESS) {
++        ErrorF("Failed to connect as window server to screen %i.\n", index);
++        return FALSE;
++    }
++    fbService = iokitScreen->fbService;
++
++    // create the slice of shared memory containing cursor state data
++    kr = IOFBCreateSharedCursor( fbService,
++                                 kIOFBCurrentShmemVersion,
++                                 32, 32 );
++    if (kr != KERN_SUCCESS)
++        return FALSE;
++
++    // Register for power management events for the framebuffer's device
++    kr = IOCreateReceivePort(kOSNotificationMessageID, &pmNotificationPort);
++    kern_assert(kr);
++    kr = IOConnectSetNotificationPort( fbService, 0,
++                                       pmNotificationPort, 0 );
++    if (kr != KERN_SUCCESS) {
++        ErrorF("Power management registration failed.\n");
++    }
++
++    // SET THE SCREEN PARAMETERS
++    // get the current screen resolution, refresh rate and depth
++    kr = IOFBGetCurrentDisplayModeAndDepth( fbService,
++                                            &displayMode,
++                                            &displayDepth );
++    if (kr != KERN_SUCCESS)
++        return FALSE;
++
++    // use the current screen resolution if the user
++    // only wants to change the refresh rate
++    if (darwinDesiredRefresh != -1 && darwinDesiredWidth == 0) {
++        kr = IOFBGetDisplayModeInformation( fbService,
++                                            displayMode,
++                                            &modeInfo );
++        if (kr != KERN_SUCCESS)
++            return FALSE;
++        darwinDesiredWidth = modeInfo.nominalWidth;
++        darwinDesiredHeight = modeInfo.nominalHeight;
++    }
++
++    // use the current resolution and refresh rate
++    // if the user doesn't have a preference
++    if (darwinDesiredWidth == 0) {
++
++        // change the pixel depth if desired
++        if (darwinDesiredDepth != -1) {
++            kr = IOFBGetDisplayModeInformation( fbService,
++                                                displayMode,
++                                                &modeInfo );
++            if (kr != KERN_SUCCESS)
++                return FALSE;
++            if (modeInfo.maxDepthIndex < darwinDesiredDepth) {
++                ErrorF("Discarding screen %i:\n", index);
++                ErrorF("Current screen resolution does not support desired pixel depth.\n");
++                return FALSE;
++            }
++
++            displayDepth = darwinDesiredDepth;
++            kr = IOFBSetDisplayModeAndDepth( fbService, displayMode,
++                                             displayDepth );
++            if (kr != KERN_SUCCESS)
++                return FALSE;
++        }
++
++    // look for display mode with correct resolution and refresh rate
++    } else {
++
++        // get an array of all supported display modes
++        kr = IOFBGetDisplayModeCount( fbService, &numModes );
++        if (kr != KERN_SUCCESS)
++            return FALSE;
++        assert(allModes = (IODisplayModeID *)
++                xalloc( numModes * sizeof(IODisplayModeID) ));
++        kr = IOFBGetDisplayModes( fbService, numModes, allModes );
++        if (kr != KERN_SUCCESS)
++            return FALSE;
++
++        for (i = 0; i < numModes; i++) {
++            kr = IOFBGetDisplayModeInformation( fbService, allModes[i],
++                                                &modeInfo );
++            if (kr != KERN_SUCCESS)
++                return FALSE;
++
++            if (modeInfo.flags & kDisplayModeValidFlag &&
++                modeInfo.nominalWidth == darwinDesiredWidth &&
++                modeInfo.nominalHeight == darwinDesiredHeight) {
++
++                if (darwinDesiredDepth == -1)
++                    darwinDesiredDepth = modeInfo.maxDepthIndex;
++                if (modeInfo.maxDepthIndex < darwinDesiredDepth) {
++                    ErrorF("Discarding screen %i:\n", index);
++                    ErrorF("Desired screen resolution does not support desired pixel depth.\n");
++                    return FALSE;
++                }
++
++                if ((darwinDesiredRefresh == -1 ||
++                    (darwinDesiredRefresh << 16) == modeInfo.refreshRate)) {
++                    displayMode = allModes[i];
++                    displayDepth = darwinDesiredDepth;
++                    kr = IOFBSetDisplayModeAndDepth(fbService,
++                                                    displayMode,
++                                                    displayDepth);
++                    if (kr != KERN_SUCCESS)
++                        return FALSE;
++                    break;
++                }
++            }
++        }
++
++        xfree( allModes );
++        if (i >= numModes) {
++            ErrorF("Discarding screen %i:\n", index);
++            ErrorF("Desired screen resolution or refresh rate is not supported.\n");
++            return FALSE;
++        }
++    }
++
++    kr = IOFBGetPixelInformation( fbService, displayMode, displayDepth,
++                                  kIOFBSystemAperture, &pixelInfo );
++    if (kr != KERN_SUCCESS)
++        return FALSE;
++
++#ifdef __i386__
++    /* x86 in 8bit mode currently needs fixed color map... */
++    if (pixelInfo.bitsPerComponent == 8 &&
++        pixelInfo.componentCount == 1)
++    {
++        pixelInfo.pixelType = kIOFixedCLUTPixels;
++    }
++#endif
++
++#ifdef OLD_POWERBOOK_G3
++    if (pixelInfo.pixelType == kIOCLUTPixels)
++        pixelInfo.pixelType = kIOFixedCLUTPixels;
++#endif
++
++    kr = IOFBGetFramebufferInformationForAperture( fbService,
++                                                   kIOFBSystemAperture,
++                                                   &fbInfo );
++    if (kr != KERN_SUCCESS)
++        return FALSE;
++
++    // FIXME: 1x1 IOFramebuffers are sometimes used to indicate video
++    // outputs without a monitor connected to them. Since IOKit Xinerama
++    // does not really work, this often causes problems on PowerBooks.
++    // For now we explicitly check and ignore these screens.
++    if (fbInfo.activeWidth <= 1 || fbInfo.activeHeight <= 1) {
++        ErrorF("Discarding screen %i:\n", index);
++        ErrorF("Invalid width or height.\n");
++        return FALSE;
++    }
++
++    kr = IOConnectMapMemory( fbService, kIOFBCursorMemory,
++                             mach_task_self(), (vm_address_t *) &cshmem,
++                             &shmemSize, kIOMapAnywhere );
++    if (kr != KERN_SUCCESS)
++        return FALSE;
++    iokitScreen->cursorShmem = cshmem;
++
++    kr = IOConnectMapMemory( fbService, kIOFBSystemAperture,
++                             mach_task_self(), &vram, &shmemSize,
++                             kIOMapAnywhere );
++    if (kr != KERN_SUCCESS)
++        return FALSE;
++
++    iokitScreen->framebuffer = (void*)vram;
++    dfb->x = cshmem->screenBounds.minx;
++    dfb->y = cshmem->screenBounds.miny;
++    dfb->width = fbInfo.activeWidth;
++    dfb->height = fbInfo.activeHeight;
++    dfb->pitch = fbInfo.bytesPerRow;
++    dfb->bitsPerPixel = fbInfo.bitsPerPixel;
++    dfb->colorBitsPerPixel = pixelInfo.componentCount *
++                             pixelInfo.bitsPerComponent;
++    dfb->bitsPerComponent = pixelInfo.bitsPerComponent;
++
++    // allocate shadow framebuffer
++    iokitScreen->shadowPtr = xalloc(dfb->pitch * dfb->height);
++    dfb->framebuffer = iokitScreen->shadowPtr;
++
++    // Note: Darwin kIORGBDirectPixels = X TrueColor, not DirectColor
++    if (pixelInfo.pixelType == kIORGBDirectPixels) {
++        dfb->colorType = TrueColor;
++    } else if (pixelInfo.pixelType == kIOCLUTPixels) {
++        dfb->colorType = PseudoColor;
++    } else if (pixelInfo.pixelType == kIOFixedCLUTPixels) {
++        dfb->colorType = StaticColor;
++    }
++
++    // Inform the HID system that the framebuffer is also connected to it.
++    kr = IOConnectAddClient( xfIOKitInputConnect, fbService );
++    kern_assert( kr );
++
++    // We have to have added at least one screen
++    // before we can enable the cursor.
++    kr = IOHIDSetCursorEnable(xfIOKitInputConnect, TRUE);
++    kern_assert( kr );
++
++    return TRUE;
++}
++
++
++/*
++ * DarwinModeAddScreen
++ *  IOKit specific initialization for each screen.
++ */
++Bool DarwinModeAddScreen(
++    int index,
++    ScreenPtr pScreen)
++{
++    DarwinFramebufferPtr dfb = SCREEN_PRIV(pScreen);
++    XFIOKitScreenPtr iokitScreen;
++
++    // allocate space for private per screen storage
++    iokitScreen = xalloc(sizeof(XFIOKitScreenRec));
++    XFIOKIT_SCREEN_PRIV(pScreen) = iokitScreen;
++
++    // setup hardware framebuffer
++    iokitScreen->fbService = 0;
++    if (! SetupFBandHID(index, dfb, iokitScreen)) {
++        if (iokitScreen->fbService) {
++            IOServiceClose(iokitScreen->fbService);
++        }
++        return FALSE;
++    }
++
++    return TRUE;
++}
++
++
++/*
++ * XFIOKitShadowUpdate
++ *  Update the damaged regions of the shadow framebuffer on the screen.
++ */
++static void XFIOKitShadowUpdate(ScreenPtr pScreen,
++                                shadowBufPtr pBuf)
++{
++    DarwinFramebufferPtr dfb = SCREEN_PRIV(pScreen);
++    XFIOKitScreenPtr iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
++    RegionPtr damage = &pBuf->damage;
++    int numBox = REGION_NUM_RECTS(damage);
++    BoxPtr pBox = REGION_RECTS(damage);
++    int pitch = dfb->pitch;
++    int bpp = dfb->bitsPerPixel/8;
++
++    // Loop through all the damaged boxes
++    while (numBox--) {
++        int width, height, offset;
++        unsigned char *src, *dst;
++
++        width = (pBox->x2 - pBox->x1) * bpp;
++        height = pBox->y2 - pBox->y1;
++        offset = (pBox->y1 * pitch) + (pBox->x1 * bpp);
++        src = iokitScreen->shadowPtr + offset;
++        dst = iokitScreen->framebuffer + offset;
++
++        while (height--) {
++            memcpy(dst, src, width);
++            dst += pitch;
++            src += pitch;
++        }
++
++        // Get the next box
++        pBox++;
++    }
++}
++
++
++/*
++ * DarwinModeSetupScreen
++ *  Finalize IOKit specific initialization of each screen.
++ */
++Bool DarwinModeSetupScreen(
++    int index,
++    ScreenPtr pScreen)
++{
++    DarwinFramebufferPtr dfb = SCREEN_PRIV(pScreen);
++    pthread_t pmThread;
++
++    // initalize cursor support
++    if (! XFIOKitInitCursor(pScreen)) {
++        return FALSE;
++    }
++
++    // initialize shadow framebuffer support
++    if (! shadowInit(pScreen, XFIOKitShadowUpdate, NULL)) {
++        ErrorF("Failed to initalize shadow framebuffer for screen %i.\n",
++               index);
++        return FALSE;
++    }
++
++    // initialize colormap handling as needed
++    if (dfb->colorType == PseudoColor) {
++        pScreen->StoreColors = XFIOKitStoreColors;
++    }
++
++    // initialize power manager handling
++    pthread_create( &pmThread, NULL, XFIOKitPMThread,
++                    (void *) pScreen );
++
++    return TRUE;
++}
++
++
++/*
++ * DarwinModeInitOutput
++ *  One-time initialization of IOKit output support.
++ */
++void DarwinModeInitOutput(
++    int argc,
++    char **argv)
++{
++    static unsigned long    generation = 0;
++    kern_return_t           kr;
++    io_iterator_t           iter;
++    io_service_t            service;
++    vm_address_t            shmem;
++    vm_size_t               shmemSize;
++
++    ErrorF("Display mode: IOKit\n");
++
++    // Allocate private storage for each screen's IOKit specific info
++    if (generation != serverGeneration) {
++        xfIOKitScreenIndex = AllocateScreenPrivateIndex();
++        generation = serverGeneration;
++    }
++
++    kr = IOMasterPort(bootstrap_port, &masterPort);
++    kern_assert( kr );
++
++    // Find and open the HID System Service
++    // Do this now to be sure the Mac OS X window server is not running.
++    kr = IOServiceGetMatchingServices( masterPort,
++                                       IOServiceMatching( kIOHIDSystemClass ),
++                                       &iter );
++    kern_assert( kr );
++
++    assert( service = IOIteratorNext( iter ) );
++
++    kr = IOServiceOpen( service, mach_task_self(), kIOHIDServerConnectType,
++                        &xfIOKitInputConnect );
++    if (kr != KERN_SUCCESS) {
++        ErrorF("Failed to connect to the HID System as the window server!\n");
++#ifdef DARWIN_WITH_QUARTZ
++        FatalError("Quit the Mac OS X window server or use the -quartz option.\n");
++#else
++        FatalError("Make sure you have quit the Mac OS X window server.\n");
++#endif
++    }
++
++    IOObjectRelease( service );
++    IOObjectRelease( iter );
++
++    // Setup the event queue in memory shared by the kernel and X server
++    kr = IOHIDCreateSharedMemory( xfIOKitInputConnect,
++                                  kIOHIDCurrentShmemVersion );
++    kern_assert( kr );
++
++    kr = IOConnectMapMemory( xfIOKitInputConnect, kIOHIDGlobalMemory,
++                             mach_task_self(), &shmem, &shmemSize,
++                             kIOMapAnywhere );
++    kern_assert( kr );
++
++    evg = (EvGlobals *)(shmem + ((EvOffsets *)shmem)->evGlobalsOffset);
++
++    assert(sizeof(EvGlobals) == evg->structSize);
++
++    NotificationPortRef = IONotificationPortCreate( masterPort );
++
++    notificationPort = IONotificationPortGetMachPort(NotificationPortRef);
++
++    kr = IOConnectSetNotificationPort( xfIOKitInputConnect,
++                                       kIOHIDEventNotification,
++                                       notificationPort, 0 );
++    kern_assert( kr );
++
++    evg->movedMask |= NX_MOUSEMOVEDMASK;
++
++    // find number of framebuffers
++    kr = IOServiceGetMatchingServices( masterPort,
++                        IOServiceMatching( IOFRAMEBUFFER_CONFORMSTO ),
++                        &fbIter );
++    kern_assert( kr );
++
++    darwinScreensFound = 0;
++    while ((service = IOIteratorNext(fbIter))) {
++        IOObjectRelease( service );
++        darwinScreensFound++;
++    }
++    IOIteratorReset(fbIter);
++}
++
++
++/*
++ * DarwinModeInitInput
++ *  One-time initialization of IOKit input support.
++ */
++void DarwinModeInitInput(
++    int argc,
++    char **argv)
++{
++    kern_return_t           kr;
++    int                     fd[2];
++
++    kr = IOHIDSetEventsEnable(xfIOKitInputConnect, TRUE);
++    kern_assert( kr );
++
++    // Start event passing thread
++    assert( pipe(fd) == 0 );
++    darwinEventReadFD = fd[0];
++    darwinEventWriteFD = fd[1];
++    fcntl(darwinEventReadFD, F_SETFL, O_NONBLOCK);
++    pthread_create(&inputThread, NULL,
++                   XFIOKitHIDThread, NULL);
++
++}
++
++
++/*
++ * DarwinModeProcessEvent
++ *  Process IOKit specific events.
++ */
++void DarwinModeProcessEvent(
++    xEvent *xe)
++{
++    // No mode specific events
++    ErrorF("Unknown X event caught: %d\n", xe->u.u.type);
++}
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKit.h
+@@ -0,0 +1,56 @@
++/*
++  xfIOKit.h
++
++  IOKit specific functions and definitions
++*/
++/*
++ * Copyright (c) 2001-2002 Torrey T. Lyons. All Rights Reserved.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
++ * THE ABOVE LISTED COPYRIGHT HOLDER(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++ * DEALINGS IN THE SOFTWARE.
++ *
++ * Except as contained in this notice, the name(s) of the above copyright
++ * holders shall not be used in advertising or otherwise to promote the sale,
++ * use or other dealings in this Software without prior written authorization.
++ */
++
++#ifndef _XFIOKIT_H
++#define _XFIOKIT_H
++
++#include <pthread.h>
++#include <IOKit/graphics/IOFramebufferShared.h>
++#include <X11/Xproto.h>
++#include "screenint.h"
++#include "darwin.h"
++
++typedef struct {
++    io_connect_t        fbService;
++    StdFBShmem_t       *cursorShmem;
++    unsigned char      *framebuffer;
++    unsigned char      *shadowPtr;
++} XFIOKitScreenRec, *XFIOKitScreenPtr;
++
++#define XFIOKIT_SCREEN_PRIV(pScreen) \
++    ((XFIOKitScreenPtr)pScreen->devPrivates[xfIOKitScreenIndex].ptr)
++
++extern int xfIOKitScreenIndex; // index into pScreen.devPrivates
++extern io_connect_t xfIOKitInputConnect;
++
++Bool XFIOKitInitCursor(ScreenPtr pScreen);
++
++#endif	/* _XFIOKIT_H */
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKitCursor.c
+@@ -0,0 +1,737 @@
++/**************************************************************
++ *
++ * Cursor support for Darwin X Server
++ *
++ * Three different cursor modes are possible:
++ *  X (0)         - tracking via Darwin kernel,
++ *                  display via X machine independent
++ *  Kernel (1)    - tracking and display via Darwin kernel
++ *                  (not currently supported)
++ *  Hardware (2)  - tracking and display via hardware
++ *
++ * The X software cursor uses the Darwin software cursor
++ * routines in IOFramebuffer.cpp to track the cursor, but
++ * displays the cursor image using the X machine
++ * independent display cursor routines in midispcur.c.
++ *
++ * The kernel cursor uses IOFramebuffer.cpp routines to
++ * track and display the cursor. This gives better
++ * performance as the display calls don't have to cross
++ * the kernel boundary. Unfortunately, this mode has
++ * synchronization issues with the user land X server
++ * and isn't currently used.
++ *
++ * Hardware cursor support lets the hardware handle these
++ * details.
++ *
++ * Kernel and hardware cursor mode only work for cursors
++ * up to a certain size, currently 16x16 pixels. If a
++ * bigger cursor is set, we fallback to X cursor mode.
++ *
++ * HISTORY:
++ * 1.0 by Torrey T. Lyons, October 30, 2000
++ *
++ **************************************************************/
++/*
++ * Copyright (c) 2001-2002 Torrey T. Lyons. All Rights Reserved.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
++ * THE ABOVE LISTED COPYRIGHT HOLDER(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++ * DEALINGS IN THE SOFTWARE.
++ *
++ * Except as contained in this notice, the name(s) of the above copyright
++ * holders shall not be used in advertising or otherwise to promote the sale,
++ * use or other dealings in this Software without prior written authorization.
++ */
++
++#if HAVE_XORG_CONFIG_H
++#include <xorg-config.h>
++#endif
++#include "scrnintstr.h"
++#include "cursorstr.h"
++#include "mipointrst.h"
++#include "micmap.h"
++#define NO_CFPLUGIN
++#include <IOKit/graphics/IOGraphicsLib.h>
++#include <IOKit/hidsystem/IOHIDLib.h>
++#include "darwin.h"
++#include "xfIOKit.h"
++#include <assert.h>
++#define DUMP_DARWIN_CURSOR FALSE
++
++#define CURSOR_PRIV(pScreen) \
++    ((XFIOKitCursorScreenPtr)pScreen->devPrivates[darwinCursorScreenIndex].ptr)
++
++// The cursors format are documented in IOFramebufferShared.h.
++#define RGBto34WithGamma(red, green, blue)  \
++    (  0x000F                               \
++     | (((red) & 0xF) << 12)                \
++     | (((green) & 0xF) << 8)               \
++     | (((blue) & 0xF) << 4) )
++#define RGBto38WithGamma(red, green, blue)  \
++    (  0xFF << 24                           \
++     | (((red) & 0xFF) << 16)               \
++     | (((green) & 0xFF) << 8)              \
++     | (((blue) & 0xFF)) )
++#define HighBitOf32 0x80000000
++
++typedef struct {
++    Bool                    canHWCursor;
++    short                   cursorMode;
++    RecolorCursorProcPtr    RecolorCursor;
++    InstallColormapProcPtr  InstallColormap;
++    QueryBestSizeProcPtr    QueryBestSize;
++    miPointerSpriteFuncPtr  spriteFuncs;
++    ColormapPtr             pInstalledMap;
++} XFIOKitCursorScreenRec, *XFIOKitCursorScreenPtr;
++
++static int darwinCursorScreenIndex = -1;
++static unsigned long darwinCursorGeneration = 0;
++
++/*
++===========================================================================
++
++ Pointer sprite functions
++
++===========================================================================
++*/
++
++/*
++    Realizing the Darwin hardware cursor (ie. converting from the
++    X representation to the IOKit representation) is complicated
++    by the fact that we have three different potential cursor
++    formats to go to, one for each bit depth (8, 15, or 24).
++    The IOKit formats are documented in IOFramebufferShared.h.
++    X cursors are represented as two pieces, a source and a mask.
++    The mask is a bitmap indicating which parts of the cursor are 
++    transparent and which parts are drawn.  The source is a bitmap
++    indicating which parts of the non-transparent portion of the the
++    cursor should be painted in the foreground color and which should
++    be painted in the background color. The bitmaps are given in
++    32-bit format with least significant byte and bit first.
++    (This is opposite PowerPC Darwin.)
++*/
++
++typedef struct {
++    unsigned char image[CURSORWIDTH*CURSORHEIGHT];
++    unsigned char mask[CURSORWIDTH*CURSORHEIGHT];
++} cursorPrivRec, *cursorPrivPtr;
++
++/*
++ * XFIOKitRealizeCursor8
++ * Convert the X cursor representation to an 8-bit depth
++ * format for Darwin. This function assumes the maximum cursor
++ * width is a multiple of 8.
++ */
++static Bool
++XFIOKitRealizeCursor8(
++    ScreenPtr pScreen,
++    CursorPtr pCursor)
++{
++    cursorPrivPtr   newCursor;
++    unsigned char   *newSourceP, *newMaskP;
++    CARD32          *oldSourceP, *oldMaskP;
++    xColorItem      fgColor, bgColor;
++    int             index, x, y, rowPad;
++    int             cursorWidth, cursorHeight;
++    ColormapPtr     pmap;
++
++    // check cursor size just to be sure
++    cursorWidth = pCursor->bits->width;
++    cursorHeight = pCursor->bits->height;
++    if (cursorHeight > CURSORHEIGHT || cursorWidth > CURSORWIDTH)
++        return FALSE;
++
++    // get cursor colors in colormap
++    index = pScreen->myNum;
++    pmap = miInstalledMaps[index];
++    if (!pmap) return FALSE;
++
++    fgColor.red = pCursor->foreRed;
++    fgColor.green = pCursor->foreGreen;
++    fgColor.blue = pCursor->foreBlue;
++    FakeAllocColor(pmap, &fgColor);
++    bgColor.red = pCursor->backRed;
++    bgColor.green = pCursor->backGreen;
++    bgColor.blue = pCursor->backBlue;
++    FakeAllocColor(pmap, &bgColor);
++    FakeFreeColor(pmap, fgColor.pixel);
++    FakeFreeColor(pmap, bgColor.pixel);
++
++    // allocate memory for new cursor image
++    newCursor = xalloc( sizeof(cursorPrivRec) );
++    if (!newCursor)
++        return FALSE;
++    memset( newCursor->image, pScreen->blackPixel, CURSORWIDTH*CURSORHEIGHT );
++    memset( newCursor->mask, 0, CURSORWIDTH*CURSORHEIGHT );
++
++    // convert to 8-bit Darwin cursor format
++    oldSourceP = (CARD32 *) pCursor->bits->source;
++    oldMaskP = (CARD32 *) pCursor->bits->mask;
++    newSourceP = newCursor->image;
++    newMaskP = newCursor->mask;
++    rowPad = CURSORWIDTH - cursorWidth;
++
++    for (y = 0; y < cursorHeight; y++) {
++        for (x = 0; x < cursorWidth; x++) {
++            if (*oldSourceP & (HighBitOf32 >> x))
++                *newSourceP = fgColor.pixel;
++            else
++                *newSourceP = bgColor.pixel;
++            if (*oldMaskP & (HighBitOf32 >> x))
++                *newMaskP = 255;
++            else
++                *newSourceP = pScreen->blackPixel;
++            newSourceP++; newMaskP++;
++        }
++        oldSourceP++; oldMaskP++;
++        newSourceP += rowPad; newMaskP += rowPad;
++    }
++
++    // save the result
++    pCursor->devPriv[pScreen->myNum] = (pointer) newCursor;
++    return TRUE;
++}
++
++
++/*
++ * XFIOKitRealizeCursor15
++ * Convert the X cursor representation to an 15-bit depth
++ * format for Darwin.
++ */
++static Bool
++XFIOKitRealizeCursor15(
++    ScreenPtr       pScreen,
++    CursorPtr       pCursor)
++{
++    unsigned short  *newCursor;
++    unsigned short  fgPixel, bgPixel;
++    unsigned short  *newSourceP;
++    CARD32          *oldSourceP, *oldMaskP;
++    int             x, y, rowPad;
++    int             cursorWidth, cursorHeight;
++
++    // check cursor size just to be sure
++    cursorWidth = pCursor->bits->width;
++    cursorHeight = pCursor->bits->height;
++    if (cursorHeight > CURSORHEIGHT || cursorWidth > CURSORWIDTH)
++       return FALSE;
++
++    // allocate memory for new cursor image
++    newCursor = xalloc( CURSORWIDTH*CURSORHEIGHT*sizeof(short) );
++    if (!newCursor)
++        return FALSE;
++    memset( newCursor, 0, CURSORWIDTH*CURSORHEIGHT*sizeof(short) );
++
++    // calculate pixel values
++    fgPixel = RGBto34WithGamma( pCursor->foreRed, pCursor->foreGreen,
++                                pCursor->foreBlue );
++    bgPixel = RGBto34WithGamma( pCursor->backRed, pCursor->backGreen,
++                                pCursor->backBlue );
++
++    // convert to 15-bit Darwin cursor format
++    oldSourceP = (CARD32 *) pCursor->bits->source;
++    oldMaskP = (CARD32 *) pCursor->bits->mask;
++    newSourceP = newCursor;
++    rowPad = CURSORWIDTH - cursorWidth;
++
++    for (y = 0; y < cursorHeight; y++) {
++        for (x = 0; x < cursorWidth; x++) {
++            if (*oldMaskP & (HighBitOf32 >> x)) {
++                if (*oldSourceP & (HighBitOf32 >> x))
++                    *newSourceP = fgPixel;
++                else
++                    *newSourceP = bgPixel;
++            } else {
++                *newSourceP = 0;
++            }
++            newSourceP++;
++        }
++        oldSourceP++; oldMaskP++;
++        newSourceP += rowPad;
++    }
++
++#if DUMP_DARWIN_CURSOR
++    // Write out the cursor
++    ErrorF("Cursor: 0x%x\n", pCursor);
++    ErrorF("Width = %i, Height = %i, RowPad = %i\n", cursorWidth,
++            cursorHeight, rowPad);
++    for (y = 0; y < cursorHeight; y++) {
++        newSourceP = newCursor + y*CURSORWIDTH;
++        for (x = 0; x < cursorWidth; x++) {
++            if (*newSourceP == fgPixel)
++                ErrorF("x");
++            else if (*newSourceP == bgPixel)
++                ErrorF("o");
++            else
++                ErrorF(" ");
++            newSourceP++;
++        }
++        ErrorF("\n");
++    }
++#endif
++
++    // save the result
++    pCursor->devPriv[pScreen->myNum] = (pointer) newCursor;
++    return TRUE;
++}
++
++
++/*
++ * XFIOKitRealizeCursor24
++ * Convert the X cursor representation to an 24-bit depth
++ * format for Darwin. This function assumes the maximum cursor
++ * width is a multiple of 8.
++ */
++static Bool
++XFIOKitRealizeCursor24(
++    ScreenPtr       pScreen,
++    CursorPtr       pCursor)
++{
++    unsigned int    *newCursor;
++    unsigned int    fgPixel, bgPixel;
++    unsigned int    *newSourceP;
++    CARD32          *oldSourceP, *oldMaskP;
++    int             x, y, rowPad;
++    int             cursorWidth, cursorHeight;
++
++    // check cursor size just to be sure
++    cursorWidth = pCursor->bits->width;
++    cursorHeight = pCursor->bits->height;
++    if (cursorHeight > CURSORHEIGHT || cursorWidth > CURSORWIDTH)
++       return FALSE;
++
++    // allocate memory for new cursor image
++    newCursor = xalloc( CURSORWIDTH*CURSORHEIGHT*sizeof(int) );
++    if (!newCursor)
++        return FALSE;
++    memset( newCursor, 0, CURSORWIDTH*CURSORHEIGHT*sizeof(int) );
++
++    // calculate pixel values
++    fgPixel = RGBto38WithGamma( pCursor->foreRed, pCursor->foreGreen,
++                                pCursor->foreBlue );
++    bgPixel = RGBto38WithGamma( pCursor->backRed, pCursor->backGreen,
++                                pCursor->backBlue );
++
++    // convert to 24-bit Darwin cursor format
++    oldSourceP = (CARD32 *) pCursor->bits->source;
++    oldMaskP = (CARD32 *) pCursor->bits->mask;
++    newSourceP = newCursor;
++    rowPad = CURSORWIDTH - cursorWidth;
++
++    for (y = 0; y < cursorHeight; y++) {
++        for (x = 0; x < cursorWidth; x++) {
++            if (*oldMaskP & (HighBitOf32 >> x)) {
++                if (*oldSourceP & (HighBitOf32 >> x))
++                    *newSourceP = fgPixel;
++                else
++                    *newSourceP = bgPixel;
++            } else {
++                *newSourceP = 0;
++            }
++            newSourceP++;
++        }
++        oldSourceP++; oldMaskP++;
++        newSourceP += rowPad;
++    }
++
++#if DUMP_DARWIN_CURSOR
++    // Write out the cursor
++    ErrorF("Cursor: 0x%x\n", pCursor);
++    ErrorF("Width = %i, Height = %i, RowPad = %i\n", cursorWidth,
++            cursorHeight, rowPad);
++    for (y = 0; y < cursorHeight; y++) {
++        newSourceP = newCursor + y*CURSORWIDTH;
++        for (x = 0; x < cursorWidth; x++) {
++            if (*newSourceP == fgPixel)
++                ErrorF("x");
++            else if (*newSourceP == bgPixel)
++                ErrorF("o");
++            else
++                ErrorF(" ");
++            newSourceP++;
++        }
++        ErrorF("\n");
++    }
++#endif
++
++    // save the result
++    pCursor->devPriv[pScreen->myNum] = (pointer) newCursor;
++    return TRUE;
++}
++
++
++/*
++ * XFIOKitRealizeCursor
++ * 
++ */
++static Bool
++XFIOKitRealizeCursor(
++    ScreenPtr       pScreen,
++    CursorPtr       pCursor)
++{
++    Bool                        result;
++    XFIOKitCursorScreenPtr      ScreenPriv = CURSOR_PRIV(pScreen);
++    DarwinFramebufferPtr        dfb = SCREEN_PRIV(pScreen);
++
++    if ((pCursor->bits->height > CURSORHEIGHT) ||
++        (pCursor->bits->width > CURSORWIDTH) ||
++        // FIXME: this condition is not needed after kernel cursor works
++        !ScreenPriv->canHWCursor) {
++        result = (*ScreenPriv->spriteFuncs->RealizeCursor)(pScreen, pCursor);
++    } else if (dfb->bitsPerPixel == 8) {
++        result = XFIOKitRealizeCursor8(pScreen, pCursor);
++    } else if (dfb->bitsPerPixel == 16) {
++        result = XFIOKitRealizeCursor15(pScreen, pCursor);
++    } else {
++        result = XFIOKitRealizeCursor24(pScreen, pCursor);
++    }
++
++    return result;
++}
++
++
++/*
++ * XFIOKitUnrealizeCursor
++ * 
++ */
++static Bool
++XFIOKitUnrealizeCursor(
++    ScreenPtr pScreen,
++    CursorPtr pCursor)
++{
++    Bool                        result;
++    XFIOKitCursorScreenPtr      ScreenPriv = CURSOR_PRIV(pScreen);
++
++    if ((pCursor->bits->height > CURSORHEIGHT) ||
++        (pCursor->bits->width > CURSORWIDTH) ||
++        // FIXME: this condition is not needed after kernel cursor works
++        !ScreenPriv->canHWCursor) {
++        result = (*ScreenPriv->spriteFuncs->UnrealizeCursor)(pScreen, pCursor);
++    } else {
++        xfree( pCursor->devPriv[pScreen->myNum] );
++        result = TRUE;
++    }
++
++    return result;
++}
++
++
++/*
++ * XFIOKitSetCursor
++ * Set the cursor sprite and position
++ * Use hardware cursor if possible
++ */
++static void
++XFIOKitSetCursor(
++    ScreenPtr       pScreen,
++    CursorPtr       pCursor,
++    int             x,
++    int             y)
++{
++    kern_return_t               kr;
++    DarwinFramebufferPtr        dfb = SCREEN_PRIV(pScreen);
++    XFIOKitScreenPtr            iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
++    StdFBShmem_t                *cshmem = iokitScreen->cursorShmem;
++    XFIOKitCursorScreenPtr      ScreenPriv = CURSOR_PRIV(pScreen);
++
++    // are we supposed to remove the cursor?
++    if (!pCursor) {
++        if (ScreenPriv->cursorMode == 0)
++            (*ScreenPriv->spriteFuncs->SetCursor)(pScreen, 0, x, y);
++        else {
++            if (!cshmem->cursorShow) {
++                cshmem->cursorShow++;
++                if (cshmem->hardwareCursorActive) {
++                    kr = IOFBSetCursorVisible(iokitScreen->fbService, FALSE);
++                    kern_assert( kr );
++                }
++            }
++        }
++        return;
++    } 
++ 
++    // can we use the kernel or hardware cursor?
++    if ((pCursor->bits->height <= CURSORHEIGHT) &&
++        (pCursor->bits->width <= CURSORWIDTH) &&
++        // FIXME: condition not needed when kernel cursor works
++        ScreenPriv->canHWCursor) {
++
++        if (ScreenPriv->cursorMode == 0)    // remove the X cursor
++            (*ScreenPriv->spriteFuncs->SetCursor)(pScreen, 0, x, y);
++        ScreenPriv->cursorMode = 1;         // kernel cursor
++
++        // change the cursor image in shared memory
++        if (dfb->bitsPerPixel == 8) {
++            cursorPrivPtr newCursor =
++                    (cursorPrivPtr) pCursor->devPriv[pScreen->myNum];
++            memcpy(cshmem->cursor.bw8.image[0], newCursor->image,
++                        CURSORWIDTH*CURSORHEIGHT);
++            memcpy(cshmem->cursor.bw8.mask[0], newCursor->mask,
++                        CURSORWIDTH*CURSORHEIGHT);
++        } else if (dfb->bitsPerPixel == 16) {
++            unsigned short *newCursor =
++                    (unsigned short *) pCursor->devPriv[pScreen->myNum];
++            memcpy(cshmem->cursor.rgb.image[0], newCursor,
++                        2*CURSORWIDTH*CURSORHEIGHT);
++        } else {
++            unsigned int *newCursor =
++                    (unsigned int *) pCursor->devPriv[pScreen->myNum];
++            memcpy(cshmem->cursor.rgb24.image[0], newCursor,
++                        4*CURSORWIDTH*CURSORHEIGHT);
++        }
++
++        // FIXME: We always use a full size cursor, even if the image
++        // is smaller because I couldn't get the padding to come out
++        // right otherwise.
++        cshmem->cursorSize[0].width = CURSORWIDTH;
++        cshmem->cursorSize[0].height = CURSORHEIGHT;
++        cshmem->hotSpot[0].x = pCursor->bits->xhot;
++        cshmem->hotSpot[0].y = pCursor->bits->yhot;
++
++        // try to use a hardware cursor
++        if (ScreenPriv->canHWCursor) {
++            kr = IOFBSetNewCursor(iokitScreen->fbService, 0, 0, 0);
++            // FIXME: this is a fatal error without the kernel cursor
++            kern_assert( kr );
++#if 0
++            if (kr != KERN_SUCCESS) {
++                ErrorF("Could not set new cursor with kernel return 0x%x.\n", kr);
++                ScreenPriv->canHWCursor = FALSE;
++            }
++#endif
++        }
++
++        // make the new cursor visible
++        if (cshmem->cursorShow)
++            cshmem->cursorShow--;
++
++        if (!cshmem->cursorShow && ScreenPriv->canHWCursor) {
++            kr = IOFBSetCursorVisible(iokitScreen->fbService, TRUE);
++            // FIXME: this is a fatal error without the kernel cursor
++            kern_assert( kr );
++#if 0
++            if (kr != KERN_SUCCESS) {
++                ErrorF("Couldn't set hardware cursor visible with kernel return 0x%x.\n", kr);
++                ScreenPriv->canHWCursor = FALSE;
++            } else
++#endif
++                ScreenPriv->cursorMode = 2;     // hardware cursor
++        }
++
++	return; 
++    }
++
++    // otherwise we use a software cursor
++    if (ScreenPriv->cursorMode) {
++        /* remove the kernel or hardware cursor */
++        XFIOKitSetCursor(pScreen, 0, x, y);
++    }
++
++    ScreenPriv->cursorMode = 0;
++    (*ScreenPriv->spriteFuncs->SetCursor)(pScreen, pCursor, x, y);
++}
++
++
++/*
++ * XFIOKitMoveCursor
++ * Move the cursor. This is a noop for a kernel or hardware cursor.
++ */
++static void
++XFIOKitMoveCursor(
++    ScreenPtr   pScreen,
++    int         x,
++    int         y)
++{
++    XFIOKitCursorScreenPtr ScreenPriv = CURSOR_PRIV(pScreen);
++
++    // only the X cursor needs to be explicitly moved
++    if (!ScreenPriv->cursorMode)
++        (*ScreenPriv->spriteFuncs->MoveCursor)(pScreen, x, y);
++}
++
++static miPointerSpriteFuncRec darwinSpriteFuncsRec = {
++    XFIOKitRealizeCursor,
++    XFIOKitUnrealizeCursor,
++    XFIOKitSetCursor,
++    XFIOKitMoveCursor
++};
++
++
++/*
++===========================================================================
++
++ Pointer screen functions
++
++===========================================================================
++*/
++
++/*
++ * XFIOKitCursorOffScreen
++ */
++static Bool XFIOKitCursorOffScreen(ScreenPtr *pScreen, int *x, int *y)
++{	return FALSE;
++}
++
++
++/*
++ * XFIOKitCrossScreen
++ */
++static void XFIOKitCrossScreen(ScreenPtr pScreen, Bool entering)
++{	return;
++}
++
++
++/*
++ * XFIOKitWarpCursor
++ * Change the cursor position without generating an event or motion history
++ */
++static void
++XFIOKitWarpCursor(
++    ScreenPtr               pScreen,
++    int                     x,
++    int                     y)
++{
++    kern_return_t           kr;
++
++    kr = IOHIDSetMouseLocation( xfIOKitInputConnect, x, y );
++    if (kr != KERN_SUCCESS) {
++        ErrorF("Could not set cursor position with kernel return 0x%x.\n", kr);
++    }
++    miPointerWarpCursor(pScreen, x, y);
++}
++
++static miPointerScreenFuncRec darwinScreenFuncsRec = {
++  XFIOKitCursorOffScreen,
++  XFIOKitCrossScreen,
++  XFIOKitWarpCursor,
++  DarwinEQPointerPost,
++  DarwinEQSwitchScreen
++};
++
++
++/*
++===========================================================================
++
++ Other screen functions
++
++===========================================================================
++*/
++
++/*
++ * XFIOKitCursorQueryBestSize
++ * Handle queries for best cursor size
++ */
++static void
++XFIOKitCursorQueryBestSize(
++   int              class, 
++   unsigned short   *width,
++   unsigned short   *height,
++   ScreenPtr        pScreen)
++{
++    XFIOKitCursorScreenPtr ScreenPriv = CURSOR_PRIV(pScreen);
++
++    if (class == CursorShape) {
++        *width = CURSORWIDTH;
++        *height = CURSORHEIGHT;
++    } else
++        (*ScreenPriv->QueryBestSize)(class, width, height, pScreen);
++}
++
++
++/*
++ * XFIOKitInitCursor
++ * Initialize cursor support
++ */
++Bool 
++XFIOKitInitCursor(
++    ScreenPtr	pScreen)
++{
++    XFIOKitScreenPtr        iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
++    XFIOKitCursorScreenPtr  ScreenPriv;
++    miPointerScreenPtr	    PointPriv;
++    kern_return_t           kr;
++
++    // start with no cursor displayed
++    if (!iokitScreen->cursorShmem->cursorShow++) {
++        if (iokitScreen->cursorShmem->hardwareCursorActive) {
++            kr = IOFBSetCursorVisible(iokitScreen->fbService, FALSE);
++            kern_assert( kr );
++        }
++    }
++
++    // initialize software cursor handling (always needed as backup)
++    if (!miDCInitialize(pScreen, &darwinScreenFuncsRec)) {
++        return FALSE;
++    }
++
++    // allocate private storage for this screen's hardware cursor info
++    if (darwinCursorGeneration != serverGeneration) {
++        if ((darwinCursorScreenIndex = AllocateScreenPrivateIndex()) < 0)
++            return FALSE;
++        darwinCursorGeneration = serverGeneration; 	
++    }
++
++    ScreenPriv = xcalloc( 1, sizeof(XFIOKitCursorScreenRec) );
++    if (!ScreenPriv) return FALSE;
++
++    pScreen->devPrivates[darwinCursorScreenIndex].ptr = (pointer) ScreenPriv;
++
++    // check if a hardware cursor is supported
++    if (!iokitScreen->cursorShmem->hardwareCursorCapable) {
++        ScreenPriv->canHWCursor = FALSE;
++        ErrorF("Hardware cursor not supported.\n");
++    } else {
++        // we need to make sure that the hardware cursor really works
++        ScreenPriv->canHWCursor = TRUE;
++        kr = IOFBSetNewCursor(iokitScreen->fbService, 0, 0, 0);
++        if (kr != KERN_SUCCESS) {
++            ErrorF("Could not set hardware cursor with kernel return 0x%x.\n", kr);
++            ScreenPriv->canHWCursor = FALSE;
++        }
++        kr = IOFBSetCursorVisible(iokitScreen->fbService, TRUE);
++        if (kr != KERN_SUCCESS) {
++            ErrorF("Couldn't set hardware cursor visible with kernel return 0x%x.\n", kr);
++            ScreenPriv->canHWCursor = FALSE;
++        }
++        IOFBSetCursorVisible(iokitScreen->fbService, FALSE);
++    }
++
++    ScreenPriv->cursorMode = 0;
++    ScreenPriv->pInstalledMap = NULL;
++
++    // override some screen procedures
++    ScreenPriv->QueryBestSize = pScreen->QueryBestSize;
++    pScreen->QueryBestSize = XFIOKitCursorQueryBestSize;
++//    ScreenPriv->ConstrainCursor = pScreen->ConstrainCursor;
++//    pScreen->ConstrainCursor = XFIOKitConstrainCursor;
++
++    // initialize hardware cursor handling
++    PointPriv = (miPointerScreenPtr)
++                    pScreen->devPrivates[miPointerScreenIndex].ptr;
++
++    ScreenPriv->spriteFuncs = PointPriv->spriteFuncs;
++    PointPriv->spriteFuncs = &darwinSpriteFuncsRec; 
++
++    /* Other routines that might be overridden */
++/*
++    CursorLimitsProcPtr		CursorLimits;
++    RecolorCursorProcPtr	RecolorCursor;
++*/
++
++    return TRUE;
++}
+--- /dev/null
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKitStartup.c
+@@ -0,0 +1,134 @@
++/**************************************************************
++ *
++ * Startup code for the IOKit Darwin X Server
++ *
++ **************************************************************/
++/*
++ * Copyright (c) 2001-2004 Torrey T. Lyons. All Rights Reserved.
++ *
++ * Permission is hereby granted, free of charge, to any person obtaining a
++ * copy of this software and associated documentation files (the "Software"),
++ * to deal in the Software without restriction, including without limitation
++ * the rights to use, copy, modify, merge, publish, distribute, sublicense,
++ * and/or sell copies of the Software, and to permit persons to whom the
++ * Software is furnished to do so, subject to the following conditions:
++ *
++ * The above copyright notice and this permission notice shall be included in
++ * all copies or substantial portions of the Software.
++ *
++ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
++ * THE ABOVE LISTED COPYRIGHT HOLDER(S) BE LIABLE FOR ANY CLAIM, DAMAGES OR
++ * OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
++ * ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++ * DEALINGS IN THE SOFTWARE.
++ *
++ * Except as contained in this notice, the name(s) of the above copyright
++ * holders shall not be used in advertising or otherwise to promote the sale,
++ * use or other dealings in this Software without prior written authorization.
++ */
++
++
++#if HAVE_XORG_CONFIG_H
++#include <xorg-config.h>
++#endif
++
++#include "darwin.h"
++#include "darwinKeyboard.h"
++#include "micmap.h"
++
++void GlxExtensionInit(void);
++void GlxWrapInitVisuals(miInitVisualsProcPtr *procPtr);
++
++
++/*
++ * DarwinHandleGUI
++ *  This function is called first from main().
++ *  It does nothing for the IOKit X server.
++ */
++void DarwinHandleGUI(
++    int         argc,
++    char        *argv[],
++    char        *envp[] )
++{
++}
++
++
++/*
++ * DarwinGlxExtensionInit
++ *  Initialize the GLX extension.
++ *  Mesa is linked into the IOKit mode X server so we just call directly.
++ */
++void DarwinGlxExtensionInit(void)
++{
++#ifdef GLXEXT
++    	GlxExtensionInit();
++#endif
++}
++
++
++/*
++ * DarwinGlxWrapInitVisuals
++ */
++void DarwinGlxWrapInitVisuals(
++    miInitVisualsProcPtr *procPtr)
++{
++#ifdef GLXEXT
++    GlxWrapInitVisuals(procPtr);
++#endif
++}
++
++
++/*
++ * DarwinModeProcessArgument
++ *  Process IOKit specific command line arguments.
++ */
++int DarwinModeProcessArgument(
++    int argc,
++    char *argv[],
++    int i)
++{
++#ifdef DARWIN_WITH_QUARTZ
++    // XDarwinStartup uses these arguments to indicate which X server
++    // should be started. Ignore them here.
++    if (!strcmp( argv[i], "-fullscreen" ) ||
++        !strcmp( argv[i], "-rootless" ) ||
++        !strcmp( argv[i], "-quartz" ))
++    {
++        return 1;
++    }
++#else
++    if (!strcmp( argv[i], "-fullscreen" ) ||
++        !strcmp( argv[i], "-rootless" ) ||
++        !strcmp( argv[i], "-quartz" ))
++    {
++        FatalError("Command line option %s is not available without Quartz "
++                   "support.\n", argv[i]);
++    }
++#endif
++
++    return 0;
++}
++
++
++/*
++ * DarwinModeSystemKeymapSeed
++ *  Changes to NXKeyMapping are not tracked.
++ */
++unsigned int
++DarwinModeSystemKeymapSeed(void)
++{
++    return 0;
++}
++
++
++/*
++ * DarwinModeReadSystemKeymap
++ *  IOKit has no alternative to NXKeyMapping API.
++ */
++Bool DarwinModeReadSystemKeymap(
++    darwinKeyboardInfo *info)
++{
++    return FALSE;
++}
