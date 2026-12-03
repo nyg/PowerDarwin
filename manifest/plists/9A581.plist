@@ -5085,6 +5085,7 @@
 					DiskArbitration,
 					IOGraphics,
 					IOHIDFamily,
+					IOKitUser,
 					Libc_headers,
 					Libinfo,
 					Libm,
@@ -5098,6 +5099,8 @@
 					xnu,
 				);
 				lib = (
+					CF,
+					IOKitUser,
 					Libsystem,
 					X11server,
 					configd,
