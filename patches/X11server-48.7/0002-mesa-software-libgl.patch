@@ -1,0 +1,36 @@
+PowerDarwin D136, 2026-12-03: changes to X11server 48.7, under the licence of the files changed.
+--- a/build
++++ b/build
+@@ -113,11 +113,13 @@
+     sys_print("ln -s libGL.1.dylib $ENV{DSTROOT}$prefix/lib/libGL.1.2.dylib");
+     sys_print("chown -R root:wheel $ENV{DSTROOT}$prefix/lib");
+ 
+-    chdir("$ENV{OBJROOT}/libGL");
+-    sys_print("make INCLUDES='-I. -I.. -I../.. -I$ENV{DSTROOT}/usr/X11/include -I$ENV{OBJROOT}/libGL/mesa -I$ENV{OBJROOT}/libGL/glx -I/usr/X11/include -I/usr/X11/include/X11 -F/System/Library/Frameworks/ApplicationServices.framework/Frameworks' -j".`sysctl -n hw.activecpu`);
++    chdir("$ENV{OBJROOT}/mesa/Mesa-7.0.4");
++    sys_print("make");
+ #    sys_print("cp $ENV{DSTROOT}$prefix/lib/libGL.1.2.dylib $ENV{DSTROOT}$prefix/lib/libGL.1.2.dylib-x86-dri");
+-    sys_print("cp GL/libGL.1.2.dylib $ENV{DSTROOT}$prefix/lib");
+-    sys_print("cp mesa/OSmesa/libOSMesa.4.dylib $ENV{DSTROOT}$prefix/lib/");
++    sys_print("cp lib/libGL.1.5.dylib $ENV{DSTROOT}$prefix/lib/libGL.1.dylib");
++    sys_print("cp lib/libOSMesa.6.5.dylib $ENV{DSTROOT}$prefix/lib/libOSMesa.4.dylib");
++    sys_print("/usr/bin/install_name_tool -id $prefix/lib/libGL.1.dylib $ENV{DSTROOT}$prefix/lib/libGL.1.dylib");
++    sys_print("/usr/bin/install_name_tool -id $prefix/lib/libOSMesa.4.dylib -change libGL.1.dylib $prefix/lib/libGL.1.dylib $ENV{DSTROOT}$prefix/lib/libOSMesa.4.dylib");
+     sys_print("ln -s libOSMesa.4.dylib $ENV{DSTROOT}$prefix/lib/libOSMesa.4.0.dylib");
+     sys_print("ln -s libOSMesa.4.dylib $ENV{DSTROOT}$prefix/lib/libOSMesa.dylib");
+ 
+--- /dev/null
++++ b/mesa/Mesa-7.0.4/configs/current
+@@ -0,0 +1,12 @@
++# Configuration for Darwin / MacOS X, making dynamic libs with the xlib driver
++
++include $(TOP)/configs/darwin
++
++DEFINES = -D_DARWIN_C_SOURCE -D_POSIX_SOURCE -D_POSIX_C_SOURCE=199309L \
++	  -D_SVID_SOURCE -D_BSD_SOURCE -D_GNU_SOURCE \
++	  -DPTHREADS
++
++LDFLAGS = -headerpad_max_install_names
++
++SRC_DIRS = mesa
++DRIVER_DIRS = x11 osmesa

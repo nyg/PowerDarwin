@@ -1,0 +1,45 @@
+PowerDarwin D135, 2026-12-03: changes to X11server 48.7, under the licence of the files changed.
+--- a/build
++++ b/build
+@@ -125,22 +125,6 @@
+     $ENV{OBJCFLAGS}="$ENV{CFLAGS}";
+     $ENV{LDFLAGS}="-L$ENV{DSTROOT}$prefix/lib -L$prefix/lib -pipe $arch_flags_32";
+ 
+-    chdir("$ENV{OBJROOT}/Xquartz/xorg-server-1.4.2-apple33");
+-    print "Building Xquartz\n";
+-
+-    $conf_flags="--with-mesa-source=$ENV{OBJROOT}/mesa/Mesa-7.0.4 --enable-debug --disable-dependency-tracking --disable-nls --with-fontdir=/usr/X11/lib/X11/fonts --with-default-font-path='$ENV{FONTPATH}' --prefix=$prefix --mandir=$prefix/man ";
+-    sys_print( "autoreconf -fvi");
+-    sys_print( "./configure $conf_flags");
+-    print "building\n";
+-    sys_print("make -j".`sysctl -n hw.activecpu`);
+-    sys_print("make install");
+-
+-    chdir("$ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/Resources");
+-    foreach $locale_dir (glob('*.lproj')) {
+-#        next if $locale_dir =~ /English.lproj/;
+-        sys_print("rm -rf ./$locale_dir");
+-    }
+-
+     chdir("$ENV{OBJROOT}/kdrive/xorg-server-1.4.2-apple33");
+     print "Building Xephyr, and Xfake\n";
+ 
+@@ -167,17 +151,7 @@
+     sys_print("ditto xinitrc.d $ENV{DSTROOT}$prefix/lib/X11/xinit/xinitrc.d");
+     sys_print("chown -R root:wheel $ENV{DSTROOT}$prefix/lib/X11/xinit");
+     sys_print("chmod 755 $ENV{DSTROOT}$prefix/lib/X11/xinit/xinitrc.d/*");
+-    sys_print("ditto $ENV{OBJROOT}/English.lproj $ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/Resources/English.lproj");
+-    sys_print("cp $ENV{OBJROOT}/X11.icns $ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/Resources");
+-
+-    # Adjust our bundle version
+-    sys_print("mv $ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/Info.plist $ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/Info.plist.orig");
+-    sys_print("sed s:2.3.2:2.1.6: $ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/Info.plist.orig > $ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/Info.plist");
+-    sys_print("rm $ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/Info.plist.orig");
+-
+-# move X11.app into place
+-    lipo64("$ENV{DSTROOT}/Applications/Utilities/X11.app/Contents/MacOS/X11");
+-    sys_print_nodie("ln -s Xquartz $ENV{DSTROOT}/usr/X11/bin/X");
++    sys_print("rm $ENV{DSTROOT}$prefix/lib/X11/xinit/xinitrc.d/99-quartz-wm.sh");
+     make_dsyms();
+ }
+ 
