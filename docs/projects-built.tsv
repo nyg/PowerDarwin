@@ -190,3 +190,6 @@ OpenFWOHCI	1.0
 OpenRadeonPM	1.0
 OpenBCM43	1.0
 openfwwf	5.2
+X11proto	15.5
+X11misc	6
+X11libs	17.6

@@ -276,6 +276,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`fixincludes`**: the step of gcc's build that copies the system's headers into gcc's own folder, repairing what it needs to. See [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md).
 
+**fontconfig**: the library that finds fonts by name and properties for X programs, with its tools `fc-list`, `fc-match` and `fc-cache`. X11proto builds it. See [X11](../system/x11.md).
+
 **Forth**: Open Firmware's stack-based language, in which its prompt, its scripts and the FCode drivers of expansion cards are written. See [the boot chain](../background/boot-chain.md).
 
 **four-character code**: a 32-bit number written as four characters, such as the file type `tbxi`. Its bytes read differently in each byte order. See [Hardware and boot basics](../background/hardware-basics.md).
@@ -283,6 +285,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **four-way handshake**: the four messages with which a Wi-Fi station and an access point prove that both hold the pre-shared key and derive the session's keys from it. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
 
 **framework**: a bundle in `/System/Library/Frameworks` holding a library with its headers and resources. See [What Darwin is](../background/what-darwin-is.md).
+
+**FreeType**: the library that reads font files, TrueType, Type 1, PCF and others, and draws their glyphs. X11proto builds it. See [X11](../system/x11.md).
 
 **gcc_select, gnumake**: the project that makes `cc`, `gcc`, `c++` and the other links to the default compiler, gcc 4.0, and the project of GNU Make 3.81, `make`. See [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md).
 
@@ -522,6 +526,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **PID loop**: a controller that sets its output from the error between a reading and a target, the error's sum over time and its rate of change. Apple's fan control runs one per sensor. See [OpenSMU](../synthesis/opensmu.md).
 
+**pkg-config**: the tool that tells a build which compiler and linker flags a library needs, from the `.pc` file the library installs. X11proto builds it. See [X11](../system/x11.md).
+
 **`platform-do-` property**: a device-tree property that describes a platform function as a short program of commands, such as writing a register, a GPIO line or an I²C transfer, with flags for when it runs. See [OpenSMU](../synthesis/opensmu.md).
 
 **platform driver**: the kext that matches the root of the device tree and knows one family of boards: AppleMacRISC2PE for G4 Macs, AppleMacRISC4PE for G5 Macs. See [PowerPC Macs](../background/powerpc-macs.md).
@@ -708,10 +714,16 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **work loop**: the thread on which an IOKit driver handles its interrupts and requests. See [Hardware and boot basics](../background/hardware-basics.md).
 
+**X server, X client**: the program that owns a screen, a keyboard and a mouse in the X Window System, and the programs that draw windows on it through the X protocol, on the same machine or over a network. See [X11](../system/x11.md).
+
+**X Window System, X11**: the graphical system of most Unix systems, which Leopard installs in `/usr/X11` from six projects of its build list. See [X11](../system/x11.md).
+
 **XCOFF**: the program format that Open Firmware loads and runs, which BootX is built in. See [the boot chain](../background/boot-chain.md).
 
 **`/XCD/SY`, `/XCD/loper`**: where darwinbuild puts its copy of Xcode in the BuildRoot, `/System` and `/Developer` renamed to paths of the same length. See [darwinbuild and the build machine](../method/darwinbuild.md).
 
 **Xcode 3.1.4**: Apple's developer tools for Leopard, closed, needed on the build machine for `xcodebuild`. See [darwinbuild and the build machine](../method/darwinbuild.md).
+
+**Xlib, xcb**: the C libraries through which X clients speak the X protocol: Xlib, `libX11`, and xcb, `libxcb`, a smaller binding of the same protocol. See [X11](../system/x11.md).
 
 **xnu**: Darwin's kernel: Mach, a BSD layer and IOKit. See [What Darwin is](../background/what-darwin-is.md).

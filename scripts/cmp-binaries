@@ -5,7 +5,8 @@ usage="usage: cmp-binaries <build folder> <Leopard root> <project>...
 
 Run on the build machine. For each project, compares every Mach-O file of its
 latest Root in <build folder>/Roots with Leopard's file at the same path under
-<Leopard root> (/ for the running system): architectures, and the ppc slice's
+<Leopard root> (/ for the running system, or a folder where Apple's Roots of
+the projects are unpacked): architectures, and the ppc slice's
 imports, exports and section sizes. Differing symbol lists are shown in part."
 
 [[ $# -ge 3 ]] || { echo "$usage" >&2; exit 1; }
@@ -13,7 +14,7 @@ roots=$1/Roots
 leopard=${2%/}
 shift 2
 [[ -d $roots ]] || { echo "no Roots folder at $roots" >&2; exit 1; }
-[[ -d $leopard/System ]] || { echo "no Leopard system at ${leopard:-/}" >&2; exit 1; }
+[[ -d $leopard/System || -d $leopard/usr ]] || { echo "no Leopard system or Roots at ${leopard:-/}" >&2; exit 1; }
 
 latest() { ls -d "$roots/$1/$1"-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1 || true; }
 
