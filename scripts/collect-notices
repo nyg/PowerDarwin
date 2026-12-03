@@ -34,7 +34,7 @@ sub squeeze {
 my $apsl_text = read_file($apsl);
 defined $apsl_text or die "cannot read $apsl\n";
 my $apsl_key = squeeze($apsl_text);
-my $licence_name = qr/^(?:COPYING|COPYRIGHT|LICEN[CS]E|APPLE_LICENSE|APSL|Artistic|FTL|NOTICE|README\.LICEN[CS]E)(?:[._-].*)?$|\.LICEN[CS]E$/i;
+my $licence_name = qr/^(?:COPYING|COPYRIGHT|LICEN[CS]E|APPLE_LICENSE|APSL|Artistic|bitstreamvera|FTL|NOTICE|README\.LICEN[CS]E)(?:[._-].*)?$|\.LICEN[CS]E$/i;
 my $code_name = qr/\.(?:c|h|cc|cp|cpp|cxx|c\+\+|hh|hpp|hxx|m|mm|s|y|l)$/i;
 my $copyleft = qr/Apple Public Source License|GNU (?:Library |Lesser )?General Public License/i;
 my $terms = qr/licen[cs]|permission|redistribut/i;
