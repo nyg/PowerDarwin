@@ -34,7 +34,7 @@ sub squeeze {
 my $apsl_text = read_file($apsl);
 defined $apsl_text or die "cannot read $apsl\n";
 my $apsl_key = squeeze($apsl_text);
-my $licence_name = qr/^(?:COPYING|COPYRIGHT|LICEN[CS]E|APPLE_LICENSE|APSL|Artistic|NOTICE|README\.LICEN[CS]E)(?:[._-].*)?$|\.LICEN[CS]E$/i;
+my $licence_name = qr/^(?:COPYING|COPYRIGHT|LICEN[CS]E|APPLE_LICENSE|APSL|Artistic|FTL|NOTICE|README\.LICEN[CS]E)(?:[._-].*)?$|\.LICEN[CS]E$/i;
 my $code_name = qr/\.(?:c|h|cc|cp|cpp|cxx|c\+\+|hh|hpp|hxx|m|mm|s|y|l)$/i;
 my $copyleft = qr/Apple Public Source License|GNU (?:Library |Lesser )?General Public License/i;
 my $terms = qr/licen[cs]|permission|redistribut/i;
@@ -50,13 +50,18 @@ find({ no_chdir => 1, wanted => sub {
 
 sub relative { my ($path) = @_; $path =~ s{^\Q$source\E/?}{}; return $path; }
 
-my (%licence_seen, @licences);
+my (%licence_paths, @licence_order, %licence_text);
 for my $path (sort @licence_files) {
    my $text = read_file($path);
    next unless defined $text && $text =~ /\S/;
-   my $key = squeeze($text);
-   next if $key eq $apsl_key || $licence_seen{md5_hex($key)}++;
-   push @licences, [relative($path), $text];
+   my $squeezed = squeeze($text);
+   next if $squeezed eq $apsl_key;
+   my $key = md5_hex($squeezed);
+   unless ($licence_paths{$key}) {
+      push @licence_order, $key;
+      $licence_text{$key} = $text;
+   }
+   push @{$licence_paths{$key}}, relative($path);
 }
 
 sub comment_blocks {
@@ -114,10 +119,11 @@ my $project = $source;
 $project =~ s{/+$}{};
 $project =~ s{.*/}{};
 print $out "$project\n\n";
-print $out "Licence files in its source, but the APSL 2.0, which is in ../licenses/APSL-2.0.txt: ", (@licences ? scalar(@licences) : "none"), "\n";
-for my $licence (@licences) {
-   print $out "\n==== $licence->[0]\n\n$licence->[1]";
-   print $out "\n" unless $licence->[1] =~ /\n$/;
+print $out "Licence files in its source, but the APSL 2.0, which is in ../licenses/APSL-2.0.txt: ", (@licence_order ? scalar(@licence_order) : "none"), "\n";
+for my $key (@licence_order) {
+   my $text = $licence_text{$key};
+   print $out "\n==== ", join(', ', @{$licence_paths{$key}}), "\n\n$text";
+   print $out "\n" unless $text =~ /\n$/;
 }
 print $out "\nNotices with licence terms in its source files, but those under the APSL or a GNU licence: ", (@notice_order ? scalar(@notice_order) : "none"), "\n";
 for my $key (@notice_order) {

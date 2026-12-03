@@ -259,7 +259,7 @@ flowchart LR
 
 ## The build order
 
-[manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order) lists every build of an image, in order, 304 steps, one per line, and the sources to stage that no build names:
+[manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order) lists every build of an image, in order, 307 steps, one per line, and the sources to stage that no build names:
 
 - `build <arguments>`: one darwinbuild run, with darwinbuild's own arguments, such as `build -target=embedded launchd` ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)) or `build IOATABlockStorage 130.3.1` ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40)).
 - `build -loadonly <project>`: a darwinbuild run that only installs the project's build dependencies into the BuildRoot, and builds nothing (below).
@@ -279,6 +279,7 @@ The order follows darwinbuild's logs of the project's builds. darwinbuild keeps 
 - The commands from gnudiff, patch_cmds, groff and man to rsync, zip, screen and nano follow them, for the same reason. gnudiff leads them, as patch_cmds, groff, bind9, rsync, screen and nano list it among their build dependencies, and libtelnet comes just before remote_cmds: `telnet` links its static library, and built from source it takes the place of Apple's archived Root, whose code would otherwise go into our `telnet` (rule 5). `man`'s `configure` writes into `/etc/man.conf` the paths of the formatters, the pager and the compressors it finds in the BuildRoot, which at that point holds groff, less, gzip and bzip2, so the file is the same as Leopard's.
 - OpenDirectory follows: `prepare D126`, CFOpenDirectory, OpenDirectory, then system_cmds and pam_modules a second time, and bootp, whose `bootpd` needs OpenDirectory; at bootp's earlier place in the order, `darwinbuild -loadonly bootp` installs its dependencies, for the builds that follow it. CFOpenDirectory needs DirectoryService, built late, while most projects need system_cmds, so system_cmds' earlier build leaves out `passwd` and `chpass`, and pam_modules' earlier build `pam_securityserver`, and their later builds, the ones on the image, have them ([D42](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d42), [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44)). OpenDirectory's entry does not name CFOpenDirectory, which it links, but darwinbuild installs the libraries of each build dependency too, and system_cmds, one of OpenDirectory's, lists CFOpenDirectory among its libraries.
 - OpenBCM43, the Wi-Fi driver, and its firmware come last ([D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130)): no build needs either, and the firmware is assembled with the order's `gcc`.
+- X11's headers, build tools and libraries follow, X11proto first: X11misc and X11libs regenerate their `configure` scripts with X11proto's autoconf macros and find its packages through its `pkg-config` ([D133](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d133), [X11](../system/x11.md)).
 
 [scripts/build-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/build-image), run as root on the build machine from an unpacked kit, then does everything:
 
@@ -289,7 +290,7 @@ The order follows darwinbuild's logs of the project's builds. darwinbuild keeps 
 5. It runs each step of the order, each build through `run-darwinbuild` (above), writing its progress into `.build/build-image.progress`. The `firmware` step does not run darwinbuild: it runs `assemble-openfwwf` with the latest `gcc` Root, which builds the assembler and checks the three files it makes against `manifest/openfwwf.sha256`, and it puts them in a Root of their own, `Roots/openfwwf/openfwwf-5.2.root~1`. A failed build stops it, with the first errors of darwinbuild's log; so does a `prepare` step that says `waiting`, which here means a step placed before what it needs. Run again, it starts at the step that stopped it.
 6. It runs `make-test-image`, then `check-image`, which must list only the files `make-test-image` writes ([Making the image](making-the-image.md)).
 
-As a test, `build-image` ran on the iMac from a kit made from a fresh clone, in a build folder it made empty, when the order had 272 steps: it ran them all in one go, with no failure, in 9 hours 41 minutes, and the image, installed with `install-image`, started on the iMac. The order has 304 steps, and no run from an empty folder has gone through all of them.
+As a test, `build-image` ran on the iMac from a kit made from a fresh clone, in a build folder it made empty, when the order had 272 steps: it ran them all in one go, with no failure, in 9 hours 41 minutes, and the image, installed with `install-image`, started on the iMac. The order has 307 steps, and no run from an empty folder has gone through all of them.
 
 ## Andrew-R's patch
 

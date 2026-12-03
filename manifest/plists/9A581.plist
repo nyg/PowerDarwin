@@ -4977,8 +4977,19 @@
 			version = 5;
 		};
 		X11libs = {
-			environment = {
-				RC_ARCHS = "ppc ppc64";
+			dependencies = {
+				build = (
+					X11proto,
+					autoconf,
+					automake,
+					expat,
+					glibtool,
+					gm4,
+					libiconv,
+					libxml2,
+					libxslt,
+					zlib,
+				);
 			};
 			version = 16;
 		};
@@ -4987,6 +4998,7 @@
 				build = (
 					Libm,
 					Libsystem,
+					X11proto,
 					autoconf,
 					automake,
 					bash,
@@ -5025,8 +5037,13 @@
 			version = 6;
 		};
 		X11proto = {
-			environment = {
-				RC_ARCHS = "ppc ppc64";
+			dependencies = {
+				build = (
+					expat,
+					libiconv,
+					python,
+					zlib,
+				);
 			};
 			version = 14;
 		};

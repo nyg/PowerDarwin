@@ -38,6 +38,7 @@
 - [Everyday commands](system/commands.md)
 - [Compilers, Perl, Python and Ruby](system/compilers-and-languages.md)
 - [Samba](system/samba.md)
+- [X11](system/x11.md)
 
 # Limits
 
