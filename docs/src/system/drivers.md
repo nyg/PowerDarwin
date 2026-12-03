@@ -48,7 +48,7 @@ Apple's `IOATAFamily.kext` carries three other drivers inside it as plug-ins, IO
 
 The iMac needs drivers QEMU never loads: AppleK2SATARoot and AppleK2SATA for its SATA controller, AppleMacRISC4PE for the G5 platform, AppleFlashNVRAM, AppleI2C and IOGraphics.
 
-IOGraphics stays out of the driver cache, as it does from Leopard's: its `OSBundleRequired` is `Safe Boot`, which `kextcache -l` leaves out, and a single-user shell keeps the firmware's framebuffer, the plain screen memory Open Firmware sets up, which the console writes into ([the boot chain](../background/boot-chain.md#which-kexts-bootx-loads)).
+IOGraphics stays out of the driver cache, as it does from Leopard's: its `OSBundleRequired` is `Safe Boot`, which `kextcache -l` leaves out, and a single-user shell keeps the firmware's framebuffer, the plain screen memory Open Firmware sets up, which the console writes into ([the boot chain](../background/boot-chain.md#which-kexts-bootx-loads)). In a multi-user boot, IOGraphics' IONDRVSupport runs the display driver that the GPU's firmware brings along, an NDRV, which sets the screen up and lets the kernel draw the console into the GPU's memory ([Heat](heat.md#the-gpu-and-its-screen)).
 
 ## The platform driver
 
@@ -90,7 +90,7 @@ On an image with no window server, nothing ever counts as activity. The timer lo
 
 ## How it is built
 
-darwinbuild builds each driver from its project, in the versions of Leopard's 9L30 build list ([Sources and Roots](../method/sources-and-roots.md)): among them AppleMacRISC4PE 204.0.9, IOUSBFamily 349.4.3, IOHIDFamily 258.14 and IOGraphics 305.14. IOATABlockStorage is the exception, Panther's 130.3.1 ([D40](#panthers-disk-driver-for-leopard-d40)). [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md) maps the drivers an iMac G5 loads to 9L30 projects.
+darwinbuild builds each driver from its project, in the versions of Leopard's 9L30 build list ([Sources and Roots](../method/sources-and-roots.md)): among them AppleMacRISC4PE 204.0.9, IOUSBFamily 349.4.3, IOHIDFamily 258.14 and IOGraphics 305.14. IOATABlockStorage is an exception, Panther's 130.3.1 ([D40](#panthers-disk-driver-for-leopard-d40)), and so is the SCSI family, Panther's 139.0.2 ([Disks, CDs and file systems](disks.md)). [hardware/powermac12-1.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/powermac12-1.md) maps the drivers an iMac G5 loads to 9L30 projects.
 
 Three of them need another project built before them, for its headers: AppleGPIO needs IOI2CFamily ([D29](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d29)), IOHIDFamily needs PowerManagement ([D31](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d31)), and IOGraphics needs AppleI2C ([D38](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d38)). IOATABlockStorage's own headers are built before the kext ([D40](#panthers-disk-driver-for-leopard-d40)).
 
@@ -183,15 +183,15 @@ In a boot with Leopard's IOATABlockStorage still on the image, our AppleKauaiATA
 
 On the iMac, an image without D116, installed with `install-image` and left at its `login:` prompt for an hour and a half, then took no keys. Over SSH, every daemon was running, and the keyboard's drivers were all attached: `USB Keyboard`, IOUSBHIDDriver, IOHIDEventDriver, IOHIDKeyboard and IOHIDSystem. A line written to `/dev/console` appeared on the screen, and characters pushed into the console's input with the `TIOCSTI` ioctl reached getty, which ran `login -p1 root`. The wrangler was at `CurrentPowerState=0`. Setting the dimming time to 0 through `IOPMSetAggressiveness`, which makes the wrangler raise itself to state 4, brought the keys back at once.
 
-IOGraphics was built with D116's patch, and `make-test-image` and `install-image` put it on the iMac. Left alone after boot, with no key pressed, the wrangler was at `CurrentPowerState=4` after 19 minutes and again after 45, where without the patch it would have been at 3 and then at 1, and `system.log` held only the two lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)).
+IOGraphics was built with D116's patch, and `make-test-image` and `install-image` put it on the iMac. Left alone after boot, with no key pressed, the wrangler was at `CurrentPowerState=4` after 19 minutes and again after 45, where without the patch it would have been at 3 and then at 1, and `system.log` held only the lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)).
 
 ## What is missing
 
-- No graphics driver at boot: the console stays on the firmware's framebuffer.
+- No driver for the GPU itself: the screen comes from the firmware's display driver, with no acceleration ([Heat](heat.md#the-gpu-and-its-screen)).
 - AppleMacRISC4PE lacks the parts that the published source leaves out; on the iMac, panic logs lack the model name.
 - IOATABlockStorage is Panther's, a smaller driver than Leopard's 2.0.6, and its notice stays in every boot log ([launchd, startup and the system log](startup.md)).
 - IOKit has no HID event system ([D22](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d22)), and IOHIDFamily no `hidd` ([D32](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d32)).
-- In QEMU, a CD on the root disk's bus lost the root disk, which was not investigated ([Disks, CDs and file systems](disks.md)).
+- In QEMU, a CD on the root disk's bus lost the root disk, which was not investigated ([Disks, CDs and file systems](disks.md#what-is-missing)).
 
 ## Where to look
 

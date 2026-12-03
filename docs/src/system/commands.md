@@ -10,7 +10,7 @@
 
 ## What works
 
-The image holds the shell and the everyday commands of a Unix system, each built from Apple's source of Leopard 9L30: bash as `/bin/sh`, the BSD file and process tools, `grep`, `less`, Vim, `awk`, `diff` and `patch`, `tar`, `gzip`, `bzip2` and `zip`, `man` with groff, `screen`, `nano`, `cron`, `rsync`, `nc`, `telnet`, `curl`, BIND's `dig` and `host`, and `sw_vers`. syslogd writes `/var/log/system.log`, and ntpd keeps the clock right.
+The image holds the shell and the everyday commands of a Unix system, each built from Apple's source of Leopard 9L30 but for `sw_vers`, which comes from Darwin 8.0's DarwinTools ([below](#sw_vers-from-darwin-8-d121)): bash as `/bin/sh`, the BSD file and process tools, `grep`, `less`, Vim, `awk`, `diff` and `patch`, `tar`, `gzip`, `bzip2` and `zip`, `man` with groff, `screen`, `nano`, `cron`, `rsync`, `nc`, `telnet`, `curl`, BIND's `dig` and `host`, and `sw_vers`. syslogd writes `/var/log/system.log`, and ntpd keeps the clock right.
 
 In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), each command tested did a real task, with the same result on both machines. Compared with Leopard's binaries, most have the same instructions and strings, and each difference has a known cause. `curl` speaks HTTPS only to servers that still accept TLS 1.0 and SHA-1 certificates, as Leopard's own `curl` does.
 
@@ -24,7 +24,7 @@ darwinbuild builds each project on the build machine, inside a BuildRoot filled 
 
 ### The shell and the base tools
 
-bash 76.2, bash 3.2 with Apple's changes, is `/bin/sh`. It links the shell's libraries: libiconv, bsm, libutil, libedit, libgcc and ncurses. file_cmds, shell_cmds and bootstrap_cmds are small command projects, and diskdev_cmds holds the disk tools. adv_cmds 119 installs `ps` and other BSD tools. system_cmds and text_cmds come with the console login ([Logins, accounts and passwords](accounts.md)); system_cmds is built without `arch` ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43), below).
+bash 76.2, bash 3.2 with Apple's changes, is `/bin/sh`. It links libSystem and three libraries of its own: libgcc, libiconv and ncurses. file_cmds and shell_cmds are small command projects, and diskdev_cmds holds the disk tools. adv_cmds 119 installs `ps` and other BSD tools. system_cmds and text_cmds come with the console login ([Logins, accounts and passwords](accounts.md)); system_cmds is built without `arch` ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43), below).
 
 ### Text and files
 
@@ -118,7 +118,7 @@ Two dependencies force an order among the shell's projects: the OpenSSL Root goe
 
 grep, adv_cmds, less, vim, syslog and ntp each built at the first attempt, from Apple's source as published, in between 26 seconds (syslog) and 5 minutes 35 seconds (vim), with no deviation to build; ntp's `ntpd-wrapper` has one for the boot, D83.
 
-The other commands come at the end of the build order: no earlier build needs them ([darwinbuild and the build machine](../method/darwinbuild.md#the-build-order)). None needs a closed part.
+The other commands come at the end of the build order: no earlier build needs them ([darwinbuild and the build machine](../method/darwinbuild.md#the-build-order)). None needs a closed part, but for gnutar's call into the quarantine library, which a stub answers ([below](#tar-and-the-quarantine-library-d122)).
 
 - awk 11, gnutar 442.0.1, gnuzip 25, file 23, lsof 33, top 39 and curl 42. Six built at the first try, in 5 seconds for top to 6 minutes for curl, which its entry builds for `ppc` and `ppc64`; gnutar needs D122 to link (below).
 - gnudiff 14, patch_cmds 11, man 12 with groff 31, netcat 7, rsync 35.2, zip 9, screen 12, nano 4, cron 30, bind9 26.1.5 and remote_cmds 13.0.2. Each built at the first try, with no deviation, in less than a minute for most and 5 minutes for bind9, the longest.
@@ -222,8 +222,8 @@ Two images were tested this way: one with awk, tar, gzip, file, lsof, top and cu
 - `awk` summed a column, counted the regular files of `/usr/bin` and their bytes, and found the account with user ID 0 in `/etc/passwd`;
 - `diff -u` made a patch that `patch` applied, after which `cmp` found the two files the same; `diff -r`, `diff3` and `sdiff` compared folders and files;
 - `nano` wrote a file of two lines;
-- `file` named Mach-O executables, the two architectures of libSystem one by one, the kernel, text, a shell script, the two archives, and its own big-endian `magic.mgc`. `file -i` prints `regular file`, as on Leopard, whose POSIX patch gives `-i` that meaning; `-I` prints MIME types;
 - `tar` made, listed and extracted an archive of a folder holding a symbolic link, plain and with `-z`, and every file kept its MD5;
+- `file` named Mach-O executables, the two architectures of libSystem one by one, the kernel, text, a shell script, the two archives, and its own big-endian `magic.mgc`. `file -i` prints `regular file`, as on Leopard, whose POSIX patch gives `-i` that meaning; `-I` prints MIME types;
 - `gzip -9` and `gunzip` gave back the same MD5, and so did `gzip -c` piped into `zcat`;
 - `bzip2 -9`, `bunzip2` and `bzcat` gave back the same bytes;
 - `zip -r` packed a folder holding a symbolic link, `zip -T` tested the archive, and `unzip` gave back the same tree; `unzip` also unpacked an archive made by the current Mac's `zip`, with the same MD5s and the link kept;
@@ -238,7 +238,7 @@ Two images were tested this way: one with awk, tar, gzip, file, lsof, top and cu
 - `telnet` fetched the same file and showed sshd's banner on port 22, and a line that `logger` wrote appeared in `/var/log/system.log`;
 - `host`, `dig` and `nslookup` resolved names, in QEMU through QEMU's DNS server, and `dnssec-signzone` wrote a DS record whose SHA-1 and SHA-256 digests were those that Python computes.
 
-Nothing from the commands appeared in the system log: on the iMac with either image, and in QEMU with the release image. With the image of the seven tools, the iMac's log held only the two lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)), sshd answered 87 seconds after the restart, and our `bless` then made Leopard the startup disk again.
+Nothing from the commands appeared in the system log: on the iMac with either image, and in QEMU with the release image. With the image of the seven tools, the iMac's log held only the lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)), sshd answered 87 seconds after the restart, and our `bless` then made Leopard the startup disk again.
 
 ### `sw_vers`
 

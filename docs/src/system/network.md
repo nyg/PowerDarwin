@@ -74,7 +74,7 @@ sshd needs DirectoryService. Without it, SSH logins fail: sshd's unprivileged ch
 ## How it is built
 
 - IONetworkingFamily 47.3 and AppleGMACEthernet 159.3.1: each exports and imports the same symbols as Apple's 10.5.8 kext.
-- configd 212.2: SystemConfiguration.framework, for all four architectures, its `ppc` slice exporting the same 667 symbols as Apple's 10.5.8 binary; then IOSerialFamily, whose headers SystemConfiguration includes, and configd's plug-ins and programs: seven plug-in bundles, and `configd`, `scutil` and `scselect`, which import the same 467, 400 and 41 symbols as Apple's 10.5.8 binaries.
+- configd 212.2: SystemConfiguration.framework, for `ppc` and `ppc64` ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)), its `ppc` slice exporting the same 667 symbols as Apple's 10.5.8 binary; then IOSerialFamily, whose headers SystemConfiguration includes, and configd's plug-ins and programs: seven plug-in bundles, and `configd`, `scutil` and `scselect`, which import the same 467, 400 and 41 symbols as Apple's 10.5.8 binaries.
 - notify 16: `notifyd`, which imports the same symbols as Apple's 10.5.8 binary, `notifyutil`, and a launchd job identical to Apple's.
 - network_cmds (`ifconfig`, `ping`, `netstat`, `route` and 20 more, each importing exactly what Apple's does), OpenSSL 0.9.7, ipsec's `libipsec`, libresolv and tcp_wrappers.
 - bootp 170.1: `IPConfiguration.bundle`, `ipconfig` and the BSDP client, which looks for NetBoot servers, and `bootpd`, the DHCP and NetBoot server. `bootpd` links OpenDirectory, so bootp is built after it ([Logins, accounts and passwords](accounts.md); [D66](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d66), a dropped row, is in [Kinds of deviation](../synthesis/kinds-of-deviation.md)).
@@ -84,6 +84,7 @@ DirectoryService and the projects under it, which sshd needs, are in [Logins, ac
 
 ## What differs from Apple's
 
+- [D48](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d48): configd gets build dependencies on CF, IOKitUser and Security, whose headers and frameworks it uses and which the build list does not name.
 - [D58](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d58): configd_plugins 91 was never published; the plug-ins are built from configd-212.2's `Plugins/`, whose bundles carry version 1.9.2, like Apple's 10.5.8 ones.
 - [D59](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d59): IPMonitor includes a header of constants from samba, which samba installs only in its full build, so it is copied into the build environment.
 - [D60](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d60): IOSerialFamily's headers are copied from its source, since its header build installs none, and IOSerialFamily becomes a dependency of configd.
@@ -95,7 +96,7 @@ DirectoryService and the projects under it, which sshd needs, are in [Logins, ac
 
 ### configd and notifyd
 
-On an image with CF, Security, configd's framework and DiskArbitration, but without configd and notifyd, kextd started and stayed up, printing `0 cached, 74 uncached personalities to catalog` and `writing kernel link data to /var/run/mach.sym`, while diskarbitrationd started on demand and exited with status 70, `EX_SOFTWARE`. The iMac showed the same. With notifyd and configd with its plug-ins, `launchctl list` showed notifyd, kextd, diskarbitrationd and configd running; `scutil --dns` got its answer from configd, `notifyutil -g com.apple.system.timezone` from notifyd, and diskarbitrationd stayed up. On `reboot`, configd logged each plug-in's shutdown and `server shutdown complete`.
+In QEMU's `mac99`, on an image with CF, Security, configd's framework and DiskArbitration, but without configd and notifyd, kextd started and stayed up, printing `0 cached, 74 uncached personalities to catalog` and `writing kernel link data to /var/run/mach.sym`, while diskarbitrationd started on demand and exited with status 70, `EX_SOFTWARE`. A boot of the same image on the iMac showed the same. In QEMU again, with notifyd and configd with its plug-ins added, `launchctl list` showed notifyd, kextd, diskarbitrationd and configd running; `scutil --dns` got its answer from configd, `notifyutil -g com.apple.system.timezone` from notifyd, and diskarbitrationd stayed up. On `reboot`, configd logged each plug-in's shutdown and `server shutdown complete`.
 
 ### The network in QEMU
 
@@ -110,6 +111,14 @@ The same image was restored onto the iMac's `Darwin9` partition and started with
 From another Mac on the network, a current OpenSSH client logged in as root, without anyone touching the iMac's console, and ran `uname -a`, `netstat -rn`, whose default route went through the router, and `ping` to the router, in 0.3 ms, and to `www.apple.com`, whose name resolved through it. `launchctl list` showed configd, notifyd, kextd, diskarbitrationd, DirectoryService, getty and `com.openssh.sshd` running.
 
 These SSH logins ran on images without `pam_securityserver`. SSH logins through it, in QEMU and on the iMac, are proved in [Logins, accounts and passwords](accounts.md#how-it-is-proved).
+
+### sshd's account phase
+
+sshd's account phase is `pam_securityserver`, which refuses disabled accounts and the login shell `/usr/bin/false`. In QEMU, with root's shell set to `/usr/bin/false` by `chsh`, sshd refused root after its password, with `PAM: User account has expired for root`, while the console, whose account phase is `pam_permit`, took the password and the shell ended at once; with `/bin/sh` back, both logged in, before and after a restart. On the iMac, root's SSH logins passed the same account phase, before and after a restart.
+
+### bootpd
+
+In QEMU, `bootpd -d -D` with a `/etc/bootpd.plist` naming one subnet listened on UDP port 67 and logged `server starting`. launchd's job for it, `bootps.plist`, stays `Disabled`, as Apple installs it.
 
 ## What is missing
 

@@ -1,5 +1,5 @@
 # The first boots in QEMU
 
-Screenshots and a driver listing from the first boot tests in QEMU's `mac99`, on 19 November 2026 ([Step 1, part 1](../../docs/src/steps/step-1-kernel-and-userland.md) and [part 2](../../docs/src/steps/step-1-drivers-and-bootx.md)).
+Screenshots and a driver listing from the first boot tests in QEMU's `mac99`, of images that still held Leopard's BootX and drivers. The book's [Booting](../../docs/src/system/booting.md) and [Drivers](../../docs/src/system/drivers.md) describe the system as it is.
 
-`kextstat.txt` is what our `kextstat` printed in the third test: 16 entries built into our kernel and its `System.kext`, and 38 drivers, all Leopard's, ApplePMU and seatbelt among them. No image holds Leopard's drivers since the twelfth test.
+`kextstat.txt` is what our `kextstat` printed in one of them: 16 entries built into our kernel and its `System.kext`, and 38 drivers, all Leopard's, ApplePMU and seatbelt among them. The image holds none of Leopard's drivers.

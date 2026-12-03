@@ -17,6 +17,7 @@ ROW = re.compile(r'^\| (.+) \|$', re.M)
 ANCHOR = re.compile(r'<a id="d\d+"></a>')
 LINK = re.compile(r'\[([^\]]*)\]\([^)]*\)')
 SUMMARY_LENGTH = 110
+NAMED_WITH = {'AppleMediaBay': 'system/disks.md', 'IODVDStorageFamily': 'system/disks.md', 'configd_executables': 'system/network.md', 'libsecurity_': 'system/security.md'}
 COMMON_WORDS = {'architecture', 'file', 'files', 'less', 'man', 'notify', 'screen', 'top', 'zip'}
 
 
@@ -41,6 +42,8 @@ def chapters(repo):
       if path.startswith('reference/'):
          continue
       found.append({'label': title.split(':')[0], 'path': path, 'text': (src / path).read_text()})
+   for chapter in found:
+      chapter['prose'] = prose(chapter['text'])
    return found
 
 
@@ -69,7 +72,18 @@ def project_names(cell):
 def naming(name, version):
    word = rf'(?<![\w/.-])`?{re.escape(name)}`?'
    alone = rf'(?<![\w/.-])`{re.escape(name)}`' if name in COMMON_WORDS else word
-   return re.compile(rf'{word}[ -]{re.escape(version)}(?![\w.])|{alone}(?![\w.-])')
+   lower = rf'|(?<![\w/.-])`{re.escape(name.lower())}`' if name != name.lower() else ''
+   return re.compile(rf'(?:{word}[ -]{re.escape(version)}|{alone}{lower})(?![\w-])(?!\.\w)')
+
+
+def prose(text):
+   text = re.sub(r'(?ms)^```mermaid\n.*?^```', '', text)
+   return re.sub(r'\[[^\]]*\]\((?![a-z]+:)[^)]*\)', '', text)
+
+
+def chapters_of_family(name, book):
+   path = next((chapter for part, chapter in NAMED_WITH.items() if name == part or name.startswith(part) and part.endswith('_')), None)
+   return [c for c in book if c['path'] == path]
 
 
 def main():
@@ -103,11 +117,13 @@ def main():
 
    lines += ['', '## Projects built', '',
              f'Every project and version built, headers-only builds left out, as [docs/projects-built.tsv]({REPO_URL}/blob/master/docs/projects-built.tsv) lists them, '
-             'with the chapters of The system that name it.', '',
+             'with the chapters of The system that name it, or else the Method chapters that do.', '',
              '| Project | Version | Chapters | Deviations |', '|---|---|---|---|']
    for name, version in projects:
       pattern = naming(name, version)
-      mentioning = [c for c in system if pattern.search(c['text'])]
+      mentioning = ([c for c in system if pattern.search(c['prose'])]
+                    or [c for c in book if c['path'].startswith('method/') and pattern.search(c['prose'])]
+                    or chapters_of_family(name, book))
       ids = ', '.join(deviation_link(n) for n in by_project.get(name, [])) or '–'
       lines.append(f'| `{name}` | {version} | {chapter_links(mentioning)} | {ids} |')
 

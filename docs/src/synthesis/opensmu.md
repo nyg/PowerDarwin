@@ -439,12 +439,13 @@ That version held the fans within about 80 rpm of Leopard's idle targets, and tw
 
 ### The version this chapter describes
 
-The version this chapter describes, with Apple's pairs, the rubber band and the thermal-model check, was booted twice on the iMac. Both times OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU's firmware. About 10 and 12 minutes after boot, `ioreg` showed `Failsafe` false and every sensor below its zone: the CPU at 55.3 and 56.0 °C, the disk at 43.5, the GPU at 83.1, the optical drive at 41.5 and 42.0, and the north bridge at 82.8. The three fans ran at their lowest speeds, ODD 1,000, HDD 1,200 and CPU 1,200 rpm, read back within 2 rpm: the CPU fan does not follow the north bridge. Two `yes > /dev/null` for 2 minutes took the CPU to 60.7 °C, still below the 65 °C where its zone starts, so the CPU fan stayed at 1,200 rpm.
+The version this chapter describes, with Apple's pairs, the rubber band and the thermal-model check, was booted twice on the iMac, in an image without OpenRadeonPM. Both times OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU's firmware. About 10 and 12 minutes after boot, `ioreg` showed `Failsafe` false and every sensor below its zone: the CPU at 55.3 and 56.0 °C, the disk at 43.5, the GPU at 83.1, the optical drive at 41.5 and 42.0, and the north bridge at 82.8. The three fans ran at their lowest speeds, ODD 1,000, HDD 1,200 and CPU 1,200 rpm, read back within 2 rpm: the CPU fan does not follow the north bridge. Two `yes > /dev/null` for 2 minutes took the CPU to 60.7 °C, still below the 65 °C where its zone starts, so the CPU fan stayed at 1,200 rpm.
 
 Two parts had nothing to do in that test. The rubber band did not act, since the ODD fan's target never rose more than 500 rpm above the CPU fan's, and the CPU's zone did not start; it did in the tests of the version above, with the same bounds, when two `yes` took the processor to 68.7 °C.
 
 ## What is missing
 
+- No test has tripped the fail-safe: every sensor stayed readable and below its limit.
 - No PID loops: zones with bounds of its own, around Apple's targets.
 - No floor from the processor's power, which held Leopard's fans up under load ([Heat](../system/heat.md)). It would need the processor's current and voltage through the SMU's ADC, and the constants in SDB partition `0x21`.
 - No CPU loop of Apple's kind, whose gains and target come from the SMU and whose integral term works on the processor's power.

@@ -10,7 +10,7 @@
 
 ## What works
 
-In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), launchd brings the image up from its own files, to a `login:` prompt on the console: launchctl checks and mounts the root volume, runs the audit script with the `rc.common` and `hostconfig` it reads, and loads the jobs, getty's among them. launchctl gives the kernel its `kern.osversion`, `9L30`, from the `SystemVersion.plist` that `make-test-image` writes. kextd stays up, since DiskArbitration is on the image. A boot on the iMac leaves in `/var/log/system.log`, besides informational lines, only the lines of the table [below](#what-is-left-in-the-system-log), each traced to Apple's own files, a closed program the image lacks, or our sandbox stub. launchd runs no `/Library/StartupItems`.
+In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), launchd brings the image up from its own files, to a `login:` prompt on the console: launchctl checks and mounts the root volume, runs the audit script with the `rc.common` and `hostconfig` it reads, and loads the jobs, getty's among them. launchctl gives the kernel its `kern.osversion`, `9L30`, from the `SystemVersion.plist` that `make-test-image` writes. kextd stays up, since DiskArbitration is on the image. A boot on the iMac leaves in `/var/log/system.log`, besides informational lines, only lines that come from Apple's own files or code, from a closed program the image lacks, or from a stand-in for a closed or unpublished part ([below](#what-is-left-in-the-system-log)). launchd runs no `/Library/StartupItems`.
 
 ## How launchd brings the system up
 
@@ -33,7 +33,7 @@ Each job is a property list. In system_cmds 433.8, `com.apple.getty.plist`, labe
 <true/>
 ```
 
-`KeepAlive` makes launchd start getty again whenever it exits, so a new `login:` appears after each logout. `SessionCreate` asks launchd to give the job a new security session through Security.framework ([Security and login sessions](security.md)). Apple installs this job only on embedded systems; `make-test-image` installs it on the image from system_cmds' source. What getty and login then do is told in [the boot chain](../background/boot-chain.md#getty-and-login) and [Logins, accounts and passwords](accounts.md).
+`KeepAlive` makes launchd start getty again whenever it exits, so a new `login:` appears after each logout. `SessionCreate` asks launchd to give the job a new security session through Security.framework ([Security and login sessions](security.md)). Apple installs this job only on embedded systems; `make-test-image` installs it on the image from system_cmds' source, and adds `Program`, `/usr/libexec/first-boot`, which launchd then runs with getty's arguments. At the first boot, first-boot asks on the console for root's password, makes the SSH host keys and turns SSH on, then starts getty; at every later boot it starts getty at once ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124), [Making the image](../method/making-the-image.md#the-first-boot)). What getty and login then do is told in [the boot chain](../background/boot-chain.md#getty-and-login) and [Logins, accounts and passwords](accounts.md).
 
 ## Files that startup reads
 
@@ -71,7 +71,7 @@ On the iMac, after the third of three boots of one image, `/var/log/system.log` 
 
 The first boot after a restore adds BootCacheControl's two lines about the missing playlist and launchd's `(com.apple.aslmanager): Throttling respawn`, which Leopard also logs; the second adds BootCache's `hit rate below threshold` ([Booting](booting.md#bootcache)).
 
-[D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)'s time-out message goes through `logger`, which remote_cmds puts on the image.
+Two more kinds of line come from the same causes. Once the image has run for a few minutes, the Ethernet driver, our build of Apple's AppleGMACEthernet, logs `UniNEnet::restartReceiver` and `UniNEnet::restartReceiver - timeout on SoftwareReset` about once a minute, in QEMU and on the iMac ([The clock, restart and power-off](clock-and-power.md#in-qemu-without-and-with-openpmu)). Each console login logs `bootstrap_look_up(com.apple.ReportCrash) failure: Unknown service name (1102)`, since no job holds the name of ReportCrash ([Security and login sessions](security.md#how-it-is-proved)).
 
 ### How each line was traced
 
@@ -99,6 +99,8 @@ SystemStarter's target also installs the two files that `/etc/security/rc.audit`
 
 ### In QEMU
 
+In a multi-user boot, launchd ran `launchctl bootstrap -S System`, which checked the root volume with `fsck -p`, mounted it read-write and loaded the LaunchDaemons, and getty printed `Darwin/BSD (localhost) (console)` and `login:`.
+
 A multi-user boot test booted an image with `SystemVersion.plist`, `rc.common` and `hostconfig`, and without DirectoryService's installer job: launchctl's two `Bug:` lines and the `rc.common` and `Already loaded` messages were gone, and `sysctl kern.osversion` gave `9L30`. The startup goes on to getty, which prints `login:` on the console ([Logins, accounts and passwords](accounts.md#in-qemu)).
 
 ### On the iMac
@@ -109,12 +111,12 @@ With DiskArbitration on the image, kextd stayed up, on the iMac as in QEMU ([The
 
 ## What is missing
 
-- ReportCrash, which is closed: its two lines stay in the log.
+- ReportCrash, which is closed: its lines stay in the log.
 - `/Library/StartupItems`, which launchd does not run without SystemStarter ([D21](#no-systemstarter-d21)).
 
 ## Where to look
 
-- DEVIATIONS.md: [D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21); [D13](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d13), [D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40) and [D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83), behind lines of the log.
+- DEVIATIONS.md: [D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21); [D13](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d13) and [D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40), behind lines of the log; [D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124), for the getty job.
 - [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image): the getty job, `SystemVersion.plist`, `rc.common`, `hostconfig` and the installer job.
 - [replacements/sandbox/sandbox.c](https://github.com/nyg/PowerDarwin/blob/master/replacements/sandbox/sandbox.c).
 - In launchd-258.25: `launchd/src/launchctl.c` (`system_specific_bootstrap`, `do_potential_fsck`), `launchd/src/launchd_core_logic.c` (`Unknown key:`), `rc.common` and `hostconfig`.

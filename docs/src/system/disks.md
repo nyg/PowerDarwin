@@ -53,7 +53,7 @@ For an HFS+ volume, DiskArbitration learns the name and UUID by running `hfs.uti
 error reconsidering volume /
 ```
 
-With `hfs.util` on the image, the line is gone.
+On the iMac, a `reboot` of an image with `hfs.util` logged no such line.
 
 ### The console user
 
@@ -102,6 +102,7 @@ Panther's kexts are version 1.3.9. IOUSBMassStorageClass 208.0.1 asks for 2.0.7 
 
 ### The smaller ones
 
+- [D48](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d48): DiskArbitration gets build dependencies on CF, IOKitUser and Security, whose headers and frameworks it uses and which the build list does not name.
 - [D92](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d92): msdosfs needs one dependency that Apple's build list omits, diskdev_cmds for `newfs_msdos`'s `libdisk`: `ld: library not found for -ldisk`. The build list gains it, a change to the build environment ([The build list's gaps](../synthesis/kinds-of-deviation.md#the-build-lists-gaps)).
 - [D18](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d18): diskdev_cmds includes a Blu-ray header from IOBDStorageFamily without listing it, so its headers are built first.
 - [D36](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d36): the public SCSI and ATA headers of the two unpublished Leopard families are copied from Xcode 3.1.4's SDK into the build environment.
@@ -127,6 +128,7 @@ The iMac's own optical drive did not see a DVD even under Leopard, and ejected i
 - Audio CDs: none was at hand, so `cddafs` is untested.
 - UDF: Leopard's is closed and no release published one, so a disc with only a UDF volume is ejected; a bridge disc mounts through its ISO 9660 volume. An open UDF could be ported from FreeBSD ([What does not work yet](../synthesis/not-yet.md)).
 - FireWire disks, which no test has used ([FireWire](firewire.md)).
+- In QEMU, a CD on the root disk's bus lost the root disk; this was not investigated.
 
 ## Where to look
 

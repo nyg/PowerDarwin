@@ -42,7 +42,7 @@ Every project is built for PowerPC only, `ppc64` kept where Leopard has it ([D11
 
 ## How it is built
 
-`make-test-image` puts on the image the Roots of Csu, SystemStubs, the toolchain, the languages and Samba, and the headers of the header projects. It leaves out `/Developer`, and Python's `wininst-*.exe`, Windows programs prebuilt in its source, by [rule 5](../method/rules.md#rule-5-open-source-only-in-the-image). The image is made at 1,600 MB, which fits the iMac's 2.1 GB `Darwin9` partition; the compilers and languages bring the files on it to 1.1 GB. [Making the image](../method/making-the-image.md) gives every step.
+`make-test-image` puts on the image the Roots of Csu, SystemStubs, the toolchain, the languages and Samba, and the headers of the header projects. It leaves out `/Developer`, and Python's `wininst-*.exe`, Windows programs prebuilt in its source, by [rule 5](../method/rules.md#rule-5-open-source-only-in-the-image). The image is made at 1,600 MB, which fits the iMac's 2.1 GB `Darwin9` partition; built before [D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115), with Intel slices, the compilers and languages brought the files on it to 1.1 GB. [Making the image](../method/making-the-image.md) gives every step.
 
 Two orders are forced by dependencies:
 
@@ -140,7 +140,7 @@ The same 25 checks ran in a chroot of the image on the build machine, where our 
 - ruby with socket, zlib, digest, openssl and readline, its `rbconfig` recording `-arch ppc -arch i386 -Os -pipe -fno-common` as Leopard's does, and `irb`;
 - Samba's `testparm` ([Samba](samba.md)).
 
-In the chroot all 25 passed, and `check-image` found every other file of the image in the Roots of the builds ([Making the image](../method/making-the-image.md#checking-every-file)). The chroot found the gaps that D110 and D111 fill (above).
+In the chroot all 25 passed, and `check-image` found every file of the image in the Roots of the builds but those that `make-test-image` writes ([Making the image](../method/making-the-image.md#checking-every-file)). The chroot found the gaps that D110 and D111 fill (above).
 
 A chroot cannot show our kernel or the real partition. So the image was restored onto `Darwin9` on the iMac and made the startup disk from Leopard with `bless` ([Booting](booting.md)). sshd answered 76 seconds after the restart, and the 25 checks passed on the iMac itself. In another boot of the same partition, `gcc --version` reported Apple Inc. build 5465, `ld -v` ld64-77.1, perl 5.008008, Python 2.5.1, and ruby 1.8.6 patchlevel 287 `[universal-darwin9.0]`. Our `bless` then made Leopard the startup disk again. An image made after these boots passed the 25 checks in a chroot too.
 

@@ -56,7 +56,7 @@ It then returns 0, which the kernel takes as zero seconds since the Unix epoch: 
 
 ### Restart, power-off and `PE_halt_restart`
 
-`reboot` and `shutdown -h now` both end in the kernel. `reboot` and `halt` first ask kextd, through `reserve_reboot()`, to hold off driver-cache updates while the system goes down ([launchd, startup and the system log](startup.md)). On the image, kextd starts and stays up (`launchctl list` showed it as process 10), so they get that lock. `reboot` and `shutdown -h now` then hand the shutdown to launchd through `reboot2()`; launchd stops every job and makes the `reboot` system call. In the kernel, `boot()` syncs the disks, unmounts the file systems and calls Mach's `host_reboot`, which ends in `halt_all_cpus`, in `osfmk/ppc/model_dep.c` of xnu-1228.15.4:
+`reboot` and `shutdown -h now` both end in the kernel. `reboot` and `halt` first ask kextd, through `reserve_reboot()`, to hold off driver-cache updates while the system goes down ([launchd, startup and the system log](startup.md)). On the image, kextd starts and stays up (in QEMU, `launchctl list` showed it as process 10; [Ethernet, DHCP and SSH](network.md#configd-and-notifyd)), so they get that lock. `reboot` and `shutdown -h now` then hand the shutdown to launchd through `reboot2()`; launchd stops every job and makes the `reboot` system call. In the kernel, `boot()` syncs the disks, unmounts the file systems and calls Mach's `host_reboot`, which ends in `halt_all_cpus`, in `osfmk/ppc/model_dep.c` of xnu-1228.15.4:
 
 ```c
 void
@@ -190,7 +190,7 @@ ntpdate -bvs
 
 The kernel keeps time in UTC, and programs show local time through `/etc/localtime`, a link to a compiled time zone in `/usr/share/zoneinfo`. `zic`, from system_cmds, compiles those files from the tz database, which TimeZoneData 19 installs as two tarballs, `tzcode2009i` and `tzdata2009j`, in `/usr/local/share/tz`. Those tarballs are the same files as in Apple's 9L30 Root, and `zic` compiles from our copy.
 
-system_cmds' `zic.tproj/Makefile` links `/etc/localtime` to `US/Pacific`. [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image) replaces the link with the one the build machine's Leopard has, or with UTC if the image lacks that zone, and `date` then gives local time.
+system_cmds' `zic.tproj/Makefile` links `/etc/localtime` to `US/Pacific`. [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image) replaces the link with a link to the zone of `--time-zone`, by default the build machine's own, UTC in a release image, or UTC if the image has no such zone, and `install-image` asks for the zone ([Making the image](../method/making-the-image.md#installing-it)). `date` then gives local time.
 
 ## How it is built
 
@@ -285,6 +285,8 @@ Two images were booted with `scripts/boot-qemu` and checked over SSH with `scrip
 The clock was also set and read back. `date` set it 2 hours ahead, which ApplePlatformExpert passes to OpenPMU's command `0x30`; after `reboot`, the new kernel's first line was dated 2 hours ahead, so the time came back from the PMU, and `ntpdate` then stepped it back.
 
 `system.log` of the first boot with OpenPMU, against the first boot without, lost the RTC, InterfaceNamer and kextd lines above and gained one: `OpenPMU: PMU at 0x80016000 answers`. Both images also log `UniNEnet::restartReceiver` and `UniNEnet::restartReceiver - timeout on SoftwareReset` about once a minute once they have run for a few minutes, the image without OpenPMU 5 times in the 6 minutes of its last boot; the image logs them on the iMac too ([Heat](heat.md)). They come from the Ethernet driver, not from OpenPMU.
+
+An image with the link to the build machine's zone, booted in QEMU, gave local time with `date`.
 
 ## What is missing
 

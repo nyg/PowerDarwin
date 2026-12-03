@@ -151,7 +151,7 @@ So the project wrote a replacement, under rule 2's last clause, as it did for Ap
 
 ### The build
 
-On the iMac under Leopard, `darwinbuild OpenPMU 1.0` built it in 4 seconds, with no warning under `-Werror`. `kextload -n -s`, which links a kext against the running kernel without loading it, wrote its symbol file against Leopard's kernel, xnu-1228.15.4, the version the image builds, so every symbol OpenPMU imports exists there.
+On the build machine, `darwinbuild OpenPMU 1.0` built it in 4 seconds, with no warning under `-Werror`. `kextload -n -s`, which links a kext against the running kernel without loading it, wrote its symbol file against Leopard's kernel, xnu-1228.15.4, the version the image builds, so every symbol OpenPMU imports exists there.
 
 ### On the iMac
 

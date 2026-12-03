@@ -72,7 +72,7 @@ Then the script removes what a Root installs and the image must not hold:
 
 | Removed | What it is | Why |
 |---|---|---|
-| `/mach_kernel.ctfsys` | a copy of the kernel with the type data, in CTF, that dtrace reads, merged in by xnu's `makedefs/MakeInc.rule` | not booted, and dtrace is not built |
+| `/mach_kernel.ctfsys` | a copy of the kernel, into which xnu's `makedefs/MakeInc.rule` merges the type data, in CTF, that dtrace reads; the build environment has no `ctfconvert` to make that data ([Booting](../system/booting.md#what-is-missing)) | not booted, and dtrace is not built |
 | `/usr/local/lib/SystemConfiguration` | static libraries from configd's plug-ins project | only configd's build links them |
 | `/AppleInternal` | headers some Roots install there for other builds, such as Cyrus SASL's ([D78](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d78)) | only builds use them |
 | `com.apple.DirectoryServicesInstallDaemon.plist` | an installer's job with the same label as DirectoryService's own | launchd refuses the second (`com.apple.DirectoryServices: Already loaded`); Leopard's installed system has no such job |
@@ -181,7 +181,7 @@ check-image <image.dmg> <build folder> [project...]
 
 The check compares contents, not names. A file from Leopard at the same path as ours would have a name the Roots know and a content they do not, and would be listed. Since `Roots/<project>/` holds only Roots that darwinbuild built here, and the downloaded Roots stay packed in `Roots/.DownloadCache/`, a file that passes is in the Root of one of our builds. That shows that nothing on the image comes from outside the builds, not that each file was compiled: a prebuilt binary that a source carries would pass, and only `make-test-image`'s `rm` lines keep those off.
 
-The only files it may list are those of the table above: 24, and those of `/usr/share/doc/PowerDarwin`, with two more in a test image with the test password. A release image of 29,596 files passed it so ([The first boot](#the-first-boot)); the image with the Wi-Fi driver and its firmware held 29,606 files, and the check again found only those that `make-test-image` writes and the documents ([OpenBCM43: Wi-Fi](../synthesis/openbcm43.md)).
+The only files it may list are those of the table above: 24, and those of `/usr/share/doc/PowerDarwin`, with two more in a test image with the test password. A release image of 29,596 files passed it so ([The first boot](#the-first-boot)); the image with the Wi-Fi driver and its firmware held 29,606 files, and the check again found only those that `make-test-image` writes and the documents ([OpenBCM43: Wi-Fi](../synthesis/openbcm43.md#the-build)).
 
 ## From the image to the machines
 

@@ -56,7 +56,7 @@ Every 2 seconds it reads the five sensors and sets each fan's speed. A zone ties
 
 ### The GPU and its screen
 
-The iMac's GPU is an ATI RV370 with 128 MB of memory, `pci1002,5b62` in the device tree, whose node `ATY,Aphrodite2Parent` sits on the U4's PCI Express port (`pci@0,f0000000`, `u4-pcie`), with all 16 lanes at 2.5 GT/s. On Leopard a closed driver, `ATIRadeon9700`, runs it. The image has no such driver. Its screen comes from the display driver that the GPU's firmware brings along, an NDRV named `ATY,Aphrodite2`, which IONDRVSupport runs ([Drivers](drivers.md)): it sets the screen up and lets the kernel draw the console into the GPU's memory, and does nothing else.
+The iMac's GPU is an ATI RV370 with 128 MB of memory, `pci1002,5b62` in the device tree, whose node `ATY,Aphrodite2Parent` sits on the U4's PCI Express port (`pci@0,f0000000`, `u4-pcie`), with all 16 lanes at 2.5 GT/s. On Leopard a closed driver, `ATIRadeon9700`, runs it. The image has no such driver. Its screen comes from the display driver that the GPU's firmware brings along, an NDRV named `ATY,Aphrodite2`, which IONDRVSupport runs ([Drivers](drivers.md#the-imacs-own-drivers)): it sets the screen up and lets the kernel draw the console into the GPU's memory, and does nothing else.
 
 ### Clock gating
 
@@ -166,13 +166,13 @@ On Darwin 9, the CPU's zone sped up the CPU fan, which also cooled the north bri
 
 ### Fans: the zones as they are
 
-The version on the image, with the rubber band and the thermal-model check, was booted twice on the iMac. In both boots, OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU. About 10 and 12 minutes after boot, every sensor read below its zone, the north bridge at 82.8 °C, and the three fans ran at their minimum, read back within 2 rpm. Two `yes` for 2 minutes took the CPU to 60.7 °C, below the 65 °C where its zone starts, so the CPU fan stayed at 1200 rpm.
+The version on the image, with the rubber band and the thermal-model check, was booted twice on the iMac, in an image without OpenRadeonPM. In both boots, OpenSMU logged thermal model 2, three fans and five zones, then `found the 5 zone sensors, the fans follow them`, and never fell back to full speed or to the SMU. About 10 and 12 minutes after boot, every sensor read below its zone, the north bridge at 82.8 °C, and the three fans ran at their minimum, read back within 2 rpm. Two `yes` for 2 minutes took the CPU to 60.7 °C, below the 65 °C where its zone starts, so the CPU fan stayed at 1200 rpm.
 
 ### GPU: the settings, live
 
 The GPU's tests ran on the iMac in one afternoon, with the screen on, nothing else running, and the five sensors read every 30 seconds: through `ioreg -c OpenSMU` on the image, and through the platform plug-in's `IOHWSensors` on Leopard. On the image, the fans ran at their minimum speeds throughout. The room's temperature was not measured.
 
-An image without OpenRadeonPM idled for 77 minutes and settled at 30 minutes: the GPU at 82.4 °C, the north bridge at 81.9, the CPU at 50.1, the disk at 43.0 and the optical drive at 42.5. Two test kexts then made the changes by hand, one after the other, each putting the firmware's values back when unloaded:
+An image without OpenRadeonPM idled for 77 minutes and settled at 30 minutes: the GPU at 82.4 °C, the north bridge at 81.9, the CPU at 50.1, the disk at 43.0 and the optical drive at 42.5. The fans' tests above, taken on other days and at other times of day, read the north bridge warmer. Two test kexts then made the changes by hand, one after the other, each putting the firmware's values back when unloaded:
 
 ```mermaid
 xychart-beta
@@ -215,7 +215,7 @@ The image with OpenRadeonPM was restored onto the iMac's `Darwin9` partition and
 | 30 to 40 minutes after boot | 73.4 to 73.9 °C | 75.9 to 76.1 °C | 48.8 to 49.1 °C | 41.5 to 42.0 °C | 41.5 to 42.0 °C |
 | 4 hours after boot | 72.9 °C | 75.4 °C | 48.4 °C | 41.0 °C | 41.0 °C |
 
-At the same time after boot as Leopard's run, the GPU was 5.8 °C and the north bridge 7.7 °C cooler than under Leopard. The fans stayed at their minimum speeds throughout. `system.log` held only the two lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)), and the Ethernet driver's `UniNEnet::restartReceiver` lines that the image logs without OpenRadeonPM too, and the display wrangler stayed at its usable state. `reboot` restarted the iMac into the image, whose kernel started 37 seconds later, and OpenRadeonPM set the same state again 3 seconds after that.
+At the same time after boot as Leopard's run, the GPU was 5.8 °C and the north bridge 7.7 °C cooler than under Leopard. The fans stayed at their minimum speeds throughout. `system.log` held only the lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)), and the Ethernet driver's `UniNEnet::restartReceiver` lines that the image logs without OpenRadeonPM too, and the display wrangler stayed at its usable state. `reboot` restarted the iMac into the image, whose kernel started 37 seconds later, and OpenRadeonPM set the same state again 3 seconds after that.
 
 The image tested had an earlier build of OpenRadeonPM, which also cleared bit 24 of `SCLK_CNTL`, the RE block's force bit, which X.Org's branch leaves alone. The firmware leaves that bit clear, so both builds write the same values on the iMac; the build in the repo differs from the tested one by that mask alone, two more instructions, as a comparison of their disassembly shows.
 
@@ -227,6 +227,7 @@ QEMU's `mac99` has no ATI GPU: its screen is `.Display_Video_QemuVGA`, a framebu
 
 ## What is missing
 
+- No test has tripped the fail-safe: every sensor stayed readable and below its limit.
 - No test has made the rubber band act: in the boots of the zones as they are, the ODD fan's target never rose more than 500 rpm above the CPU fan's.
 - The fan loop knows one machine, the 17-inch iMac G5. On the 20-inch, whose profile pairs the GPU and the north bridge with other fans and aims the GPU at 80 °C, and on any other model, OpenSMU leaves the fans to the SMU; each needs its own zones, from its own thermal profile.
 - Under load, Leopard's plug-in raised all three fans' targets. Worked out from each fan's minimum and the profile's slopes, the three targets give the same processor power: the power rule, not a temperature, held them up. OpenSMU has no such rule, as it would need the processor's current and voltage, and under the same load it left its ODD fan at the minimum.

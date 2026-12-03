@@ -10,7 +10,7 @@
 
 ## What works
 
-On the iMac, OpenBCM43 drives the Wi-Fi chip as `en1`, and Ethernet stays `en0`. With a network saved in `/etc/wifi.conf`, the image joins it at boot by itself: a WPA2 network with a pre-shared key and CCMP, on channels 1 to 11. configd then starts DHCP on `en1`, as on any Ethernet interface. The driver holds the network, and joins it again when it is lost. `wifi` scans, joins, leaves, saves a network and shows the state. The chip runs OpenFWWF, an open firmware assembled from source in the build.
+On the iMac, OpenBCM43 drives the Wi-Fi chip as `en1`, and Ethernet stays `en0`. With a network saved in `/etc/wifi.conf`, the image joins it at boot by itself: a WPA2 network with a pre-shared key and CCMP, on channels 1 to 11. configd then starts DHCP on `en1`, as on any Ethernet interface. The driver holds the network, and joins it again when it is lost. `wifi` scans, joins, leaves, shows the state and saves a network; saving onto `/etc/wifi.conf` itself is untested ([What is missing](#what-is-missing)). The chip runs OpenFWWF, an open firmware assembled from source in the build.
 
 QEMU's `mac99` has no Broadcom Wi-Fi chip: the kext loads there, and nothing attaches.
 
@@ -150,16 +150,6 @@ build OpenBCM43 1.0
 firmware openfwwf 5.2
 ```
 
-## Licences and where the knowledge came from
-
-OpenBCM43 is the project's own code under the MIT licence, with parts that follow FreeBSD's drivers for the same chips. Its [LICENSE](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenBCM43/LICENSE) names which files follow which:
-
-- The backplane, SPROM, core reset and PCI core follow `sys/dev/bhnd` (siba, bhndb and their NVRAM code), BSD-2-Clause and ISC.
-- The PHY, radio, MAC, DMA and power code follow `sys/dev/bwn`, BSD-2-Clause.
-- Linux's b43 and ssb, under the GPL, were read for single facts only, and no code comes from them.
-- The station, the supplicant, the cryptography, the reports and `wifi` are the project's own, written to the 802.11 standard and the published vectors.
-- The firmware is OpenFWWF's under the GPL-2.0, and its source is in the release's source archive with the assembler's, as the licence asks ([Making the image](../method/making-the-image.md#what-the-licences-ask)).
-
 ## What differs from Apple's
 
 ### D129: OpenBCM43 in place of Apple's Wi-Fi
@@ -184,17 +174,27 @@ The assembler is built with flex and bison. The 9L30 list has both, flex 20.3 an
 - flex's `all` target needs `help2man`, which Leopard does not have, for a manual page. The script builds the `flex` target alone.
 - Apple's patch to bison makes it run `gm4` from the folder it was installed in. With none there, bison stops with exit code 141 and no message. The script links the build machine's `gm4` next to it.
 
+### Licences and where the knowledge came from
+
+OpenBCM43 is the project's own code under the MIT licence, with parts that follow FreeBSD's drivers for the same chips. Its [LICENSE](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenBCM43/LICENSE) names which files follow which:
+
+- The backplane, SPROM, core reset and PCI core follow `sys/dev/bhnd` (siba, bhndb and their NVRAM code), BSD-2-Clause and ISC.
+- The PHY, radio, MAC, DMA and power code follow `sys/dev/bwn`, BSD-2-Clause.
+- Linux's b43 and ssb, under the GPL, were read for single facts only, and no code comes from them.
+- The station, the supplicant, the cryptography, the reports and `wifi` are the project's own, written to the 802.11 standard and the published vectors.
+- The firmware is OpenFWWF's under the GPL-2.0, and its source is in the release's source archive with the assembler's, as the licence asks ([Making the image](../method/making-the-image.md#what-the-licences-ask)).
+
 ## How it is proved
 
 ### The build
 
-OpenBCM43 builds in 14 seconds with the release's `gcc` 4.0, with no warning under `-Werror`.
+OpenBCM43 builds in 14 seconds with the release's `gcc` 4.0, with no warning under `-Werror`. `check-image` found that of the image's 29,606 files only those that `make-test-image` writes, and the documents, came from outside the Roots.
 
 ### Without the chip
 
 `replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, which need no header of Apple's. The cryptography's 98 checks are mostly published vectors: AES from FIPS-197, SHA-1 from RFC 3174, HMAC from RFC 2202, key wrap from RFC 3394, PBKDF2 from RFC 6070, the keys and the pseudo-random function from the 802.11 standard, and the twelve CCM vectors of RFC 3610 with an eight-byte MIC. The station's 307 checks run the scan, the four-way handshake and each refusal, the reconnection, the power limits, the data path, the commands and the firmware's files. Another 53 run the interrupts, the receive ring and the stops of transmission against a mock chip, and 29 the order in which the chip is switched off, with engines that stop and that do not. The address and undefined-behaviour sanitisers are on, and any report of theirs fails the run. The 98 and 307 checks ran with no failure.
 
-The same checks pass, without the sanitisers, on the iMac under Leopard, whose processor is big-endian. They test nothing of the chip.
+The same checks pass, without the sanitisers, on the build machine, a PowerPC Mac, whose processor is big-endian. They test nothing of the chip.
 
 ### In QEMU
 

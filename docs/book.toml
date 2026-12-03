@@ -1,6 +1,6 @@
 [book]
 title = "PowerDarwin"
-description = "Darwin 9.8 for PowerPC Macs, built from Apple's published sources, explained step by step."
+description = "Darwin 9.8 for PowerPC Macs, built from Apple's published sources, explained part by part."
 authors = ["nyg"]
 language = "en"
 src = "src"
@@ -56,7 +56,7 @@ additional-js = ["mermaid.min.js", "mermaid-init.js"]
 "/steps/step-3-network-and-ssh.html#an-interface-and-its-address" = "../system/network.html#an-interface-and-its-address"
 "/steps/step-3-network-and-ssh.html#directoryservice" = "../system/accounts.html"
 "/steps/step-3-network-and-ssh.html#an-ssh-login" = "../system/network.html#an-ssh-login"
-"/steps/step-3-network-and-ssh.html#four-architectures-where-the-build-list-gave-two-d74" = "../system/accounts.html#four-architectures-where-the-build-list-gave-two-d74"
+"/steps/step-3-network-and-ssh.html#four-architectures-where-the-build-list-gave-two-d74" = "../system/accounts.html#ppc64-where-the-build-list-gives-two-architectures-d74"
 "/steps/step-3-network-and-ssh.html#cffiledescriptor-replaced-by-a-thread-d79" = "../system/accounts.html#cffiledescriptor-replaced-by-a-thread-d79"
 "/steps/step-3-network-and-ssh.html#an-account-that-looked-expired-d80" = "../synthesis/kinds-of-deviation.html"
 "/steps/step-4-everyday-commands.html" = "../system/commands.html"
@@ -168,7 +168,7 @@ additional-js = ["mermaid.min.js", "mermaid-init.js"]
 "/steps/step-14-usb-boot.html" = "../system/booting.html"
 "/steps/step-14-usb-boot.html#the-firmwares-half" = "../system/booting.html#the-firmwares-half"
 "/steps/step-14-usb-boot.html#finding-the-root-volume" = "../system/booting.html#finding-the-root-volume"
-"/steps/step-14-usb-boot.html#in-qemu" = "../system/booting.html#in-qemu"
+"/steps/step-14-usb-boot.html#in-qemu" = "../system/booting.html#a-usb-root-disk-in-qemu"
 "/steps/whats-next.html" = "../synthesis/not-yet.html"
 "/steps/whats-next.html#firewire" = "../synthesis/not-yet.html#firewire"
 "/steps/whats-next.html#bluetooth" = "../synthesis/not-yet.html#bluetooth"

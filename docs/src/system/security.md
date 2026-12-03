@@ -55,7 +55,7 @@ It makes a subset and moves the process into it, asks securityd to set up a secu
 
 Three programs call it at login:
 
-- launchd, for a job whose file sets the `SessionCreate` key, in the child it forks before it starts the job (launchd-258.25, `launchd_core_logic.c`). system_cmds' `com.apple.getty`, the job that runs `getty` on the console, sets it ([launchd, startup and the system log](startup.md)).
+- launchd, for a job whose file sets the `SessionCreate` key, in the child it forks before it starts the job (launchd-258.25, `launchd_core_logic.c`). system_cmds' `com.apple.getty`, the job that runs `getty` on the console, through `first-boot` on the image, sets it ([launchd, startup and the system log](startup.md#jobs-and-the-consoles-getty)).
 - launchproxy, for each connection to a job that launchd runs in the way of inetd, one program per connection. OpenSSH's `com.openssh.sshd` is such a job, with `inetdCompatibility` and `SessionCreate`, so launchproxy calls `SessionCreate` in the child it forks for each SSH connection, before it starts `sshd-keygen-wrapper` and through it `sshd` ([Ethernet, DHCP and SSH](network.md)).
 - launchctl, when it sets up a `Background` session.
 
@@ -90,7 +90,7 @@ Each login's subset has its own security session in securityd, beside the root s
 
 Without securityd, launchproxy still calls `SessionCreate` for each SSH connection. The function makes its subset, then looks up securityd's name, `com.apple.SecurityServer`, and launchd has no such service. Security turns that failed lookup into the error `0xE2`, 226 in decimal, `CSSM_ERRCODE_SERVICE_NOT_AVAILABLE` (libsecurity_cdsa_utilities-33506, `lib/cssmerrors.cpp`; libsecurity_cssm-32993, `lib/cssmapple.h`): hence a `SessionCreate() failed: 226` line in `/var/log/system.log` for every connection. Since the subset is made before that call fails, `pam_launchd`, which `pam.d/sshd` lists as `required`, still finds a fresh namespace, and SSH logins work, without a security session.
 
-On the console, `pam_launchd` is `required` too, as Apple's `pam.d/login` lists it. A login left in the System session meets launchd's refusal, and login stops with `Cannot make/remove an entry for the specified session`. Two dropped rows, [D26](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d26) and [D45](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d45), are explained in [Kinds of deviation](../synthesis/kinds-of-deviation.md).
+On the console, `pam_launchd` is `required` too, as Apple's `pam.d/login` lists it. A login that stays in launchd's System session, as getty's does when launchd cannot call `SessionCreate` because Security.framework is missing, meets launchd's refusal, and login stops with `Cannot make/remove an entry for the specified session`. Two dropped rows, [D26](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d26) and [D45](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d45), are explained in [Kinds of deviation](../synthesis/kinds-of-deviation.md).
 
 ## How it is built
 
@@ -111,7 +111,7 @@ flowchart LR
 - securityd 36489 is the daemon itself.
 - launchd 258.25 is built with `-target=embedded` ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)), and its `launchctl` and `launchproxy` link Security.
 
-The dotted arrow is not a build dependency: launchd's second build only makes sense once securityd runs. pam 32.1's `pam.d/login` lists `pam_launchd` as `required`, as Apple ships it.
+The dotted arrow is not a build dependency: the build order builds launchd a second time, after securityd ([darwinbuild and the build machine](../method/darwinbuild.md#the-build-order)). pam 32.1's `pam.d/login` lists `pam_launchd` as `required`, as Apple ships it.
 
 ### Prebuilt drivers in a source
 

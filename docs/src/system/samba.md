@@ -56,9 +56,9 @@ samba 187.8 is Samba 3.0.25b with Apple's changes. With four deviations, D106 to
 
 ### Without the ByteRangeLocking framework (D107, D108)
 
-Samba's Makefile links every program with `-framework ByteRangeLocking`, a private, closed framework of Apple's, unless `RC_RELEASE` is `Darwin`. [D107](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d107) sets that, Apple's own switch, as [D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69) does for bootp: a setting of the build environment, rule 2's first choice ([The rules](../method/rules.md#rule-2-the-smallest-fix-in-this-order)). It also gives `smbd` the CoreFoundation and Security links that Apple's build got from CUPS, which the build environment lacks.
+Samba's Makefile links every program with `-framework ByteRangeLocking`, a private, closed framework of Apple's, unless `RC_RELEASE` is `Darwin`. [D107](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d107) sets that, Apple's own switch, as [D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69) does for bootp: a setting of the build environment, rule 2's first choice ([The rules](../method/rules.md#rule-2-the-smallest-fix-in-this-order)). It also gives `smbd` the CoreFoundation and Security links that Apple's build got from CUPS, which the build environment lacks. Without them, configure's link tests stop at `ld: framework not found ByteRangeLocking`, and the link of `bin/smbd` at undefined `_CFRelease` and `_SecKeychainFindGenericPassword`.
 
-The `darwin_streams` module links the framework itself. The framework is closed, so its feature is left out: [D108](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d108) drops that link. The module calls the framework only with `darwin_streams:brlm = yes`, which the image's `smb.conf` does not set.
+The `darwin_streams` module links the framework itself, and its link stops at `ld: framework not found ByteRangeLocking`. The framework is closed, so its feature is left out: [D108](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d108) drops that link. The module calls the framework only with `darwin_streams:brlm = yes`, which the image's `smb.conf` does not set.
 
 ### Preferences that only log (D109)
 
@@ -115,9 +115,9 @@ The image was restored onto `Darwin9` and made the startup disk from Leopard wit
 - With the preference job: sshd answered 76 seconds after the restart, and smbd was unloaded a minute after boot (above). With the preference job removed and smbd loaded again, the current Mac mounted the share through launchd's smbd.
 - Without the preference job: launchd listened on ports 139 and 445 from boot and started `smbd -F` at the first connection. The current Mac mounted `Shared` as root with the test password, and a 32 MB file copied to the iMac and another copied from it kept their checksums. `smbd -V` printed `3.0.25b-apple`. Our `bless` then made Leopard the startup disk again.
 
-In the tests of the everyday commands, `lsof` found launchd's sockets on ports 139 and 445, in QEMU and on the iMac ([Everyday commands](commands.md#real-tasks-in-qemu-and-on-the-imac)).
+The image of the tests in the chroot and on the iMac predates [D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115): its Samba also carried `i386` slices, as Apple's does.
 
-The image of these tests predates [D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115): its Samba also carried `i386` slices, as Apple's does.
+In the tests of the everyday commands, `lsof` found launchd's sockets on ports 139 and 445, in QEMU and on the iMac ([Everyday commands](commands.md#real-tasks-in-qemu-and-on-the-imac)).
 
 ## What is missing
 

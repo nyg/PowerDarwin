@@ -119,9 +119,9 @@ def disk():
     p.append('<text x="380" y="24" text-anchor="middle" font-size="15">The test image: one disk with an Apple Partition Map</text>')
     p += box(20, 42, 170, 50, 'Block 0', 'driver descriptor map', 'none')
     p += box(195, 42, 210, 50, 'Partition 1', 'Apple_partition_map', 'none')
-    p += box(410, 42, 330, 50, 'Partition 2: Darwin9', 'Apple_HFS', 'none')
+    p += box(410, 42, 330, 50, 'Partition 2: PowerDarwin', 'Apple_HFS', 'none')
     p += line(575, 92, 575, 120)
-    p += container(20, 120, 720, 270, 'The Darwin9 volume, HFS+')
+    p += container(20, 120, 720, 270, 'The PowerDarwin volume, HFS+')
     p += box(35, 150, 250, 50, 'Volume header', 'Finder info word 0: blessed folder', 'none')
     rows = [
         ('/', ''),
@@ -142,7 +142,7 @@ def disk():
             p.append(f'<text x="725" y="{y}" font-size="12" text-anchor="end">{escape(note)}</text>')
         y += 22
     p.append(f'<line x1="285" y1="175" x2="310" y2="222" stroke="{STROKE}" stroke-width="1.5" stroke-dasharray="4 3"/>')
-    return svg(760, 405, 'Layout of the test image: block 0, the partition map, and the Darwin9 HFS+ volume with its blessed folder, BootX, mach_kernel and the driver cache', p)
+    return svg(760, 405, 'Layout of the test image: block 0, the partition map, and the PowerDarwin HFS+ volume with its blessed folder, BootX, mach_kernel and the driver cache', p)
 
 
 out = sys.argv[1]

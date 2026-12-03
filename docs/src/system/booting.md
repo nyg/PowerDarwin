@@ -85,7 +85,7 @@ A volume's UUID is computed from two words of its volume header, which a byte-fo
 
 ### The drivers on the key's path
 
-`make-test-image` builds the driver cache with `kextcache -l`, which takes every kext whose `OSBundleRequired` is `Root` or `Local-Root`. Every kext on the way from the PCI bus to the key's volume is one of the two:
+`make-test-image` builds the driver cache with `kextcache -l`, which takes every kext whose `OSBundleRequired` is `Root`, `Console` or `Local-Root` ([the boot chain](../background/boot-chain.md#which-kexts-bootx-loads)). Every kext on the way from the PCI bus to the key's volume is `Root` or `Local-Root`:
 
 | `OSBundleRequired` | Kexts |
 |---|---|
@@ -98,7 +98,7 @@ So the driver cache that boots the internal disk also holds the drivers for the 
 
 darwinbuild builds each project on the build machine, inside a BuildRoot filled with the Roots of its dependencies ([darwinbuild](../method/darwinbuild.md)). The comparisons below are with Leopard's own binaries ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)).
 
-xnu 1228.15.4 built in 22.5 minutes: a `mach_kernel` of 10,354,156 bytes, against 10,367,028 for Apple's, built, as Apple's build list asks, as a [fat binary](../method/darwinbuild.md), one file with one copy, or slice, per architecture, here `i386` and `ppc`; the image's is built for `ppc` alone ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)). It announces itself as `Darwin Kernel Version 9.8.0: Thu Nov 19 03:13:42 PST 2026; root:xnu-1228.15.4.obj/RELEASE_PPC`, where Leopard's prints `Darwin Kernel Version 9.8.0: Wed Jul 15 16:57:01 PDT 2009; root:xnu-1228.15.4~1/RELEASE_PPC` ([the boot chain](../background/boot-chain.md#mach-then-iokit)).
+xnu 1228.15.4 is built for `ppc` alone ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)). Built as Apple's build list asks, as a [fat binary](../method/darwinbuild.md), one file with one copy, or slice, per architecture, here `i386` and `ppc`, it took 22.5 minutes and made a `mach_kernel` of 10,354,156 bytes, against 10,367,028 for Apple's. Leopard's announces itself as `Darwin Kernel Version 9.8.0: Wed Jul 15 16:57:01 PDT 2009; root:xnu-1228.15.4~1/RELEASE_PPC` ([the boot chain](../background/boot-chain.md#mach-then-iokit)); ours gives the date of its own build, in UTC, and its line ends `UTC 2026; root:xnu-1228.15.4.obj/RELEASE_PPC` ([darwinbuild and the build machine](../method/darwinbuild.md#what-a-build-records)).
 
 kext_tools 117.4 makes the driver tools. Tried under Leopard, our `kextstat` printed the same 99 lines as Apple's, and our `kextcache -a ppc -l -m` made a cache of 168 kexts byte-identical to Apple's, 6,140,776 bytes.
 
@@ -120,7 +120,7 @@ These deviations leave out closed parts that the tools link or call ([Kinds of d
 
 ### In QEMU
 
-QEMU's OpenBIOS loaded our BootX, which loaded our kernel and driver cache, and the image booted to the single-user shell.
+QEMU's OpenBIOS loaded our BootX, which loaded our kernel and driver cache, and the image booted to the single-user shell. In a multi-user boot, BootCache recorded the boot and wrote its playlist.
 
 ### On the iMac: the internal disk
 
@@ -161,7 +161,7 @@ Over SSH, everything on the way came from the key:
 | Check | Result |
 |---|---|
 | `/chosen` `bootpath` | `/ht@0,f2000000/pci@2/usb@b/disk@2:2,\\:tbxi`, the key, through the firmware's OHCI controller |
-| `/chosen` `boot-uuid` | `EDF7C6A8-DAED-3F5D-9FA7-EB51CBC13EAE`, the release image's volume |
+| `/chosen` `boot-uuid` | the UUID of the release image's volume |
 | kernel log | `rooting via boot-uuid from /chosen`, then `Got boot device = …/usb@B,2/AppleUSBEHCI/Mass Storage@4b300000/…/Generic Flash Disk Media/IOApplePartitionScheme/disk image@2` and `BSD root: disk1s2` |
 | `mount` | `/dev/disk1s2 on / (hfs, local, journaled)` |
 

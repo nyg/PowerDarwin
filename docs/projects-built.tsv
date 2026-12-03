@@ -97,7 +97,6 @@ IOSerialFamily	32.2
 configd	212.2
 DiskArbitration	183
 notify	16
-AppleTalk	91
 configd_plugins	212.2
 configd_executables	212.2
 IONetworkingFamily	47.3
@@ -188,5 +187,6 @@ screen	12
 nano	4
 OpenPMU	1.0
 OpenFWOHCI	1.0
+OpenRadeonPM	1.0
 OpenBCM43	1.0
 openfwwf	5.2

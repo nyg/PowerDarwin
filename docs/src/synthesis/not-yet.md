@@ -27,6 +27,10 @@ PowerDarwin joins a WPA2 network at boot ([OpenBCM43: Wi-Fi](openbcm43.md)). Wha
 
 The iMac does not sleep. On Leopard that is AppleSMU's work, which is closed, and neither [OpenSMU](opensmu.md) nor [OpenPMU](../system/openpmu.md) has any code for it ([What stays closed](what-stays-closed.md)).
 
+### Graphics
+
+The image has no driver for the GPU itself: Leopard's, `ATIRadeon9700`, is closed, and the screen comes from the display driver that the GPU's firmware brings along, with no acceleration and no brightness control ([Heat](../system/heat.md#the-gpu-and-its-screen), [What stays closed](what-stays-closed.md)).
+
 ### CDs, DVDs and UDF
 
 No test has read an audio CD, and the iMac's own optical drive did not see a DVD even under Leopard. Leopard's UDF is closed and no Darwin release published one, so a disc with only a UDF volume is ejected, and a bridge disc mounts through its ISO 9660 volume ([Disks, CDs and file systems](../system/disks.md)). An open UDF could be a port of FreeBSD's `sys/fs/udf`, under a BSD licence: about 3,500 lines that read UDF's physical and sparable partitions, but neither the virtual allocation table of discs written in increments nor the metadata partition of UDF 2.50 and later, which Blu-ray discs use. Like msdosfs 136.6, it would need a kext, a `udf.fs` bundle with its probe, and `mount_udf`.
@@ -117,6 +121,7 @@ mindmap
       Bluetooth pairing
       Wi-Fi roaming, WPA3, calibration
       sleep
+      graphics acceleration
       audio CDs, DVDs, UDF
       line input, DSP, CoreAudio
       unpublished sources

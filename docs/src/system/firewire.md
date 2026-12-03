@@ -118,7 +118,7 @@ With D120, `kextload -n -t` on the build machine says that the family, IOFireWir
 
 Boots of the image ran on the iMac with nothing plugged into its FireWire port.
 
-A boot with the patched family loaded the family (version 3.4.9, from 349.4.0) and OpenFWOHCI 4 seconds after `kextd` catalogued its 109 personalities. The registry then showed one bus reset handled, `FireWire Generation ID` 1, the iMac's own self-ID packet alone, `0x807fc052`, the local node at `FireWire Node ID` 65472 (`0xffc0`, node 0 of the local bus), and `FireWire Speed` 2 (S400). The generation was still 1 a minute after boot, so no further reset had happened. `system.log` held, besides OpenFWOHCI's own line, only the two lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)). That boot ran an OpenFWOHCI that released its controller only in `free`.
+A boot with the patched family loaded the family (version 3.4.9, from 349.4.0) and OpenFWOHCI 4 seconds after `kextd` catalogued its 109 personalities. The registry then showed one bus reset handled, `FireWire Generation ID` 1, the iMac's own self-ID packet alone, `0x807fc052`, the local node at `FireWire Node ID` 65472 (`0xffc0`, node 0 of the local bus), and `FireWire Speed` 2 (S400). The generation was still 1 a minute after boot, so no further reset had happened. `system.log` held, besides OpenFWOHCI's own line, only the lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)). That boot ran an OpenFWOHCI that released its controller only in `free`.
 
 Another boot ran the build that releases it in `stop`, copied into the image by hand. It loaded the same way. `kextunload` and `kextload` of OpenFWOHCI then ran twice in a row: each time the kext unloaded, the family's controller, link and work loop were freed, as the kernel's instance counts showed, and the new instance brought the bus up again, at generation 1 with the same self-ID. The build in the repo is that build, made again by darwinbuild.
 
@@ -129,6 +129,7 @@ Another boot ran the build that releases it in `stop`, copied into the image by 
 - OpenFWOHCI drives one controller on one machine. Other Macs' FireWire controllers are untested and not matched.
 - No sleep or wake handling.
 - `kextunload` needs two attempts after a load ([Unloading](#unloading)).
+- At one boot of the iMac from a USB key, OpenFWOHCI logged `PHY register 5 read timed out` in place of its line naming the FireWire PHY, though the controller and its local node still attached ([Booting](booting.md#a-usb-key-on-the-imac)); this was seen once and not followed up.
 
 ## Where to look
 
