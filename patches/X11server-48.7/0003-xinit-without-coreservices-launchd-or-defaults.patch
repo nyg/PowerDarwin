@@ -1,0 +1,80 @@
+PowerDarwin D137, 2026-12-03: changes to X11server 48.7, under the licence of the files changed.
+--- a/build
++++ b/build
+@@ -137,11 +137,9 @@
+     sys_print("make -j".`sysctl -n hw.activecpu`);
+     sys_print("make install");
+ 
+-    $ENV{LDFLAGS}="$ENV{LDFLAGS} -framework CoreServices ";
+-
+     chdir("$ENV{OBJROOT}/xinit/xinit-1.1.1");
+     print "Building xinit\n";
+-    $conf_flags="--enable-debug --disable-dependency-tracking --disable-nls --with-fontdir=/usr/X11/lib/X11/fonts --prefix=$prefix --with-launchagents-dir=/System/Library/LaunchAgents --with-launchdaemons-dir=/System/Library/LaunchDaemons --mandir=$prefix/man ";
++    $conf_flags="--enable-debug --disable-dependency-tracking --disable-nls --with-fontdir=/usr/X11/lib/X11/fonts --prefix=$prefix --without-launchd --mandir=$prefix/man ";
+     sys_print( "./configure $conf_flags");
+     print "building\n";
+     sys_print("make -j".`sysctl -n hw.activecpu`);
+--- a/xinit/xinit-1.1.1/startx.cpp
++++ b/xinit/xinit-1.1.1/startx.cpp
+@@ -84,32 +84,13 @@
+ 
+ #ifdef __APPLE__
+ 
+-if [ "x$X11_PREFS_DOMAIN" = x ] ; then
+-    X11_PREFS_DOMAIN="org.x.X11"
+-fi
+-
+-XCOMM Initialize defaults (this will cut down on "safe" error messages)
+-if ! defaults read $X11_PREFS_DOMAIN cache_fonts >& /dev/null ; then
+-    defaults write $X11_PREFS_DOMAIN cache_fonts -bool true
+-fi
+-
+-if ! defaults read $X11_PREFS_DOMAIN no_auth >& /dev/null ; then
+-    defaults write $X11_PREFS_DOMAIN no_auth -bool false
+-fi
+-
+-if ! defaults read $X11_PREFS_DOMAIN nolisten_tcp >& /dev/null ; then
+-    defaults write $X11_PREFS_DOMAIN nolisten_tcp -bool true
+-fi
+-
+ XCOMM First, start caching fonts
+-if [ x`defaults read $X11_PREFS_DOMAIN cache_fonts` = x1 ] ; then
+-    if [ -x $bindir/font_cache ] ; then
+-        $bindir/font_cache &
+-    elif [ -x $bindir/font_cache.sh ] ; then
+-        $bindir/font_cache.sh &
+-    elif [ -x $bindir/fc-cache ] ; then
+-        $bindir/fc-cache &
+-    fi
++if [ -x $bindir/font_cache ] ; then
++    $bindir/font_cache &
++elif [ -x $bindir/font_cache.sh ] ; then
++    $bindir/font_cache.sh &
++elif [ -x $bindir/fc-cache ] ; then
++    $bindir/fc-cache &
+ fi
+ 
+ if [ -x XINITDIR/privileged_startx ] ; then
+@@ -118,20 +99,9 @@
+ 	XINITDIR/privileged_startx
+ fi
+ 
+-if [ x`defaults read $X11_PREFS_DOMAIN no_auth` = x0 ] ; then
+-    enable_xauth=1
+-else
+-    enable_xauth=0
+-fi
++enable_xauth=1
++defaultserverargs="$defaultserverargs -nolisten tcp"
+ 
+-if [ x`defaults read $X11_PREFS_DOMAIN nolisten_tcp` = x1 ] ; then
+-    defaultserverargs="$defaultserverargs -nolisten tcp"
+-fi
+-
+-if defaults read $X11_PREFS_DOMAIN dpi >& /dev/null ; then
+-    defaultserverargs="$defaultserverargs -dpi `defaults read $X11_PREFS_DOMAIN dpi`"
+-fi
+-
+ for ((d=0; ; d++)) ; do
+     [[ -e /tmp/.X$d-lock ]] || break
+ done
