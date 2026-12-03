@@ -164,6 +164,8 @@ sudo tee $mount/Library/Preferences/SystemConfiguration/com.apple.Boot.plist > /
 </dict>
 </plist>
 EOF
+sudo sed -i '' 's/^#X11Forwarding no$/X11Forwarding yes/' $mount/private/etc/sshd_config
+sudo chroot $mount /usr/X11/bin/fc-cache -s
 
 sudo mkdir -p $doc/licenses $doc/notices
 sudo install -m 644 $repo/LICENSES/APSL-2.0.txt $repo/LICENSES/APSL-1.1.txt $repo/LICENSES/Apache-2.0.txt $doc/licenses/
