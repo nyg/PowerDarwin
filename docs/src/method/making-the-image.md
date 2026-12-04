@@ -183,10 +183,11 @@ check-image <image.dmg> <build folder> [project...]
 3. It computes the MD5 of every file on the image.
 4. It prints how many files the image holds, and the path of each whose MD5 is not among the known ones.
 5. It lists each program and library in `/usr/X11` that links a library the image lacks, such as a closed framework, and fails if there is one. It looks each library up with `chroot` into the image, so that a symbolic link resolves on the image and not on the build machine, whose Leopard has a `/usr/X11` of its own.
+6. It lists each symbolic link in `/usr/X11` that leads to no file on the image, or into `/private/var/tmp` or `/tmp`, where builds put their files, and fails if there is one. It follows each link with `chroot` into the image too.
 
 The check compares contents, not names. A file from Leopard at the same path as ours would have a name the Roots know and a content they do not, and would be listed. Since `Roots/<project>/` holds only Roots that darwinbuild built here, and the downloaded Roots stay packed in `Roots/.DownloadCache/`, a file that passes is in the Root of one of our builds. That shows that nothing on the image comes from outside the builds, not that each file was compiled: a prebuilt binary that a source carries would pass, and only `make-test-image`'s `rm` lines keep those off.
 
-The only files it may list are those of the table above: 26, the font caches, and those of `/usr/share/doc/PowerDarwin`, with two more in a test image with the test password. A release image of 29,596 files passed it so ([The first boot](#the-first-boot)); the image with the Wi-Fi driver and its firmware held 29,606 files, and the check again found only those that `make-test-image` writes and the documents ([OpenBCM43: Wi-Fi](../synthesis/openbcm43.md#the-build)), as it did on the test image with X11, of 37,299 files ([X11](../system/x11.md#the-image)).
+The only files it may list are those of the table above: 26, the font caches, and those of `/usr/share/doc/PowerDarwin`, with two more in a test image with the test password. A release image of 29,596 files passed it so ([The first boot](#the-first-boot)); the image with the Wi-Fi driver and its firmware held 29,606 files, and the check again found only those that `make-test-image` writes and the documents ([OpenBCM43: Wi-Fi](../synthesis/openbcm43.md#the-build)), as it did on the test image with X11, of 37,621 files ([X11](../system/x11.md#the-image)).
 
 ## From the image to the machines
 

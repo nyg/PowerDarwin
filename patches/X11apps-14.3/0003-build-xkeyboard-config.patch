@@ -10,3 +10,14 @@ PowerDarwin D142, 2026-12-04: changes to X11apps 14.3, under the licence of the 
      build("xkbevd");
      build("xkbprint");
      build("xkbutils");
+@@ -148,8 +148,8 @@
+ 
+     build_app();
+ 
+-#    sys_print("rm $ENV{DSTROOT}/usr/X11/share/X11/xkb/xkbcomp");
+-#    sys_print("ln -s ../../../bin/xkbcomp $ENV{DSTROOT}/usr/X11/share/X11/xkb/xkbcomp");
++    sys_print("rm $ENV{DSTROOT}/usr/X11/share/X11/xkb/xkbcomp");
++    sys_print("ln -s ../../../bin/xkbcomp $ENV{DSTROOT}/usr/X11/share/X11/xkb/xkbcomp");
+     make_dsyms();
+ }
+ 

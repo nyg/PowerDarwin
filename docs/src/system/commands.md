@@ -10,9 +10,9 @@
 
 ## What works
 
-The image holds the shell and the everyday commands of a Unix system, each built from Apple's source of Leopard 9L30 but for `sw_vers`, which comes from Darwin 8.0's DarwinTools ([below](#sw_vers-from-darwin-8-d121)): bash as `/bin/sh`, the BSD file and process tools, `grep`, `less`, Vim, `awk`, `diff` and `patch`, `tar`, `gzip`, `bzip2` and `zip`, `man` with groff, `screen`, `nano`, `cron`, `rsync`, `nc`, `telnet`, `curl`, BIND's `dig` and `host`, and `sw_vers`. syslogd writes `/var/log/system.log`, and ntpd keeps the clock right.
+The image holds the shell and the everyday commands of a Unix system, each built from Apple's source of Leopard 9L30 but for `sw_vers`, which comes from Darwin 8.0's DarwinTools ([below](#sw_vers-from-darwin-8-d121)): bash as `/bin/sh`, the BSD file and process tools, `grep`, `less`, Vim, `awk`, `diff` and `patch`, `hexdump` and `od`, `tar`, `gzip`, `bzip2` and `zip`, `man` with groff, `screen`, `nano`, `cron`, `rsync`, `nc`, `telnet`, `curl`, BIND's `dig` and `host`, and `sw_vers`. syslogd writes `/var/log/system.log`, and ntpd keeps the clock right.
 
-In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), each command tested did a real task, with the same result on both machines. Compared with Leopard's binaries, most have the same instructions and strings, and each difference has a known cause. `curl` speaks HTTPS only to servers that still accept TLS 1.0 and SHA-1 certificates, as Leopard's own `curl` does.
+In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), each command tested did a real task, with the same result on both machines; developer_cmds' were tested in QEMU only. Compared with Leopard's binaries, most have the same instructions and strings, and each difference has a known cause. `curl` speaks HTTPS only to servers that still accept TLS 1.0 and SHA-1 certificates, as Leopard's own `curl` does.
 
 ## Projects, not commands
 
@@ -38,6 +38,9 @@ bash 76.2, bash 3.2 with Apple's changes, is `/bin/sh`. It links libSystem and t
 | `patch` | patch_cmds 11 | GNU patch 2.5.8 |
 | `nano` | nano 4 | nano 2.0.1 |
 | `file` | file 23 | |
+| `hexdump`, `od` | developer_cmds 49 | |
+
+developer_cmds also installs tools for programmers: `ctags`, `indent`, `unifdef`, `rpcgen`, `lorder`, `mkdep`, `vgrind`, `what`, `asa` and `error`. Of these, Leopard's base system has only `hexdump` and `od`; Xcode installs the others.
 
 ### Archives and compression
 
@@ -121,7 +124,7 @@ grep, adv_cmds, less, vim, syslog and ntp each built at the first attempt, from 
 The other commands come at the end of the build order: no earlier build needs them ([darwinbuild and the build machine](../method/darwinbuild.md#the-build-order)). None needs a closed part, but for gnutar's call into the quarantine library, which a stub answers ([below](#tar-and-the-quarantine-library-d122)).
 
 - awk 11, gnutar 442.0.1, gnuzip 25, file 23, lsof 33, top 39 and curl 42. Six built at the first try, in 5 seconds for top to 6 minutes for curl, which its entry builds for `ppc` and `ppc64`; gnutar needs D122 to link (below).
-- gnudiff 14, patch_cmds 11, man 12 with groff 31, netcat 7, rsync 35.2, zip 9, screen 12, nano 4, cron 30, bind9 26.1.5 and remote_cmds 13.0.2. Each built at the first try, with no deviation, in less than a minute for most and 5 minutes for bind9, the longest.
+- gnudiff 14, patch_cmds 11, man 12 with groff 31, netcat 7, rsync 35.2, zip 9, screen 12, nano 4, cron 30, bind9 26.1.5, remote_cmds 13.0.2 and developer_cmds 49. Each built at the first try, with no deviation, in less than a minute for most and 5 minutes for bind9, the longest.
 
 Two of these entries name fewer dependencies than their projects use. top's does not name CF, IOKitUser or ncurses, whose libraries it links, and curl's names none at all, though its `configure` looks for OpenSSL, zlib, Kerberos' GSSAPI and LDAP, and leaves out whichever it does not find. darwinbuild leaves every Root it installs in the BuildRoot, and at the end of the order all of them are there, so curl gets the same features as Leopard's.
 
@@ -201,8 +204,9 @@ How the clock is right from boot is in [The clock, restart and power-off](clock-
 
 ### Against Leopard's binaries
 
-The programs of awk, gnutar, gnuzip, file, lsof, top and curl, and those of bzip2, gnudiff, patch_cmds, groff, man, netcat, remote_cmds, cron, bind9, rsync, zip, screen and nano, were compared with Leopard 10.5.8's, on the build machine, program by program, by the disassembly and the strings of each `ppc` slice ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)). Those of awk, gnutar, gnuzip, file, lsof and top were also compared with Apple's archived Roots of the same versions; curl has none. All of ours are PowerPC only, where Apple's also carry `i386` ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)).
+The programs of awk, gnutar, gnuzip, file, lsof, top and curl, and those of bzip2, gnudiff, patch_cmds, groff, man, netcat, remote_cmds, cron, bind9, rsync, zip, screen, nano and developer_cmds, were compared with Leopard 10.5.8's, on the build machine, program by program, by the disassembly and the strings of each `ppc` slice ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)). Those of awk, gnutar, gnuzip, file, lsof, top and developer_cmds were also compared with Apple's archived Roots of the same versions; curl has none. All of ours are PowerPC only, where Apple's also carry `i386` ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)).
 
+- `hexdump` and `od`, one program under two names, have the same instructions and strings as Leopard's. developer_cmds' eight other programs have the same instructions and strings as Apple's archived Root of developer_cmds 49; the build machine's, which Xcode installed, are another build, with fewer instructions in six of them.
 - `file`, `top`, `gzip` and `curl` have the same instructions and strings as Leopard's, and so does `libcurl.4.dylib`; `curl --manual` prints the same bytes.
 - `cmp`, `diff`, `diff3`, `sdiff`, `patch`, `nc`, `rsync`, `screen`, `crontab`, `bzip2` with its library, 33 of remote_cmds' 35 programs, `logger` among them, and 20 of groff's 22 have the same instructions and strings as Leopard's.
 - The eight programs of zip, `zip` and `unzip` among them, and `nano` have the same instructions; the strings of six of the eight and of `nano` differ only in the date of the build, and for `nano` its time, which they print with their version.
@@ -237,6 +241,8 @@ Two images were tested this way: one with awk, tar, gzip, file, lsof, top and cu
 - `nc` listened on a port and received a line from another `nc`, fetched a file from the current Mac's web server, and found port 22 open with `-z`;
 - `telnet` fetched the same file and showed sshd's banner on port 22, and a line that `logger` wrote appeared in `/var/log/system.log`;
 - `host`, `dig` and `nslookup` resolved names, in QEMU through QEMU's DNS server, and `dnssec-signzone` wrote a DS record whose SHA-1 and SHA-256 digests were those that Python computes.
+
+developer_cmds was tested in QEMU only, on the test image with X11 ([X11](x11.md#in-qemu)). For a file of 24 bytes, text with a NUL and a byte `0xff` among it, `hexdump -C` and `od -c` printed the same lines as the current Mac's, byte for byte. `ctags -x` listed the two functions of a C file, `unifdef -DGREETING` kept only its `#ifdef GREETING` branch, and `indent` rewrote it into a file that gcc compiled and that ran. `rpcgen` turned a protocol of one procedure into a header, a client and a server that gcc compiled, `mkdep` wrote the file's dependencies, and `asa` turned a `1` in the first column into a form feed. `startx` makes its cookie with `hexdump`.
 
 Nothing from the commands appeared in the system log: on the iMac with either image, and in QEMU with the release image. With the image of the seven tools, the iMac's log held only the lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)), sshd answered 87 seconds after the restart, and our `bless` then made Leopard the startup disk again.
 
