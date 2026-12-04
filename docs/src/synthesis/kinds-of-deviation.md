@@ -2,7 +2,7 @@
 
 ## What you will learn
 
-- How the 143 rows of DEVIATIONS.md divide among its seven kinds, and why a kind describes the fix rather than the fault.
+- How the 144 rows of DEVIATIONS.md divide among its seven kinds, and why a kind describes the fix rather than the fault.
 - The causes behind the rows: a build list that misses projects, the gap between CF-Lite and Apple's CoreFoundation, closed Foundation and dtrace, code that Apple's source export removed, Apple's own Xcode against the public one, sources never published, and a few more.
 - One worked example for each cause, and which chapters tell the others.
 - How one closed header and the closed Foundation reached OpenDirectory and the four projects that use it.
@@ -10,7 +10,7 @@
 
 ## A row for every change
 
-Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md) for every patch, every workaround in the build environment and every replacement ([The rules](../method/rules.md)). Each row gives the project, the kind of change, what was changed, the error it fixes, quoted exactly, and the later Apple release with the same fix, if any. There are 143 rows, D1 to D143. Each chapter on a part of the system tells the rows of that part; this chapter looks at all of them at once, to find what made them necessary.
+Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md) for every patch, every workaround in the build environment and every replacement ([The rules](../method/rules.md)). Each row gives the project, the kind of change, what was changed, the error it fixes, quoted exactly, and the later Apple release with the same fix, if any. There are 144 rows, D1 to D144. Each chapter on a part of the system tells the rows of that part; this chapter looks at all of them at once, to find what made them necessary.
 
 ### The seven kinds
 
@@ -26,13 +26,13 @@ Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/bl
 
 ```mermaid
 xychart-beta horizontal
-    title "Rows of DEVIATIONS.md by kind, D1 to D143"
+    title "Rows of DEVIATIONS.md by kind, D1 to D144"
     x-axis ["build-env", "bug", "closed-dependency", "closed-replacement", "bitrot", "deferred", "dropped"]
     y-axis "Rows" 0 --> 40
-    bar [38, 36, 31, 26, 4, 3, 5]
+    bar [38, 37, 31, 26, 4, 3, 5]
 ```
 
-A quarter of the rows are `bug`, but few of them fix Apple's code. Of the 36, 18 change only the build list, 1 the order of a build script, 3 put back what the source export removed, 3 fill gaps in CF-Lite, 2 follow the public tools, Xcode's layout and darwinxref's order of flags, and 1 adds what the published source lacks; only 8 fix a fault in the code itself. The largest kind, `build-env`, changes no source at all. Most of the work of building Darwin 9 is not fixing Apple's code but supplying what the build around that code needs.
+A quarter of the rows are `bug`, but few of them fix Apple's code. Of the 37, 18 change only the build list, 1 the order of a build script, 3 put back what the source export removed, 3 fill gaps in CF-Lite, 2 follow the public tools, Xcode's layout and darwinxref's order of flags, and 1 adds what the published source lacks; only 9 fix a fault in the code itself. The largest kind, `build-env`, changes no source at all. Most of the work of building Darwin 9 is not fixing Apple's code but supplying what the build around that code needs.
 
 ### Kind and cause
 
@@ -53,7 +53,7 @@ So the rest of this chapter sorts the rows a second way, by cause. Every row has
 | OpenDirectory | D128 | | | D126 | D127 | D42, D44 | D66, D80, D84 |
 | The archive: tarballs, lists, Roots | D1, D3, D6, D20, D123 | D2 | | | | | |
 | What the published source lacks | | | D39 | | | | |
-| Faults in Apple's code | | | D17, D33, D46, D83, D116, D140, D142, D143 | | | | |
+| Faults in Apple's code | | | D17, D33, D46, D83, D116, D140, D142, D143, D144 | | | | |
 | Waiting for an open project | | | | | | D72 | D26, D45 |
 | A choice: PowerPC only | D100, D115, D134 | | | | | | |
 | A choice: no name of the build machine | D125 | | | | | | |
@@ -246,7 +246,7 @@ One row: AppleMacRISC4PE's code uses 66 register offsets, masks and version test
 
 ### Faults in Apple's code
 
-Eight rows fix a fault in the code itself, rather than in what surrounds it: libgcc compiles `crt2.o` without a deployment target, the oldest Mac OS X version a binary is built for, which Leopard's headers need ([D17](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d17)), three IOUSBFamily headers never close their include guards ([D33](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d33)), Libinfo's `getgrouplist_2` passes the address of a pointer where it means the buffer ([D46](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d46)), `ntpd-wrapper` runs `ntpdate` before the network can look up names ([D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)), xdm's `configure` turns PAM off on Darwin, and without PAM xdm cannot check a password that DirectoryService keeps ([D140](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d140)), X11apps' script leaves out the keyboard descriptions that Xvfb and Xephyr start their keymap from ([D142](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d142)), xdm's `Xstartup` runs a `sessreg` line that fails on Leopard, so that no session starts ([D143](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d143)), and IOGraphics 305.14's display wrangler, with no window server, idles to a state in which the console drops every key ([D116](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d116)). Four have a later Apple fix, which rule 2 prefers: IOUSBFamily 378.4.3 closes the guards, ntp-45.1, of Mac OS X 10.6, waits for DNS, IOGraphics 330, of the same release, starts the wrangler's idle timer only once a window server opens the screen, and X11apps 44, of Mac OS X 10.7, builds the keyboard descriptions. For the other four the patch is new and as small as possible: D46 changes one argument, D140 one option and two includes, and D143 one command from each of two files.
+Nine rows fix a fault in the code itself, rather than in what surrounds it: libgcc compiles `crt2.o` without a deployment target, the oldest Mac OS X version a binary is built for, which Leopard's headers need ([D17](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d17)), three IOUSBFamily headers never close their include guards ([D33](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d33)), Libinfo's `getgrouplist_2` passes the address of a pointer where it means the buffer ([D46](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d46)), `ntpd-wrapper` runs `ntpdate` before the network can look up names ([D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)), xdm's `configure` turns PAM off on Darwin, and without PAM xdm cannot check a password that DirectoryService keeps ([D140](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d140)), X11apps' script leaves out the keyboard descriptions that Xvfb and Xephyr start their keymap from ([D142](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d142)), xdm's `Xstartup` runs a `sessreg` line that fails on Leopard, so that no session starts ([D143](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d143)), PAM's `pam_uwtmp` copies a tty that xdm leaves unset for a display that asks for a login over the network, and crashes xdm ([D144](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d144)), and IOGraphics 305.14's display wrangler, with no window server, idles to a state in which the console drops every key ([D116](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d116)). Five have a later Apple fix, which rule 2 prefers: IOUSBFamily 378.4.3 closes the guards, ntp-45.1, of Mac OS X 10.6, waits for DNS, IOGraphics 330, of the same release, starts the wrangler's idle timer only once a window server opens the screen, X11apps 44, of Mac OS X 10.7, builds the keyboard descriptions, and pam_modules 126, of the same release, returns before the copy. For the other four the patch is new and as small as possible: D46 changes one argument, D140 one option and two includes, and D143 one command from each of two files.
 
 ### Waiting for an open project
 
