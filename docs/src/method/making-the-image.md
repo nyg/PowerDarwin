@@ -183,6 +183,7 @@ check-image <image.dmg> <build folder> [project...]
 3. It computes the MD5 of every file on the image.
 4. It prints how many files the image holds, and the path of each whose MD5 is not among the known ones.
 5. It lists each program and library in `/usr/X11` that links a library the image lacks, such as a closed framework, and fails if there is one. It looks each library up with `chroot` into the image, so that a symbolic link resolves on the image and not on the build machine, whose Leopard has a `/usr/X11` of its own.
+6. It lists each symbolic link in `/usr/X11` that leads to no file on the image, or into `/private/var/tmp` or `/tmp`, where builds put their files, and fails if there is one. It follows each link with `chroot` into the image too.
 
 The check compares contents, not names. A file from Leopard at the same path as ours would have a name the Roots know and a content they do not, and would be listed. Since `Roots/<project>/` holds only Roots that darwinbuild built here, and the downloaded Roots stay packed in `Roots/.DownloadCache/`, a file that passes is in the Root of one of our builds. That shows that nothing on the image comes from outside the builds, not that each file was compiled: a prebuilt binary that a source carries would pass, and only `make-test-image`'s `rm` lines keep those off.
 

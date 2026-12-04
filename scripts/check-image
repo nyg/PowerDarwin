@@ -7,7 +7,9 @@ Run on the build machine. Mounts the image read-only and lists every file on it
 whose MD5 matches no file of the latest Root of each project in
 <build folder>/Roots (every project there if none is named). Fails if a
 program or library in /usr/X11 links a library that the image lacks, such as
-a closed framework, looked up inside the image with chroot."
+a closed framework, or if a symbolic link in /usr/X11 leads to no file on the
+image or into /private/var/tmp or /tmp, each looked up inside the image with
+chroot."
 
 [[ $# -ge 2 ]] || { echo "$usage" >&2; exit 1; }
 image=$1
@@ -63,6 +65,9 @@ cut -f1 "$work/x11.links" | sort -u | sudo chroot "$mount" /bin/sh -c 'while rea
 awk -F '\t' 'NR == FNR { absent[$1] = 1; next } $1 in absent { print $2 ": " $1 }' "$work/x11.absent" "$work/x11.links" > "$work/x11.missing"
 echo "$(wc -l < "$work/x11.macho" | tr -d ' ') Mach-O files in /usr/X11; links to libraries the image lacks:"
 cat "$work/x11.missing"
-if [[ -s $work/x11.missing ]]; then
+sudo find "$mount/usr/X11" -type l | sed "s|^$mount||" | sudo chroot "$mount" /bin/sh -c 'while read -r link; do target=$(readlink "$link"); case $target in /private/var/tmp/*|/tmp/*) echo "$link -> $target" ;; *) [ -e "$link" ] || echo "$link -> $target" ;; esac; done' > "$work/x11.links-bad"
+echo "symbolic links in /usr/X11 that dangle or point into a build folder:"
+cat "$work/x11.links-bad"
+if [[ -s $work/x11.missing || -s $work/x11.links-bad ]]; then
    exit 1
 fi
