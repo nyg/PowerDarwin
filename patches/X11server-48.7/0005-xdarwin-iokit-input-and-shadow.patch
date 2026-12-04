@@ -121,10 +121,11 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
  #include <IOKit/hidsystem/event_status_driver.h>
  #include <IOKit/hidsystem/ev_keymap.h>
  #include <architecture/byte_order.h>  // For the NXSwap*
-@@ -465,12 +468,29 @@
+@@ -465,12 +468,35 @@
      }
  
      if (!haveKeymap) {
++        static CFDataRef lastMapping = NULL;
 +        io_service_t keyboard;
 +        CFTypeRef    mapping = NULL;
 +
@@ -132,8 +133,11 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
 -        keyMap.size = NXKeyMappingLength( darwinParamConnect );
 -        keyMap.mapping = (char*) xalloc( keyMap.size );
 -        if (!NXGetKeyMapping( darwinParamConnect, &keyMap )) {
+-            return FALSE;
 +        // Since Mac OS X 10.5 the HID system holds no key mapping for
 +        // NXGetKeyMapping to return; the keyboard driver publishes it.
++        // The last one is kept for a server reset with no keyboard
++        // attached, as the HID system kept it before.
 +        keyboard = IOServiceGetMatchingService( kIOMasterPortDefault,
 +                                                IOServiceMatching( kIOHIKeyboardClass ) );
 +        if (keyboard) {
@@ -141,20 +145,23 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
 +                                                       kCFAllocatorDefault, kNilOptions );
 +            IOObjectRelease( keyboard );
 +        }
-+        if (!mapping || CFGetTypeID( mapping ) != CFDataGetTypeID()) {
-+            if (mapping)
-+                CFRelease( mapping );
-             return FALSE;
++        if (mapping && CFGetTypeID( mapping ) == CFDataGetTypeID()) {
++            if (lastMapping)
++                CFRelease( lastMapping );
++            lastMapping = (CFDataRef) mapping;
++        } else if (mapping) {
++            CFRelease( mapping );
          }
-+        keyMap.size = CFDataGetLength( (CFDataRef) mapping );
++        if (!lastMapping)
++            return FALSE;
++        keyMap.size = CFDataGetLength( lastMapping );
 +        keyMap.mapping = (char*) xalloc( keyMap.size );
-+        CFDataGetBytes( (CFDataRef) mapping, CFRangeMake( 0, keyMap.size ),
++        CFDataGetBytes( lastMapping, CFRangeMake( 0, keyMap.size ),
 +                        (UInt8 *) keyMap.mapping );
-+        CFRelease( mapping );
      }
  
      keyMapStream = new_data_stream( (unsigned char const*)keyMap.mapping,
-@@ -813,7 +833,8 @@
+@@ -813,7 +839,8 @@
      // Open a shared connection to the HID System.
      // Note that the Event Status Driver is really just a wrapper
      // for a kIOHIDParamConnectType connection.
