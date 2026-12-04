@@ -69,6 +69,7 @@ until xwininfo -root -tree 2> /dev/null | grep -q '"Event Tester"'; do
    if [ $n -ge 20 ]; then echo "xev has no window after 20 s"; break; fi
    sleep 1
 done
+[ $n -lt 20 ] && echo "xev's window after $n s"
 sleep 2'''
 
 KEYMAP = 'echo "core keymap entries: $(xmodmap -pk | grep -c 0x)"'
