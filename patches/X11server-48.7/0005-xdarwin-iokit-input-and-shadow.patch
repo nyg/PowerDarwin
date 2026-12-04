@@ -12,6 +12,29 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
    ErrorF("Build Operating System: %s %s\n", OSNAME, OSVENDOR);
  #ifdef HAS_UTSNAME
    {
+@@ -422,22 +422,6 @@
+                         GetMotionHistory,
+                         DarwinChangePointerControl,
+                         GetMotionHistorySize(), 2 );
+-#ifdef XINPUT
+-            InitValuatorAxisStruct( pPointer,
+-                                    0,     // X axis
+-                                    0,     // min value
+-                                    16000, // max value (fixme screen size?)
+-                                    1,     // resolution (fixme ?)
+-                                    1,     // min resolution
+-                                    1 );   // max resolution
+-            InitValuatorAxisStruct( pPointer,
+-                                    1,     // X axis
+-                                    0,     // min value
+-                                    16000, // max value (fixme screen size?)
+-                                    1,     // resolution (fixme ?)
+-                                    1,     // min resolution
+-                                    1 );   // max resolution
+-#endif
+             break;
+ 
+         case DEVICE_ON:
 --- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinEvents.c
 +++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinEvents.c
 @@ -77,6 +77,8 @@
