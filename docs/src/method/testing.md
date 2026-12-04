@@ -78,6 +78,8 @@ Every multi-user test logs in over SSH from the current Mac, without anyone at t
 
 X11 is tested without a screen. [scripts/check-x11](https://github.com/nyg/PowerDarwin/blob/master/scripts/check-x11) `<host> <port> <screenshot.png> [<shell line>...]` logs in with `ssh-root`, starts Xvfb, the X server whose screen is only memory, on display `:1`, runs each line there, lists the windows with `xwininfo`, saves the screen with `xwd`, and writes it on the current Mac as a PNG. It fails if Xvfb does not start, if the screen is all one colour, or if no window bears a name given with `--expect`.
 
+XDarwin, the X server of the machine's own screen, is tested on QEMU's screen, keyboard and mouse instead, which `check-x11` does not use. A command over `ssh-root` starts `/usr/X11/bin/X :0` and the clients; the monitor presses keys with `sendkey`, moves the mouse with `mouse_move` and clicks with `mouse_button`; `xev`, run under `script -t 0` so that each event reaches its log at once, shows what the server delivered; and `screendump` saves what the framebuffer shows. The monitor's `device_del` and `device_add usb-kbd` take QEMU's keyboard out and put one back while the guest runs ([X11](../system/x11.md#xdarwin-in-qemu)).
+
 What is measured depends on the part tested. The time from boot to the first SSH login, 18 seconds on the iMac with BootCache's playlist ([Booting](../system/booting.md)), shows how cleanly the system boots. `/var/log/system.log`, read over SSH, shows every error of a boot. `ioreg` prints the IORegistry, and with it the drivers that matched, OpenSMU's sensor readings and fan speeds, and the sound driver's controls. Some things can only be seen at the machine: whether `shutdown -h now` switched the iMac off, which a test also checks by watching it stop answering `ping`, 33 seconds after the command ([The clock, restart and power-off](../system/clock-and-power.md)); and whether the fans are quiet, or the speakers play a tone.
 
 Leopard, started on the same iMac, is measured the same way, so that Darwin 9 is compared with it under the same conditions: the fan speeds and temperatures were read on both the same day ([Heat](../system/heat.md)), and the clock that Darwin 9 wrote was read back by Leopard ([The clock, restart and power-off](../system/clock-and-power.md)). [Leopard's captures on the iMac](https://github.com/nyg/PowerDarwin/blob/master/reference/imacg5/) keep what Leopard runs on the iMac, captured once: the drivers it loads (`kextstat.txt`, `loaded-kexts.tsv`), the kexts it has, its packages, and the first lines of its kernel's boot log. Its full IORegistry and NVRAM are kept out of the repo, as they identify the machine.
@@ -159,6 +161,7 @@ Every part is proved on the iMac where it has the hardware, and QEMU tests what 
 | FireWire | not tested | the bus comes up; no device tested |
 | Wi-Fi | no Broadcom chip: the kext loads and nothing attaches | tested |
 | X11: servers, programs, OpenGL, xdm, and X11 over SSH from the image to itself | tested, on Xvfb and Xephyr | not tested |
+| X11 on the machine's own screen: XDarwin, its keyboard and mouse, `startx` | tested, on QEMU's framebuffer, USB keyboard and USB mouse | not tested: neither the Radeon framebuffer, nor a USB mouse, nor the Bluetooth keyboard |
 
 ## Where to look
 

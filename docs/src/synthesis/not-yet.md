@@ -31,7 +31,7 @@ The iMac does not sleep. On Leopard that is AppleSMU's work, which is closed, an
 
 The image has no driver for the GPU itself: Leopard's, `ATIRadeon9700`, is closed, and the screen comes from the display driver that the GPU's firmware brings along, with no acceleration and no brightness control ([Heat](../system/heat.md#the-gpu-and-its-screen), [What stays closed](what-stays-closed.md)).
 
-Nor does X11 draw on that screen: the image's X servers keep their screen in memory, Xvfb, or in a window of another X server, Xephyr, and Xquartz, Leopard's server for the Mac's screen, draws through the closed window server. An X server for the screen, keyboard and mouse of the iMac itself would let X11 run there, with xdm's login screen started at boot. OpenGL draws in software, through Mesa ([X11](../system/x11.md)).
+X11 draws on the machine's own screen through XDarwin, X.Org's X server for IOKit, which takes the place of Xquartz, Leopard's server that draws through the closed window server. XDarwin is tested in QEMU alone: on the iMac, its Radeon framebuffer, a USB mouse and the Bluetooth keyboard are not tested. Nothing starts X at boot, and xdm, started by hand, shows its login screen on the screen but starts no session there, since its `GiveConsole` script does not find `chown`. XDarwin also stops when no keyboard is attached as it starts, and `xset m` does not change the pointer's acceleration. OpenGL draws in software, through Mesa ([X11](../system/x11.md#what-is-missing)).
 
 ### CDs, DVDs and UDF
 

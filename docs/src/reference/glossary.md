@@ -288,6 +288,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **four-way handshake**: the four messages with which a Wi-Fi station and an access point prove that both hold the pre-shared key and derive the session's keys from it. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
 
+**framebuffer**: the memory that holds the picture on the screen, and the IOKit driver that offers it, an `IOFramebuffer`, which the GPU's firmware brings along on a Mac without its graphics driver. XDarwin draws into it. See [X11](../system/x11.md#how-it-draws-and-reads-input).
+
 **framework**: a bundle in `/System/Library/Frameworks` holding a library with its headers and resources. See [What Darwin is](../background/what-darwin-is.md).
 
 **FreeType**: the library that reads font files, TrueType, Type 1, PCF and others, and draws their glyphs. X11proto builds it. See [X11](../system/x11.md).
@@ -735,6 +737,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **`/XCD/SY`, `/XCD/loper`**: where darwinbuild puts its copy of Xcode in the BuildRoot, `/System` and `/Developer` renamed to paths of the same length. See [darwinbuild and the build machine](../method/darwinbuild.md).
 
 **Xcode 3.1.4**: Apple's developer tools for Leopard, closed, needed on the build machine for `xcodebuild`. See [darwinbuild and the build machine](../method/darwinbuild.md).
+
+**XDarwin**: X.Org's X server for Darwin, from `hw/darwin` in xorg-server 1.4.2, which draws on the machine's own screen through the framebuffer's IOKit interface and reads the keyboard and the mouse from the HID system, without Mac OS X's window server; `/usr/X11/bin/X` on the image ([D145](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d145)). See [X11](../system/x11.md#xdarwin-on-the-macs-own-screen).
 
 **xdm**: X11's display manager, which shows a login screen on an X server and starts the user's session there, on a local server or on one that asks for it over the network with XDMCP. Ours checks passwords through PAM ([D140](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d140)). See [X11](../system/x11.md).
 
