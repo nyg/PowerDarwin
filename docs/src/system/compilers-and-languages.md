@@ -38,7 +38,7 @@ Apple's perl 51.1.4, python 30.1.3 and ruby 67.6 wrap Perl 5.8.8, Python 2.5.1 a
 
 Python's Mac modules, the toolbox glue, link the closed Carbon and ApplicationServices frameworks, and its Build Applet and Python Launcher are Carbon applications. The image's Python has 62 extension modules: Apple's 99, less the 36 that need the glue, such as `MacOS`, `_Res` and `gestalt`, and `_tkinter`, since no Tk is built ([D71](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d71)). expat 6 and libffi 10 give it its XML parser and `ctypes`.
 
-Every project is built for PowerPC only, `ppc64` kept where Leopard has it ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)), but for CFOpenDirectory and OpenDirectory, built for `ppc` alone ([D128](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d128)): `libruby` and the Python framework have `ppc` and `ppc64` slices, where Apple's also have `i386` and `x86_64`.
+Every project is built for PowerPC only, `ppc64` kept where Leopard has it ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)), but for CFOpenDirectory and OpenDirectory ([D128](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d128)) and X11proto and X11libs ([D134](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d134)), built for `ppc` alone: `libruby` and the Python framework have `ppc` and `ppc64` slices, where Apple's also have `i386` and `x86_64`.
 
 ## How it is built
 
