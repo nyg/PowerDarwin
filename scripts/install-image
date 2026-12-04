@@ -177,18 +177,58 @@ make_host_keys() (
    done
 )
 
+receipt_paths() {
+   sed -n -e 's|^[0-9a-f]\{40\} 10[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./||p' \
+      -e 's|^ *12[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./\(.*\) -> .*$|\1|p' "$1"
+}
+
+check_receipt() {
+   local bad
+   bad=$(grep -v -e '^ *4[0-7]\{4\} [0-9]* [0-9]* [0-9]* \.' \
+      -e '^[0-9a-f]\{40\} 10[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./.' \
+      -e '^ *12[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./..* -> ' "$1" | head -1 || true)
+   [[ -z $bad ]] || die "$1 has a line that is not a file, link or folder with its path: $bad"
+   bad=$(receipt_paths "$1" | grep -m 1 -e '^\.\./' -e '/\.\./' -e '/\.\.$' -e '^\.\.$' || true)
+   [[ -z $bad ]] || die "$1 has a path with ..: $bad"
+}
+
 remove_x11() {
-   local volume=$1 receipts=$1/usr/local/darwinbuild/receipts project
+   local volume=$1 receipts=$1/usr/local/darwinbuild/receipts work project target x11_receipts=' ' receipt
+   [[ -n $volume && -d $volume ]] || die "no volume to remove X11 from"
    [[ -e $volume/usr/X11 ]] || { echo "the image holds no X11"; return 0; }
    echo "removing X11"
+   work=$(mktemp -d /tmp/install-image.XXXXXX)
+   : > "$work/x11"
+   : > "$work/others"
    for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
       [[ -L $receipts/$project ]] || continue
-      sed -n -e 's|^[0-9a-f]\{40\} 10[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./||p' \
-         -e 's|^ *12[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./\(.*\) -> .*$|\1|p' "$receipts/$project" |
-         { grep -v '^usr/X11/' || true; } | while IFS= read -r path; do rm -f "$volume/$path"; done
-      rm -f "$receipts/$(readlink "$receipts/$project")" "$receipts/$project" "$volume/usr/share/doc/PowerDarwin/notices/$project"-*.txt
+      target=$(readlink "$receipts/$project")
+      [[ -n $target && $target != */* && -f $receipts/$target ]] || die "$receipts/$project does not lead to a receipt beside it"
+      check_receipt "$receipts/$target"
+      receipt_paths "$receipts/$target" >> "$work/x11"
+      x11_receipts="$x11_receipts$target $project "
    done
-   rm -rf "$volume/usr/X11" "$volume/private/etc/pam.d/xdm"
+   for receipt in "$receipts"/*; do
+      [[ -f $receipt && ! -L $receipt && $x11_receipts != *" ${receipt##*/} "* ]] || continue
+      receipt_paths "$receipt" >> "$work/others"
+   done
+   { grep -v -e '^usr/X11/' -e '^usr/X11$' "$work/x11" || true; } | LC_ALL=C sort -u > "$work/x11-outside"
+   LC_ALL=C sort -u "$work/others" > "$work/others-sorted"
+   LC_ALL=C comm -12 "$work/x11-outside" "$work/others-sorted" | while IFS= read -r path; do echo "kept /$path: another project's receipt lists it too"; done
+   LC_ALL=C comm -23 "$work/x11-outside" "$work/others-sorted" | while IFS= read -r path; do
+      if [[ -d $volume/$path && ! -L $volume/$path ]]; then
+         echo "kept /$path: a folder"
+      else
+         rm -f "$volume/$path"
+      fi
+   done
+   for receipt in $x11_receipts; do
+      rm -f "$receipts/$receipt"
+   done
+   for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
+      rm -f "$volume/usr/share/doc/PowerDarwin/notices/$project"-*.txt
+   done
+   rm -rf "$volume/usr/X11" "$volume/private/etc/pam.d/xdm" "$work"
    sed -i '' 's/^X11Forwarding yes$/#X11Forwarding no/' "$volume/private/etc/sshd_config"
 }
 
@@ -236,7 +276,10 @@ mount_point=$(info "$target" 'Mount Point')
 [[ -n $mount_point ]] || { diskutil mount "$target" > /dev/null; mount_point=$(info "$target" 'Mount Point'); }
 [[ -n $mount_point ]] || die "$target does not mount after the restore"
 vsdbutil -a "$mount_point"
-[[ -z $without_x11 ]] || remove_x11 "$mount_point"
+if [[ -n $without_x11 ]]; then
+   [[ $(device_of "$mount_point") == "$target" ]] || die "$mount_point is not on $target"
+   remove_x11 "$mount_point"
+fi
 
 [[ -f $mount_point/usr/share/zoneinfo/$zone ]] || die "the image has no time zone $zone"
 ln -sfh "/usr/share/zoneinfo/$zone" "$mount_point/private/etc/localtime"
