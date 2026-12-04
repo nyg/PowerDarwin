@@ -80,7 +80,6 @@ Then the script removes what a Root installs and the image must not hold:
 | `/usr/lib/libncurses.5.dylib` | an Apple binary from 2006, prebuilt in ncurses' source | rule 5 |
 | `/usr/share/misc/bootblockdata` | 68k boot blocks, prebuilt in bless' source ([D91](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d91)) | rule 5 |
 | `/Developer` | Xcode's folder, where some of the toolchain's Roots install documentation | not part of the system |
-| `Xnest`, its manual page, and `Xfake`, in `/usr/X11` | two of the X servers that X11server's build makes: Xnest shows its screen in a window of another X server, and Xfake, a kdrive server, keeps its screen in memory | Xnest does what Xephyr does, and Xfake what Xvfb does ([X11](../system/x11.md)) |
 | `wininst-*.exe` in Python's `distutils` | Windows programs, prebuilt in Python's source, from which `distutils` makes Windows installers | rule 5 |
 
 ### The drivers
