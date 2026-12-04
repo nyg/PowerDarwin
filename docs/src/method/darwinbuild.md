@@ -197,9 +197,10 @@ The fault is in the build environment, so the fix goes there, as rule 2 asks fir
 
 1. It finds the project's version in `manifest/9L30.tsv`, or takes the one given as `<project>=<version>`.
 2. It unpacks the tarball from `sources/` into a temporary folder, renaming its one top folder, `<project>-<project>-<version>` in a tarball from GitHub, to `<project>-<version>` ([D1](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d1)). It renames with `mv`, since the `tar` of Leopard, GNU tar 1.15.1, cannot rename as it unpacks. A project of [replacements/](https://github.com/nyg/PowerDarwin/blob/master/replacements/), such as OpenSMU, has no tarball and is copied from there. Such a project is not in `manifest/9L30.tsv`, so its version is always given, as `OpenSMU=1.0` ([D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81)).
-3. It applies each patch in `patches/<project>-<version>/`, in order, with `patch -p1`.
-4. It touches the files named in that folder's `touch` file, so that `make` rebuilds what is generated from them ([D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20)).
-5. It sends the result over SSH as a `tar` stream into `~/9L30/Sources/`, without the extended attributes a current Mac adds to files, or, with `--here`, moves it into that build folder's `Sources/`, replacing an older copy.
+3. It copies each folder that `patches/<project>-<version>/replacements` names, one per line with the path it goes to, from `replacements/` into the project's tree, and stops if that path is already in the source: XDarwin, X.Org's X server, goes into X11server's kdrive tree as `hw/darwin` ([D???](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d-xdarwin)).
+4. It applies each patch in `patches/<project>-<version>/`, in order, with `patch -p1`.
+5. It touches the files named in that folder's `touch` file, so that `make` rebuilds what is generated from them ([D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20)).
+6. It sends the result over SSH as a `tar` stream into `~/9L30/Sources/`, without the extended attributes a current Mac adds to files, or, with `--here`, moves it into that build folder's `Sources/`, replacing an older copy.
 
 darwinbuild then finds an unpacked folder in `Sources/` and never downloads the source, and the patches are applied once, by the repo, rather than by darwinbuild's own patch mechanism.
 
