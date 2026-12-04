@@ -110,7 +110,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 - `manifest/`: project versions, their source, the hashes of the fetched tarballs and Roots, darwinbuild's build lists in `plists/`, and `build-order`, the builds and build-environment steps in the order `build-image` runs them.
 - `patches/<project>-<version>/`: one patch file per fix.
 - `env/`: build-environment workarounds, each with the error it fixes.
-- `replacements/`: new code that stands in for a closed Apple library or driver.
+- `replacements/`: open code that stands in for a closed part of Leopard: new libraries and drivers, and X.Org's XDarwin.
 - `LICENSES/`: the texts of the licences that the patches and the copied files are under.
 - `overlay/`: files that `make-test-image` puts onto the image at the same path, `usr/libexec/first-boot`, which asks for root's password and makes the SSH host keys at the first boot, and `usr/libexec/set-root-password`, which writes the password there and for `install-image`.
 - `scripts/`: the three that build and install PowerDarwin (`download-kit`, `build-image`, `install-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `run-darwinbuild`, `assemble-openfwwf`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`, `check-x11`), and the book's indexes (`make-book-indexes`). The book's Method chapters explain each one.
