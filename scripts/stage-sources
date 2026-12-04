@@ -34,6 +34,16 @@ for arg in "$@"; do
       exit 1
    fi
    echo "$project-$version"
+   copy_list="$root/patches/$project-$version/replacements"
+   if [[ -f $copy_list ]]; then
+      while read -r folder path || [[ -n $folder ]]; do
+         [[ -n $folder && -n $path ]] || { echo "$copy_list: a line needs a folder of replacements/ and a path: '$folder'" >&2; exit 1; }
+         [[ ! -e $stage/$project-$version/$path ]] || { echo "already in the source: $path" >&2; exit 1; }
+         mkdir -p "$stage/$project-$version/$path"
+         cp -R "$root/replacements/$folder/." "$stage/$project-$version/$path/"
+         echo "   copied replacements/$folder to $path"
+      done < "$copy_list"
+   fi
    for patch in "$root/patches/$project-$version"/*.patch; do
       [[ -e $patch ]] || continue
       patch -s -p1 -d "$stage/$project-$version" < "$patch"

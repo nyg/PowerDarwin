@@ -1,0 +1,67 @@
+#!/bin/bash
+set -euo pipefail
+usage="usage: check-origin [--diff]
+
+Fetches the X.Org release named on the Origin line of LICENSE, checks its
+SHA-256, and compares each file of this folder with the release's: hw/darwin's
+files, and COPYING with the release's own. For each it prints whether it is
+X.Org's unchanged, or how many of X.Org's lines it keeps, removes and adds;
+then the totals. --diff also prints the differences."
+
+here=$(cd "$(dirname "$0")" && pwd)
+show_diff=
+case ${1:-} in
+   --diff) show_diff=1 ;;
+   "") ;;
+   *) echo "$usage" >&2; exit 1 ;;
+esac
+
+origin=$(sed -n 's/^Origin: //p' "$here/LICENSE")
+url=${origin%%, SHA-256 *}
+sha=${origin##*, SHA-256 }
+[[ $url == https://* && $sha =~ ^[0-9a-f]{64}$ ]] || { echo "no Origin line with a URL and a SHA-256 in $here/LICENSE" >&2; exit 1; }
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+curl -fsSL -o "$work/release.tar.bz2" "$url"
+got=$(shasum -a 256 "$work/release.tar.bz2" | cut -d' ' -f1)
+[[ $got == "$sha" ]] || { echo "SHA-256 of $url is $got, not $sha" >&2; exit 1; }
+echo "$url: SHA-256 $got, as LICENSE says"
+mkdir "$work/x"
+tar -xjf "$work/release.tar.bz2" -C "$work/x"
+release=$(find "$work/x" -mindepth 1 -maxdepth 1 -type d)
+
+taken=0 kept=0 removed=0 added=0 same=0 files=0
+while read -r file; do
+   case $file in
+      LICENSE|check-origin) continue ;;
+      COPYING) theirs=$release/COPYING ;;
+      *) theirs=$release/hw/darwin/$file ;;
+   esac
+   if [[ ! -f $theirs ]]; then
+      echo "not X.Org's  $file"
+      continue
+   fi
+   lines=$(wc -l < "$theirs" | tr -d ' ')
+   if [[ $file == COPYING ]]; then
+      cmp -s "$theirs" "$here/$file" && echo "unchanged    COPYING: $lines lines" || echo "changed      COPYING"
+      continue
+   fi
+   files=$((files + 1))
+   taken=$((taken + lines))
+   if cmp -s "$theirs" "$here/$file"; then
+      same=$((same + 1))
+      kept=$((kept + lines))
+      echo "unchanged    $file: $lines lines"
+      continue
+   fi
+   read -r r a < <(diff -U0 "$theirs" "$here/$file" | tail -n +3 | awk '/^@@/ { next } /^-/ { r++ } /^\+/ { a++ } END { print r + 0, a + 0 }')
+   kept=$((kept + lines - r))
+   removed=$((removed + r))
+   added=$((added + a))
+   echo "changed      $file: $((lines - r)) of $lines lines kept, $r removed, $a added"
+   [[ -z $show_diff ]] || diff -u --label "X.Org $file" --label "here $file" "$theirs" "$here/$file" || true
+done < <(cd "$here" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)
+
+others=$(cd "$release/hw/darwin" && find . -type f | wc -l | tr -d ' ')
+echo "hw/darwin's files here: $files of the release's $others, $same of them unchanged; of their $taken lines, $kept kept, $removed removed, $added added"

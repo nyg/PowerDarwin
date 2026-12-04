@@ -1,0 +1,422 @@
+#!/usr/bin/env python3
+import base64
+import os
+import re
+import socket
+import struct
+import subprocess
+import sys
+import time
+import zlib
+
+USAGE = '''usage: check-xdarwin [--server=<path>] [--no-keyboard] <host> <port> <monitor socket> <folder>
+
+Tests XDarwin on an image that runs in QEMU's mac99 with no X server started, as
+scripts/boot-qemu boots it: the commands run as root through scripts/ssh-root, and
+QEMU's monitor, at the monitor socket (QEMU_MONITOR), presses the keys, moves and
+clicks the mouse and saves the screens, written as PNG files in the folder, whose
+path has no space. The server is --server (/usr/X11/bin/X), on display :0.
+
+1. Starts the server and prints its log.
+2. Starts twm and an xterm, and prints xdpyinfo and the windows.
+3. Presses a, Shift-b, 1, Return, the up arrow and Control-x into xev, and prints
+   the key events and the core keymap's entries before and after.
+4. Moves the mouse, presses its left, right and middle buttons and turns its wheel
+   up and down, and prints xev's motion and button events.
+5. Saves two screens three seconds apart, with xclock and an xterm running.
+6. Stops the server with TERM, presses Return on the console, starts and stops the
+   server three times, then stops it with KILL and starts it once more.
+
+With --no-keyboard, then takes QEMU's USB keyboard out with device_del, starts the
+server, moves and clicks the mouse into xev, lets the server reset by ending its
+last client, puts a USB keyboard back with device_add and presses a, and prints
+the server's log and the core keymap's entries before and after the key.
+
+Fails if X does not answer, if a screen is all one colour, if twm's or the xterm's
+window is missing, if a pressed key is missing from xev's log or is synthetic, if
+xev gets no motion event or misses one of the buttons 1 to 5, if the two screens
+three seconds apart are the same, if a server is left after TERM or KILL, or if a
+restart fails. With --no-keyboard, also if the keyboard is still there after
+device_del, if the log lacks "No keyboard: the keymap is read at the first key.",
+or lacks it again after the reset, if the a key reaches xev without the keysym a,
+or if the core keymap's entries do not change at that key.'''
+
+GUEST = '''PATH=/usr/X11/bin:/usr/bin:/bin:/usr/sbin:/sbin; DISPLAY=:0; export PATH DISPLAY
+echo '==== begin'
+@SCRIPT@
+echo '==== end'
+'''
+
+POLL_X = '''ok=no
+n=0
+while [ $n -lt 30 ]; do
+   if xdpyinfo > /dev/null 2>&1; then ok=yes; break; fi
+   n=$((n + 1))
+   sleep 1
+done
+if [ $ok = yes ]; then echo "X answers after $n s"; else echo "X did not answer after 30 s"; fi'''
+
+START_X = '''rm -f /tmp/X.log
+nohup @SERVER@ :0 -nolisten tcp > /tmp/X.log 2>&1 < /dev/null &
+''' + POLL_X
+
+START_XEV = '''killall xev script 2> /dev/null
+rm -f /tmp/xev.log
+nohup script -t 0 -q /tmp/xev.log xev -geometry 700x500+0+0 > /dev/null 2>&1 < /dev/null &
+n=0
+until xwininfo -root -tree 2> /dev/null | grep -q '"Event Tester"'; do
+   n=$((n + 1))
+   if [ $n -ge 20 ]; then echo "xev has no window after 20 s"; break; fi
+   sleep 1
+done
+[ $n -lt 20 ] && echo "xev's window after $n s"
+sleep 2'''
+
+KEYMAP = 'echo "core keymap entries: $(xmodmap -pk | grep -c 0x)"'
+
+KEYBOARDS = 'echo "keyboards: $(ioreg -r -c IOHIKeyboard -d 1 | grep -c +-o)"'
+
+NO_KEYBOARD = 'No keyboard: the keymap is read at the first key.'
+
+KEYS = [('a', ['a']), ('shift-b', ['Shift_L', 'B']), ('1', ['1']), ('ret', ['Return']), ('up', ['Up']),
+        ('ctrl-x', ['Control_L', 'x'])]
+
+
+class Check:
+    def __init__(self, host, port, monitor, folder, server):
+        self.host, self.port, self.folder, self.server = host, port, folder, server
+        self.names = ' '.join(sorted({'X', 'XDarwin', os.path.basename(server)}))
+        self.ssh_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ssh-root')
+        self.monitor = socket.socket(socket.AF_UNIX)
+        self.monitor.connect(monitor)
+        self.monitor.settimeout(0.5)
+        self.read_monitor()
+        self.keyboard_out = False
+        self.server_up = False
+
+    def read_monitor(self):
+        out, start = b'', time.time()
+        while time.time() - start < 30:
+            try:
+                chunk = self.monitor.recv(65536)
+            except socket.timeout:
+                if out.rstrip().endswith(b'(qemu)'):
+                    break
+                continue
+            if not chunk:
+                break
+            out += chunk
+        return out.decode(errors='replace').replace('\r', '')
+
+    def qemu(self, *commands):
+        lines = []
+        for command in commands:
+            self.monitor.sendall((command + '\n').encode())
+            lines += [line for line in self.read_monitor().split('\n')
+                      if line and '\x1b' not in line and not line.startswith('(qemu)')]
+        return '\n'.join(lines)
+
+    def guest(self, script):
+        body = GUEST.replace('@SCRIPT@', script.replace('@SERVER@', self.server))
+        encoded = base64.b64encode(body.encode()).decode()
+        result = subprocess.run([self.ssh_root, self.host, self.port, f'echo {encoded} | openssl base64 -d -A | sh'],
+                                stdout=subprocess.PIPE, text=True)
+        output = result.stdout.replace('\r', '')
+        if '==== begin\n' not in output or '==== end' not in output:
+            sys.stdout.write(output)
+            self.fail('no answer from the image over SSH')
+        return output.split('==== begin\n', 1)[1].split('==== end', 1)[0]
+
+    def show(self, script):
+        output = self.guest(script)
+        sys.stdout.write(output)
+        return output
+
+    def fail(self, message):
+        if self.keyboard_out:
+            self.keyboard_out = False
+            self.qemu('device_add usb-kbd,id=check-xdarwin-kbd')
+        if self.server_up:
+            self.server_up = False
+            self.guest(f'killall -TERM {self.names} 2> /dev/null; sleep 5')
+        sys.exit('check-xdarwin: ' + message)
+
+    def start_x(self):
+        output = self.show(START_X)
+        if 'X answers' not in output:
+            self.show('cat /tmp/X.log')
+            self.fail('X does not answer')
+        self.server_up = True
+
+    def stop_x(self, signal):
+        servers = ' || '.join(f'$2 == "{name}"' for name in self.names.split())
+        output = self.show(f"killall -{signal} {self.names} 2> /dev/null; sleep 5; ps -axco pid,command | awk '{servers}'")
+        self.server_up = False
+        if output.strip():
+            self.fail(f'a server is left after {signal}')
+        print(f'no server left after {signal}')
+
+    def screen(self, name):
+        ppm = os.path.join(self.folder, name + '.ppm')
+        self.qemu(f'screendump {ppm}')
+        for _ in range(50):
+            if os.path.exists(ppm) and os.path.getsize(ppm) > 0:
+                break
+            time.sleep(0.2)
+        time.sleep(0.5)
+        with open(ppm, 'rb') as file:
+            data = file.read()
+        os.remove(ppm)
+        header = re.match(rb'P6\s+(\d+)\s+(\d+)\s+(\d+)\s', data)
+        if not header or header.group(3) != b'255':
+            self.fail(f'the screen {name} could not be read')
+        width, height = int(header.group(1)), int(header.group(2))
+        pixels = data[header.end():header.end() + width * height * 3]
+        rows = [pixels[y * width * 3:(y + 1) * width * 3] for y in range(height)]
+        png = os.path.join(self.folder, name + '.png')
+        write_png(png, width, height, rows)
+        colours = len({pixels[i:i + 3] for i in range(0, len(pixels), 3)})
+        print(f'screen {png}: {width}x{height}, {colours} colours')
+        if colours < 2:
+            self.fail(f'the screen {name} is all one colour')
+        return pixels
+
+    def pointer_into_xev(self):
+        self.qemu(*['mouse_move -2000 -2000'] * 3)
+        self.qemu(*['mouse_move 10 10'] * 8)
+
+    def xev_events(self):
+        log = self.guest("tr -d '\\r' < /tmp/xev.log")
+        found = []
+        for block in re.split(r'\n\s*\n', log):
+            kind = re.match(r'\s*(\w+) event', block)
+            if not kind:
+                continue
+            synthetic = re.search(r'synthetic (YES|NO)', block)
+            key = re.search(r'keycode (\d+) \(keysym (0x[0-9a-f]+), ([^)]+)\)', block)
+            button = re.search(r'button (\d+)', block)
+            root = re.search(r'root:\((-?\d+),(-?\d+)\)', block)
+            found.append({'kind': kind.group(1), 'synthetic': synthetic.group(1) if synthetic else '?',
+                          'keycode': key.group(1) if key else None, 'keysym': key.group(3) if key else None,
+                          'button': button.group(1) if button else None,
+                          'root': f'({root.group(1)},{root.group(2)})' if root else ''})
+        return found
+
+    def check_keys(self, events, names):
+        keys = [event for event in events if event['kind'] in ('KeyPress', 'KeyRelease')]
+        for event in keys:
+            print(f"{event['kind']}\tsynthetic {event['synthetic']}\troot:{event['root']}\t"
+                  f"keycode {event['keycode']} ({event['keysym']})")
+        for name in names:
+            for kind in ('KeyPress', 'KeyRelease'):
+                if not [event for event in keys if event['kind'] == kind and event['keysym'] == name]:
+                    self.fail(f'no {kind} of {name} in xev\'s log')
+        synthetic = [event for event in keys if event['synthetic'] != 'NO']
+        if synthetic:
+            self.fail(f"a synthetic key event: {synthetic[0]['kind']} of {synthetic[0]['keysym']}")
+        print(f"MappingNotify: {len([event for event in events if event['kind'] == 'MappingNotify'])}")
+
+    def keymap_entries(self):
+        output = self.show(KEYMAP)
+        return int(re.search(r'core keymap entries: (\d+)', output).group(1))
+
+    def test_1(self):
+        print('==== 1. the server starts')
+        self.show('ls -l /usr/X11/bin/X /usr/X11/bin/XDarwin @SERVER@; md5 /usr/X11/bin/XDarwin @SERVER@')
+        self.start_x()
+        self.show('echo "==== log"; cat /tmp/X.log')
+        self.screen('1-start')
+
+    def test_2(self):
+        print('==== 2. twm and xterm')
+        output = self.show('nohup twm > /tmp/twm.log 2>&1 < /dev/null &\n'
+                           'nohup xterm -geometry 80x24-10+200 > /tmp/xterm.log 2>&1 < /dev/null &\n'
+                           'sleep 8\n'
+                           "xdpyinfo | sed -n '1,12p;/^screen #0/,/^  depth of root/p'\n"
+                           'echo "==== windows"\n'
+                           'xwininfo -root -tree | grep -i -e xterm -e twm\n'
+                           'cat /tmp/twm.log /tmp/xterm.log')
+        windows = output.split('==== windows', 1)[-1]
+        for name in ('xterm', 'TWM Icon Manager'):
+            if name not in windows:
+                self.fail(f'no window of {name}')
+        self.screen('2-twm-xterm')
+
+    def test_3(self):
+        print('==== 3. the keyboard')
+        self.show('grep -i -e XKB -e keymap /tmp/X.log')
+        before = self.keymap_entries()
+        self.show(START_XEV)
+        self.pointer_into_xev()
+        self.qemu(*[f'sendkey {key}' for key, _ in KEYS])
+        time.sleep(2)
+        self.check_keys(self.xev_events(), [name for _, names in KEYS for name in names])
+        after = self.keymap_entries()
+        print(f'core keymap entries: {before} before the keys, {after} after')
+        self.screen('3-keyboard')
+
+    def test_4(self):
+        print('==== 4. the mouse')
+        self.qemu('mouse_move 10 0', 'mouse_move 0 10', 'mouse_move -10 0')
+        self.qemu('mouse_button 1', 'mouse_button 0', 'mouse_button 2', 'mouse_button 0', 'mouse_button 4',
+                  'mouse_button 0')
+        self.qemu('mouse_move 0 0 1', 'mouse_move 0 0 -1')
+        time.sleep(2)
+        events = self.xev_events()
+        motions = [event for event in events if event['kind'] == 'MotionNotify']
+        buttons = [event for event in events if event['kind'] in ('ButtonPress', 'ButtonRelease')]
+        print(f'MotionNotify: {len(motions)}' + (f", the last at {motions[-1]['root']}" if motions else ''))
+        for event in buttons:
+            print(f"{event['kind']}\tsynthetic {event['synthetic']}\troot:{event['root']}\tbutton {event['button']}")
+        if not motions:
+            self.fail('no motion event in xev\'s log')
+        for number in '12345':
+            if not [event for event in buttons if event['kind'] == 'ButtonPress' and event['button'] == number]:
+                self.fail(f'no press of button {number} in xev\'s log')
+        if [event for event in motions + buttons if event['synthetic'] != 'NO']:
+            self.fail('a synthetic pointer event')
+        self.screen('4-mouse')
+
+    def test_5(self):
+        print('==== 5. the screen follows the drawing')
+        self.show('killall xev script 2> /dev/null\n'
+                  'nohup xclock -update 1 -geometry 160x160-10+10 > /dev/null 2>&1 < /dev/null &\n'
+                  "nohup xterm -geometry 100x40+40+40 -e sh -c 'ls -lR /usr; sleep 60' > /dev/null 2>&1 < /dev/null &\n"
+                  'sleep 3')
+        first = self.screen('5-a')
+        time.sleep(3)
+        second = self.screen('5-b')
+        if first == second:
+            self.fail('the two screens three seconds apart are the same')
+        print('the two screens differ')
+
+    def test_6(self):
+        print('==== 6. stops and restarts')
+        self.stop_x('TERM')
+        self.qemu('sendkey ret')
+        time.sleep(2)
+        self.screen('6-console')
+        for number in (1, 2, 3):
+            self.start_x()
+            self.show('nohup xterm -geometry 80x24+40+40 > /dev/null 2>&1 < /dev/null &\n'
+                      "sleep 4; xdpyinfo | sed -n '/^screen #0/,/^  dimensions/p'")
+            self.screen(f'6-run-{number}')
+            self.stop_x('TERM')
+        self.start_x()
+        self.stop_x('KILL')
+        self.qemu('sendkey ret')
+        time.sleep(2)
+        self.screen('6-console-after-kill')
+        self.start_x()
+        self.screen('6-run-after-kill')
+        self.stop_x('TERM')
+
+    def test_no_keyboard(self):
+        print('==== no keyboard')
+        path = keyboard_path(self.qemu('info qom-tree'))
+        if not path:
+            self.fail('QEMU has no usb-kbd to take out')
+        print(f'device_del {path}')
+        self.qemu(f'device_del {path}')
+        self.keyboard_out = True
+        time.sleep(3)
+        if 'keyboards: 0' not in self.show(KEYBOARDS):
+            self.fail('the keyboard is still there after device_del')
+        self.start_x()
+        log = self.show('cat /tmp/X.log')
+        if NO_KEYBOARD not in log:
+            self.fail(f'the log lacks "{NO_KEYBOARD}"')
+        before = self.keymap_entries()
+        if 'no window' in self.show(START_XEV):
+            self.fail('xev has no window')
+        self.pointer_into_xev()
+        self.qemu('mouse_button 1', 'mouse_button 0')
+        time.sleep(2)
+        events = self.xev_events()
+        motions = len([event for event in events if event['kind'] == 'MotionNotify'])
+        presses = len([event for event in events if event['kind'] == 'ButtonPress'])
+        print(f'with no keyboard: MotionNotify {motions}, ButtonPress {presses}')
+        if not motions or not presses:
+            self.fail('the pointer\'s events are missing with no keyboard')
+        lines = self.guest(f'grep -c "{NO_KEYBOARD}" /tmp/X.log').strip()
+        self.show('killall xev script; sleep 3')
+        again = self.guest(f'grep -c "{NO_KEYBOARD}" /tmp/X.log').strip()
+        print(f'"{NO_KEYBOARD}" in the log: {lines} times before the last client ends, {again} after')
+        if not lines.isdigit() or not again.isdigit() or int(again) <= int(lines):
+            self.fail('the log lacks the line again after the reset')
+        if 'X answers' not in self.show(POLL_X):
+            self.fail('X does not answer after the reset')
+        self.keymap_entries()
+        self.show(START_XEV)
+        self.pointer_into_xev()
+        self.qemu('device_add usb-kbd,id=check-xdarwin-kbd')
+        self.keyboard_out = False
+        time.sleep(5)
+        self.show(KEYBOARDS)
+        self.qemu('sendkey a')
+        time.sleep(2)
+        self.check_keys(self.xev_events(), ['a'])
+        after = self.keymap_entries()
+        print(f'core keymap entries: {before} with no keyboard, {after} after the first key')
+        if after == before:
+            self.fail('the core keymap does not change at the first key')
+        self.screen('no-keyboard')
+        self.show('echo "==== log"; cat /tmp/X.log')
+        self.stop_x('TERM')
+
+
+def keyboard_path(tree):
+    stack = []
+    for line in tree.split('\n'):
+        match = re.match(r'( *)(/\S+) \(([^)]*)\)', line)
+        if not match:
+            continue
+        depth = len(match.group(1))
+        while stack and stack[-1][0] >= depth:
+            stack.pop()
+        stack.append((depth, match.group(2)))
+        if match.group(3) == 'usb-kbd':
+            return ''.join(name for _, name in stack)
+    return None
+
+
+def write_png(path, width, height, rows):
+    def chunk(kind, body):
+        return struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body) & 0xffffffff)
+    raw = b''.join(b'\0' + row for row in rows)
+    with open(path, 'wb') as png:
+        png.write(b'\x89PNG\r\n\x1a\n')
+        png.write(chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)))
+        png.write(chunk(b'IDAT', zlib.compress(raw, 9)))
+        png.write(chunk(b'IEND', b''))
+
+
+def main(argv):
+    sys.stdout.reconfigure(line_buffering=True)
+    server, no_keyboard, positional = '/usr/X11/bin/X', False, []
+    for arg in argv:
+        if arg.startswith('--server='):
+            server = arg.split('=', 1)[1]
+        elif arg == '--no-keyboard':
+            no_keyboard = True
+        elif arg.startswith('--'):
+            sys.exit(USAGE)
+        else:
+            positional.append(arg)
+    if len(positional) != 4:
+        sys.exit(USAGE)
+    host, port, monitor, folder = positional
+    folder = os.path.abspath(folder)
+    if ' ' in folder:
+        sys.exit(USAGE)
+    os.makedirs(folder, exist_ok=True)
+    check = Check(host, port, monitor, folder, server)
+    for test in (check.test_1, check.test_2, check.test_3, check.test_4, check.test_5, check.test_6):
+        test()
+    if no_keyboard:
+        check.test_no_keyboard()
+    print('check-xdarwin: tests 1 to 6 passed' + (', and the start with no keyboard' if no_keyboard else ''))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
