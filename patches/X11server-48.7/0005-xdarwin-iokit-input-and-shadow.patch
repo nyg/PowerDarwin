@@ -1,4 +1,17 @@
 PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, under the licence of the files changed.
+--- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwin.c
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwin.c
+@@ -155,8 +155,8 @@
+   ErrorF(" (%s)", XF86_CUSTOM_VERSION);
+ #endif
+   ErrorF("\nRelease Date: %s\n", XF86_DATE);
+-  ErrorF("X Protocol Version %d, Revision %d, %s\n",
+-         X_PROTOCOL, X_PROTOCOL_REVISION, XORG_RELEASE );
++  ErrorF("X Protocol Version %d, Revision %d\n",
++         X_PROTOCOL, X_PROTOCOL_REVISION);
+   ErrorF("Build Operating System: %s %s\n", OSNAME, OSVENDOR);
+ #ifdef HAS_UTSNAME
+   {
 --- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinEvents.c
 +++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinEvents.c
 @@ -77,6 +77,8 @@
