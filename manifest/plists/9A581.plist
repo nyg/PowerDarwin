@@ -4903,6 +4903,8 @@
 					ld64,
 					libgcc,
 					libutil,
+					pam,
+					remote_cmds,
 					shell_cmds,
 					system_cmds,
 					text_cmds,
@@ -4926,6 +4928,7 @@
 					X11server,
 					dyld,
 					libgcc,
+					pam,
 					zlib,
 				);
 				staticlib = (

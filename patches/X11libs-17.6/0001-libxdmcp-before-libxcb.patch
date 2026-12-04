@@ -1,0 +1,13 @@
+PowerDarwin D135, 2026-12-04: changes to X11libs 17.6, under the licence of the files changed.
+--- a/build
++++ b/build
+@@ -160,8 +160,8 @@
+     build("xtrans");
+     build("libpthread-stubs");
+     build("libXau");
+-    build("libxcb");
+     build("libXdmcp");
++    build("libxcb");
+     build("libX11");
+     build("libXext");
+     build("libAppleWM");

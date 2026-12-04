@@ -14,6 +14,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **AirPort, AirPort Extreme**: Apple's names for the Wi-Fi of its Macs: AirPort for the first cards, 802.11b, and AirPort Extreme for 802.11g, which on the iMac G5 is a Broadcom BCM4318. See [Wi-Fi](../synthesis/wifi.md).
 
+**AltiVec**: the vector unit of the G4 and G5 processors, which works on 128 bits at once, called VMX by IBM. pixman uses it, when the processor has it, to combine images. See [X11](../system/x11.md).
+
 **Apple80211, IO80211Family**: Leopard's closed Wi-Fi framework for programs, and its closed kernel family for Wi-Fi drivers, whose headers Apple published in `Kernel.framework` under the APSL 1.1. OpenBCM43 and the command `wifi` take their place on the image. See [Wi-Fi](../synthesis/wifi.md).
 
 **AppleFWOHCI**: Apple's driver of the FireWire controller, a plug-in of IOFireWireFamily that no published source holds. Without it, or our OpenFWOHCI in its place, no FireWire device appears. See [FireWire](../system/firewire.md).
@@ -275,6 +277,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **first-boot**: the script that `make-test-image` puts in `/usr/libexec` and that launchd runs before getty: at the first boot it asks on the console for root's password, makes the SSH host keys and turns SSH on ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)). See [Making the image](../method/making-the-image.md#the-first-boot).
 
 **`fixincludes`**: the step of gcc's build that copies the system's headers into gcc's own folder, repairing what it needs to. See [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md).
+
+**flat namespace, two-level namespace**: two ways a Mach-O file's imports are bound. With a two-level namespace each import names the library that defines it; with a flat namespace dyld takes the symbol from whichever loaded image defines it first. Some of the X11 libraries are linked with a flat namespace. See [X11](../system/x11.md).
 
 **fontconfig**: the library that finds fonts by name and properties for X programs, with its tools `fc-list`, `fc-match` and `fc-cache`. X11proto builds it. See [X11](../system/x11.md).
 

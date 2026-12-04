@@ -80,6 +80,7 @@ sudo rm -rf $mount/usr/libexec/SmartCardServices/drivers/*.bundle "$mount/Librar
 sudo rm -f $mount/usr/lib/libncurses.5.dylib
 sudo rm -f $mount/usr/share/misc/bootblockdata
 sudo rm -rf $mount/Developer
+sudo rm -f $mount/usr/X11/bin/Xnest $mount/usr/X11/bin/Xfake $mount/usr/X11/man/man1/Xnest.1
 sudo rm -f $mount/System/Library/Frameworks/Python.framework/Versions/2.5/lib/python2.5/distutils/command/wininst-*.exe
 printf '#!/bin/sh\nexit 0\n' | sudo tee $mount/usr/bin/dsymutil > /dev/null
 sudo chmod 755 $mount/usr/bin/dsymutil
@@ -165,6 +166,8 @@ sudo tee $mount/Library/Preferences/SystemConfiguration/com.apple.Boot.plist > /
 </plist>
 EOF
 sudo sed -i '' 's/^#X11Forwarding no$/X11Forwarding yes/' $mount/private/etc/sshd_config
+grep -q '^X11Forwarding yes$' $mount/private/etc/sshd_config || { echo "make-test-image: sshd_config has no #X11Forwarding no line to turn on" >&2; exit 1; }
+sudo sed "s/^# login:/# xdm:/" $mount/private/etc/pam.d/login | sudo tee $mount/private/etc/pam.d/xdm > /dev/null
 sudo chroot $mount /usr/X11/bin/fc-cache -s
 
 sudo mkdir -p $doc/licenses $doc/notices

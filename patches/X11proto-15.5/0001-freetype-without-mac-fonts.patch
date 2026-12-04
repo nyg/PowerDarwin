@@ -1,6 +1,0 @@
-PowerDarwin D131, 2026-12-03: changes to X11proto 15.5, under the licence of the files changed.
---- a/freetype/conf_flags
-+++ b/freetype/conf_flags
-@@ -1 +1 @@
----with-old-mac-fonts
-+--without-old-mac-fonts
