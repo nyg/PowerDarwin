@@ -1,4 +1,4 @@
-PowerDarwin D???, 2026-12-04: changes to X11server 48.7 that build replacements/XDarwin, which stage-sources copies into hw/darwin, under the licence of the files changed.
+PowerDarwin D146, 2026-12-04: changes to X11server 48.7 that build replacements/XDarwin, which stage-sources copies into hw/darwin, under the licence of the files changed.
 --- a/kdrive/xorg-server-1.4.2-apple33/configure.ac
 +++ b/kdrive/xorg-server-1.4.2-apple33/configure.ac
 @@ -550,6 +550,7 @@
