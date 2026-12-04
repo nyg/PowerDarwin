@@ -68,7 +68,7 @@ QEMU's OHCI USB model stops about 90 seconds after boot under our drivers, so US
 
 ### More of Leopard's commands
 
-Each of these comes from a project of the 9L30 build list that is not built: `od`, `hexdump` and `ctags` (developer_cmds 49), `bc` and `dc` (bc 21), `cal` and `units` (misc_cmds 23), `uuencode`, `uudecode` and `write` (basic_cmds 48), `mail` (mail_cmds 22), `ftp` (lukemftp 11), `sudo` (sudo 28), `tcpdump` (tcpdump 23), `periodic` and `newsyslog` (crontabs 34), and the shells `tcsh`, `zsh` and `ksh` (tcsh 60, zsh 48, ksh 13). [Everyday commands](../system/commands.md) lists those that are built.
+Each of these comes from a project of the 9L30 build list that is not built: `bc` and `dc` (bc 21), `cal` and `units` (misc_cmds 23), `uuencode`, `uudecode` and `write` (basic_cmds 48), `mail` (mail_cmds 22), `ftp` (lukemftp 11), `sudo` (sudo 28), `tcpdump` (tcpdump 23), `periodic` and `newsyslog` (crontabs 34), and the shells `tcsh`, `zsh` and `ksh` (tcsh 60, zsh 48, ksh 13). [Everyday commands](../system/commands.md) lists those that are built.
 
 ### HTTPS to current sites
 
@@ -130,7 +130,7 @@ mindmap
       USB key as startup disk
       QEMU's OHCI
     Userland
-      od, bc, sudo and more
+      bc, sudo and more
       HTTPS with TLS 1.2
       DTrace, Python's Carbon modules
       Samba's SPNEGO

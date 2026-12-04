@@ -34,7 +34,7 @@ The rules below give the details.
 - Takes keys from a Bluetooth keyboard paired under Leopard, through the HID mode of the iMac G5's Bluetooth module, with no Bluetooth code.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` holds nothing but what Apple's own files or the missing closed parts cause.
 
-Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `od`, `bc`, `sudo` and `zsh`.
+Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `bc`, `sudo` and `zsh`.
 
 ## Credits
 
