@@ -65,7 +65,7 @@ PowerDarwin is built on a PowerPC Mac running Leopard 10.5.8 with Xcode 3.1.4. L
 1. On a current computer, macOS or Linux, with `git`, `curl` and Java 6 or later, clone this repo and run `scripts/download-kit`. It checks every file against its SHA-256 and packs them into `PowerDarwin-kit.tar`, about 2.2 GB. If a download fails, run it again: it keeps what it has.
 2. Install Xcode 3.1.4, `xcode314_2809_developerdvd.dmg` from [Apple's developer downloads](https://developer.apple.com/download/all/), on the PowerPC Mac.
 3. Copy the kit to the PowerPC Mac, on a USB key or over HTTP (`python3 -m http.server` on the current computer, `curl -O` on the Mac).
-4. On the PowerPC Mac, set Computer sleep to Never in Energy Saver, then run `tar -xf PowerDarwin-kit.tar`, `cd PowerDarwin` and `sudo scripts/build-image`. It builds every project in the order of [manifest/build-order](manifest/build-order), makes the image, `/private/var/tmp/PowerDarwin.dmg`, and checks every file on it. If a build fails, it stops; run it again to go on from there.
+4. On the PowerPC Mac, set Computer sleep to Never in Energy Saver, then run `tar -xf PowerDarwin-kit.tar`, `cd PowerDarwin` and `sudo scripts/build-image`. It builds every project in the order of [manifest/build-order](manifest/build-order), makes the image, `/private/var/tmp/PowerDarwin.dmg`, and checks every file on it. If a build fails, it stops; run it again to go on from there. For an image without X11, run `scripts/make-test-image --without-x11` once the build is done, with the same `--folder` if one was given: it makes the image again, without X11.
 
 The book's Method chapters explain each script, and how to build one project at a time.
 
@@ -83,7 +83,7 @@ ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group
 
 ### On a PowerPC Mac
 
-From Leopard, with a clone of this repo, run `sudo scripts/install-image --image=PowerDarwin-<name>.img`. It puts PowerDarwin on a new partition taken from a Journaled HFS+ volume, Leopard's own included, on an existing partition or on a whole disk; asks for the time zone, the NTP server and root's password; and shows what it will do before it changes anything. Hold Option at power-on to start PowerDarwin; `bless --mount /Volumes/<Leopard volume> --setOF` and `reboot` go back to Leopard. SSH takes root's password: keep the Mac on a network you trust.
+From Leopard, with a clone of this repo, run `sudo scripts/install-image --image=PowerDarwin-<name>.img`. It puts PowerDarwin on a new partition taken from a Journaled HFS+ volume, Leopard's own included, on an existing partition or on a whole disk; asks for the time zone, the NTP server and root's password; and shows what it will do before it changes anything. With `--without-x11`, it leaves X11 out of the installed system. Hold Option at power-on to start PowerDarwin; `bless --mount /Volumes/<Leopard volume> --setOF` and `reboot` go back to Leopard. SSH takes root's password: keep the Mac on a network you trust.
 
 ### On a USB key
 
