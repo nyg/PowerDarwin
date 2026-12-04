@@ -88,25 +88,48 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
                  DarwinModeProcessEvent(&xe);
 --- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinKeyboard.c
 +++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinKeyboard.c
-@@ -465,8 +465,17 @@
+@@ -68,6 +68,8 @@
+ #include <errno.h>
+ #include <sys/stat.h>
+ #include <IOKit/hidsystem/event_status_driver.h>
++#include <IOKit/hidsystem/IOHIDLib.h>
++#include <IOKit/hidsystem/IOHIDParameter.h>
+ #include <IOKit/hidsystem/ev_keymap.h>
+ #include <architecture/byte_order.h>  // For the NXSwap*
+ #include "darwin.h"
+@@ -465,12 +467,29 @@
      }
  
      if (!haveKeymap) {
-+        char probe;
++        io_service_t keyboard;
++        CFTypeRef    mapping = NULL;
 +
          // get the Darwin keyboard map
 -        keyMap.size = NXKeyMappingLength( darwinParamConnect );
-+        // NXKeyMappingLength returns 0 since Mac OS X 10.5, whose
-+        // IOHIDGetParameter refuses an empty buffer; a one-byte read
-+        // returns the whole length instead.
-+        keyMap.size = 1;
-+        keyMap.mapping = &probe;
-+        if (!NXGetKeyMapping( darwinParamConnect, &keyMap )) {
-+            return FALSE;
+-        keyMap.mapping = (char*) xalloc( keyMap.size );
+-        if (!NXGetKeyMapping( darwinParamConnect, &keyMap )) {
++        // Since Mac OS X 10.5 the HID system holds no key mapping for
++        // NXGetKeyMapping to return; the keyboard driver publishes it.
++        keyboard = IOServiceGetMatchingService( kIOMasterPortDefault,
++                                                IOServiceMatching( kIOHIKeyboardClass ) );
++        if (keyboard) {
++            mapping = IORegistryEntryCreateCFProperty( keyboard, CFSTR(kIOHIDKeyMappingKey),
++                                                       kCFAllocatorDefault, kNilOptions );
++            IOObjectRelease( keyboard );
 +        }
-         keyMap.mapping = (char*) xalloc( keyMap.size );
-         if (!NXGetKeyMapping( darwinParamConnect, &keyMap )) {
++        if (!mapping || CFGetTypeID( mapping ) != CFDataGetTypeID()) {
++            if (mapping)
++                CFRelease( mapping );
              return FALSE;
+         }
++        keyMap.size = CFDataGetLength( (CFDataRef) mapping );
++        keyMap.mapping = (char*) xalloc( keyMap.size );
++        CFDataGetBytes( (CFDataRef) mapping, CFRangeMake( 0, keyMap.size ),
++                        (UInt8 *) keyMap.mapping );
++        CFRelease( mapping );
+     }
+ 
+     keyMapStream = new_data_stream( (unsigned char const*)keyMap.mapping,
 --- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKit.c
 +++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKit.c
 @@ -63,7 +63,7 @@

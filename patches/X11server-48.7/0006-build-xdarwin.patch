@@ -69,7 +69,7 @@ PowerDarwin D???, 2026-12-03: changes to X11server 48.7 and to X.Org's hw/darwin
  	for i in $(SUBDIRS) ; do $(MAKE) -C $$i relink ; done
 --- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/Makefile.am
 +++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/Makefile.am
-@@ -1,287 +1,48 @@
+@@ -1,287 +1,49 @@
  noinst_LIBRARIES = libdarwinShared.a
 -libdarwin_XINPUT_SRCS = darwinXinput.c
  
@@ -164,7 +164,9 @@ PowerDarwin D???, 2026-12-03: changes to X11server 48.7 and to X.Org's hw/darwin
  XDarwin_LDFLAGS =  \
 -                 -XCClinker -Objc \
                   -Wl,-u,_miDCInitialize \
-                  -Wl,-framework,IOKit
+-                 -Wl,-framework,IOKit
++                 -Wl,-framework,IOKit \
++                 -Wl,-framework,CoreFoundation
  
 -Xquartz_LDFLAGS =  \
 -                 -XCClinker -Objc \
