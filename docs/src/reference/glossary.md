@@ -742,7 +742,11 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **Xephyr**: an X server whose screen is a window of another X server, built by X11server 48.7. See [X11](../system/x11.md).
 
+**Xfake**: kdrive's test X server, whose screen is only memory, as Xvfb's is, built by X11server 48.7. See [X11](../system/x11.md).
+
 **Xlib, xcb**: the C libraries through which X clients speak the X protocol: Xlib, `libX11`, and xcb, `libxcb`, a smaller binding of the same protocol. See [X11](../system/x11.md).
+
+**Xnest**: an X server whose screen is a window of another X server, older than Xephyr, built by X11server 48.7. See [X11](../system/x11.md).
 
 **xnu**: Darwin's kernel: Mach, a BSD layer and IOKit. See [What Darwin is](../background/what-darwin-is.md).
 

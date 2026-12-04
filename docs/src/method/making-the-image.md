@@ -81,7 +81,6 @@ Then the script removes what a Root installs and the image must not hold:
 | `/usr/lib/libncurses.5.dylib` | an Apple binary from 2006, prebuilt in ncurses' source | rule 5 |
 | `/usr/share/misc/bootblockdata` | 68k boot blocks, prebuilt in bless' source ([D91](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d91)) | rule 5 |
 | `/Developer` | Xcode's folder, where some of the toolchain's Roots install documentation | not part of the system |
-| `Xnest`, its manual page, and `Xfake`, in `/usr/X11` | two of the X servers that X11server's build makes: Xnest shows its screen in a window of another X server, and Xfake, a kdrive server, keeps its screen in memory | Xnest does what Xephyr does, and Xfake what Xvfb does ([X11](../system/x11.md)) |
 | `wininst-*.exe` in Python's `distutils` | Windows programs, prebuilt in Python's source, from which `distutils` makes Windows installers | rule 5 |
 
 ### The drivers
@@ -188,7 +187,7 @@ check-image <image.dmg> <build folder> [project...]
 
 The check compares contents, not names. A file from Leopard at the same path as ours would have a name the Roots know and a content they do not, and would be listed. Since `Roots/<project>/` holds only Roots that darwinbuild built here, and the downloaded Roots stay packed in `Roots/.DownloadCache/`, a file that passes is in the Root of one of our builds. That shows that nothing on the image comes from outside the builds, not that each file was compiled: a prebuilt binary that a source carries would pass, and only `make-test-image`'s `rm` lines keep those off.
 
-The only files it may list are those of the table above: 26, the font caches, and those of `/usr/share/doc/PowerDarwin`, with two more in a test image with the test password, and 24 and no font cache in an image without X11. A release image of 29,596 files passed it so ([The first boot](#the-first-boot)); the image with the Wi-Fi driver and its firmware held 29,606 files, and the check again found only those that `make-test-image` writes and the documents ([OpenBCM43: Wi-Fi](../synthesis/openbcm43.md#the-build)), as it did on the test image with X11, of 37,621 files ([X11](../system/x11.md#the-image)).
+The only files it may list are those of the table above: 26, the font caches, and those of `/usr/share/doc/PowerDarwin`, with two more in a test image with the test password, and 24 and no font cache in an image without X11. A release image of 29,596 files passed it so ([The first boot](#the-first-boot)); the image with the Wi-Fi driver and its firmware held 29,606 files, and the check again found only those that `make-test-image` writes and the documents ([OpenBCM43: Wi-Fi](../synthesis/openbcm43.md#the-build)), as it did on the test image with X11, of 37,624 files ([X11](../system/x11.md#the-image)).
 
 ## From the image to the machines
 
