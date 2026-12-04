@@ -36,7 +36,8 @@ for arg in "$@"; do
    echo "$project-$version"
    copy_list="$root/patches/$project-$version/replacements"
    if [[ -f $copy_list ]]; then
-      while read -r folder path; do
+      while read -r folder path || [[ -n $folder ]]; do
+         [[ -n $folder && -n $path ]] || { echo "$copy_list: a line needs a folder of replacements/ and a path: '$folder'" >&2; exit 1; }
          [[ ! -e $stage/$project-$version/$path ]] || { echo "already in the source: $path" >&2; exit 1; }
          mkdir -p "$stage/$project-$version/$path"
          cp -R "$root/replacements/$folder/." "$stage/$project-$version/$path/"
