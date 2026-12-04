@@ -32,9 +32,10 @@ The rules below give the details.
 - Plays sound through the built-in audio, drives the fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does, on the iMac G5 (the fans on the 17-inch model only).
 - Joins a WPA2 Wi-Fi network at boot, and `wifi` scans, joins and saves networks, through an open driver and an open firmware for the iMac G5's AirPort Extreme.
 - Takes keys from a Bluetooth keyboard paired under Leopard, through the HID mode of the iMac G5's Bluetooth module, with no Bluetooth code.
+- X11: the X servers Xvfb and Xephyr, xterm, twm, xdm and X.Org's other programs and fonts, OpenGL drawn in software by Mesa, and X11 programs shown on another computer's screen over SSH.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` holds nothing but what Apple's own files or the missing closed parts cause.
 
-Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `bc`, `sudo` and `zsh`.
+Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, X11 on the Mac's own screen, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `bc`, `sudo` and `zsh`.
 
 ## Credits
 
@@ -112,7 +113,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 - `replacements/`: new code that stands in for a closed Apple library or driver.
 - `LICENSES/`: the texts of the licences that the patches and the copied files are under.
 - `overlay/`: files that `make-test-image` puts onto the image at the same path, `usr/libexec/first-boot`, which asks for root's password and makes the SSH host keys at the first boot, and `usr/libexec/set-root-password`, which writes the password there and for `install-image`.
-- `scripts/`: the three that build and install PowerDarwin (`download-kit`, `build-image`, `install-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `run-darwinbuild`, `assemble-openfwwf`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`), and the book's indexes (`make-book-indexes`). The book's Method chapters explain each one.
+- `scripts/`: the three that build and install PowerDarwin (`download-kit`, `build-image`, `install-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `run-darwinbuild`, `assemble-openfwwf`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`, `check-x11`), and the book's indexes (`make-book-indexes`). The book's Method chapters explain each one.
 - `hardware/`: one page per machine, with the drivers it needs.
 - `reference/`: listings and logs from Leopard, against which the image is compared, and a description of Andrew-R's darwinbuild patch.
 - `docs/`: the book, an mdBook.

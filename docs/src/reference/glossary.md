@@ -728,16 +728,22 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **X Window System, X11**: the graphical system of most Unix systems, which Leopard installs in `/usr/X11` from six projects of its build list. See [X11](../system/x11.md).
 
+**xauth, X11 forwarding**: `xauth` keeps the cookies, secret numbers, with which an X client proves that it may open a display. sshd's X11 forwarding makes a display on the remote machine, carries its clients back to the X server of the computer that logged in, and writes its cookie with `xauth`. See [X11](../system/x11.md).
+
 **XCOFF**: the program format that Open Firmware loads and runs, which BootX is built in. See [the boot chain](../background/boot-chain.md).
 
 **`/XCD/SY`, `/XCD/loper`**: where darwinbuild puts its copy of Xcode in the BuildRoot, `/System` and `/Developer` renamed to paths of the same length. See [darwinbuild and the build machine](../method/darwinbuild.md).
 
 **Xcode 3.1.4**: Apple's developer tools for Leopard, closed, needed on the build machine for `xcodebuild`. See [darwinbuild and the build machine](../method/darwinbuild.md).
 
+**xdm**: X11's display manager, which shows a login screen on an X server and starts the user's session there, on a local server or on one that asks for it over the network with XDMCP. Ours checks passwords through PAM ([D140](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d140)). See [X11](../system/x11.md).
+
 **Xephyr**: an X server whose screen is a window of another X server, built by X11server 48.7. See [X11](../system/x11.md).
 
 **Xlib, xcb**: the C libraries through which X clients speak the X protocol: Xlib, `libX11`, and xcb, `libxcb`, a smaller binding of the same protocol. See [X11](../system/x11.md).
 
 **xnu**: Darwin's kernel: Mach, a BSD layer and IOKit. See [What Darwin is](../background/what-darwin-is.md).
+
+**Xquartz**: Leopard's X server, which draws X windows among the Mac's own through the closed window server; not built ([D136](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d136)). See [X11](../system/x11.md).
 
 **Xvfb**: an X server whose screen is only memory, built by X11server 48.7; `xwd` saves its screen to a file. See [X11](../system/x11.md).

@@ -31,6 +31,8 @@ The iMac does not sleep. On Leopard that is AppleSMU's work, which is closed, an
 
 The image has no driver for the GPU itself: Leopard's, `ATIRadeon9700`, is closed, and the screen comes from the display driver that the GPU's firmware brings along, with no acceleration and no brightness control ([Heat](../system/heat.md#the-gpu-and-its-screen), [What stays closed](what-stays-closed.md)).
 
+Nor does X11 draw on that screen: the image's X servers keep their screen in memory, Xvfb, or in a window of another X server, Xephyr, and Xquartz, Leopard's server for the Mac's screen, draws through the closed window server. An X server for the screen, keyboard and mouse of the iMac itself would let X11 run there, with xdm's login screen started at boot. OpenGL draws in software, through Mesa ([X11](../system/x11.md)).
+
 ### CDs, DVDs and UDF
 
 No test has read an audio CD, and the iMac's own optical drive did not see a DVD even under Leopard. Leopard's UDF is closed and no Darwin release published one, so a disc with only a UDF volume is ejected, and a bridge disc mounts through its ISO 9660 volume ([Disks, CDs and file systems](../system/disks.md)). An open UDF could be a port of FreeBSD's `sys/fs/udf`, under a BSD licence: about 3,500 lines that read UDF's physical and sparable partitions, but neither the virtual allocation table of discs written in increments nor the metadata partition of UDF 2.50 and later, which Blu-ray discs use. Like msdosfs 136.6, it would need a kext, a `udf.fs` bundle with its probe, and `mount_udf`.
@@ -122,6 +124,7 @@ mindmap
       Wi-Fi roaming, WPA3, calibration
       sleep
       graphics acceleration
+      an X server for the screen
       audio CDs, DVDs, UDF
       line input, DSP, CoreAudio
       unpublished sources
