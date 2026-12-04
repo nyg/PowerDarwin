@@ -1,7 +1,15 @@
 PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, under the licence of the files changed.
 --- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwin.c
 +++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwin.c
-@@ -155,8 +155,8 @@
+@@ -71,6 +71,7 @@
+ #include <IOKit/IOKitLib.h>
+ #include <IOKit/hidsystem/IOHIDLib.h>
+ #include <IOKit/hidsystem/ev_keymap.h>
++#include <IOKit/hidsystem/event_status_driver.h>
+ 
+ #include "darwin.h"
+ #include "darwinClut8.h"
+@@ -155,8 +156,8 @@
    ErrorF(" (%s)", XF86_CUSTOM_VERSION);
  #endif
    ErrorF("\nRelease Date: %s\n", XF86_DATE);
@@ -12,7 +20,16 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
    ErrorF("Build Operating System: %s %s\n", OSNAME, OSVENDOR);
  #ifdef HAS_UTSNAME
    {
-@@ -422,22 +422,6 @@
+@@ -389,6 +390,8 @@
+         return;
+ 
+     acceleration = ctrl->num / ctrl->den;
++    if (!darwinParamConnect)
++        darwinParamConnect = NXOpenEventStatus();
+     kr = IOHIDSetMouseAcceleration( darwinParamConnect, acceleration );
+     if (kr != KERN_SUCCESS)
+         ErrorF( "Could not set mouse acceleration with kernel return = 0x%x.\n", kr );
+@@ -422,22 +425,6 @@
                          GetMotionHistory,
                          DarwinChangePointerControl,
                          GetMotionHistorySize(), 2 );
