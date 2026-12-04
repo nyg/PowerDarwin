@@ -88,16 +88,17 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
                  DarwinModeProcessEvent(&xe);
 --- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinKeyboard.c
 +++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/darwinKeyboard.c
-@@ -68,6 +68,8 @@
+@@ -67,6 +67,9 @@
+ #include <stdlib.h>
  #include <errno.h>
  #include <sys/stat.h>
- #include <IOKit/hidsystem/event_status_driver.h>
++#include <IOKit/IOKitLib.h>
 +#include <IOKit/hidsystem/IOHIDLib.h>
 +#include <IOKit/hidsystem/IOHIDParameter.h>
+ #include <IOKit/hidsystem/event_status_driver.h>
  #include <IOKit/hidsystem/ev_keymap.h>
  #include <architecture/byte_order.h>  // For the NXSwap*
- #include "darwin.h"
-@@ -465,12 +467,29 @@
+@@ -465,12 +468,29 @@
      }
  
      if (!haveKeymap) {
