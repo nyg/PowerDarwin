@@ -63,7 +63,13 @@ nohup @SERVER@ :0 -nolisten tcp > /tmp/X.log 2>&1 < /dev/null &
 START_XEV = '''killall xev script 2> /dev/null
 rm -f /tmp/xev.log
 nohup script -t 0 -q /tmp/xev.log xev -geometry 700x500+0+0 > /dev/null 2>&1 < /dev/null &
-sleep 4'''
+n=0
+until xwininfo -root -tree 2> /dev/null | grep -q '"Event Tester"'; do
+   n=$((n + 1))
+   if [ $n -ge 20 ]; then echo "xev has no window after 20 s"; break; fi
+   sleep 1
+done
+sleep 2'''
 
 KEYMAP = 'echo "core keymap entries: $(xmodmap -pk | grep -c 0x)"'
 
@@ -320,7 +326,8 @@ class Check:
         if NO_KEYBOARD not in log:
             self.fail(f'the log lacks "{NO_KEYBOARD}"')
         before = self.keymap_entries()
-        self.show(START_XEV)
+        if 'no window' in self.show(START_XEV):
+            self.fail('xev has no window')
         self.pointer_into_xev()
         self.qemu('mouse_button 1', 'mouse_button 0')
         time.sleep(2)
