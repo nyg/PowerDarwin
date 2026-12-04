@@ -1,0 +1,12 @@
+PowerDarwin D144, 2026-12-04: changes to pam_modules 36.2, under the licence of the files changed.
+--- a/pam_uwtmp/pam_uwtmp.c
++++ b/pam_uwtmp/pam_uwtmp.c
+@@ -32,6 +32,8 @@
+ 	status = pam_get_item(pamh, PAM_TTY, (void *)&tty);
+ 	if( status != PAM_SUCCESS )
+ 		return status;
++	if( tty == NULL )
++		return PAM_IGNORE;
+ 
+ 	if( (u = calloc(1, sizeof(*u))) == NULL )
+ 		return PAM_BUF_ERR;

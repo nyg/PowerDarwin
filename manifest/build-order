@@ -295,6 +295,7 @@ build rsync
 build zip
 build screen
 build nano
+build developer_cmds
 prepare D126
 build CFOpenDirectory
 build OpenDirectory

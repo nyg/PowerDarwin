@@ -1,0 +1,12 @@
+PowerDarwin D142, 2026-12-04: changes to X11apps 14.3, under the licence of the files changed.
+--- a/build
++++ b/build
+@@ -74,7 +74,7 @@
+     build("xwud");
+     build("setxkbmap");
+     build("xkbcomp");
+-#    build("xkeyboard-config");
++    build("xkeyboard-config");
+     build("xkbevd");
+     build("xkbprint");
+     build("xkbutils");
