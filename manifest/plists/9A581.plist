@@ -4880,7 +4880,9 @@
 					Libm,
 					Libsystem,
 					X11apps,
+					X11libs,
 					X11misc,
+					X11proto,
 					X11server,
 					adv_cmds,
 					autoconf,
@@ -4901,6 +4903,8 @@
 					ld64,
 					libgcc,
 					libutil,
+					pam,
+					remote_cmds,
 					shell_cmds,
 					system_cmds,
 					text_cmds,
@@ -4924,6 +4928,7 @@
 					X11server,
 					dyld,
 					libgcc,
+					pam,
 					zlib,
 				);
 				staticlib = (
@@ -4937,11 +4942,15 @@
 		X11fonts = {
 			dependencies = {
 				build = (
+					CoreOSMakefiles,
 					DiskArbitration,
 					Kerberos,
 					Libm,
 					Libsystem,
 					X11apps,
+					X11fonts,
+					X11libs,
+					X11proto,
 					bash,
 					cctools,
 					configd,
@@ -5047,7 +5056,9 @@
 				build = (
 					Libm,
 					Libsystem,
+					X11libs,
 					X11misc,
+					X11proto,
 					X11server,
 					autoconf,
 					automake,

@@ -296,6 +296,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **getty**: the program that opens a terminal, prints `login:` and runs `login`. launchd starts it from system_cmds' `com.apple.getty.plist`. See [Logins, accounts and passwords](../system/accounts.md).
 
+**GLX**: OpenGL's extension to X: the calls with which a program gets an OpenGL context for an X window, and the X protocol extension through which an X server can draw OpenGL for its clients. See [X11](../system/x11.md).
+
 **gnudiff, patch_cmds**: the projects of GNU diffutils 2.8.1 and GNU patch 2.5.8, which make `cmp`, `diff`, `diff3`, `sdiff` and `patch`. See [Everyday commands](../system/commands.md).
 
 **gnutar, gnuzip**: the projects of GNU tar 1.15.1 and gzip 1.3.10, which make `/usr/bin/tar` and `/usr/bin/gzip`; gnutar builds with one more stub of the closed quarantine library ([D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122)). See [Everyday commands](../system/commands.md).
@@ -447,6 +449,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **matching**: IOKit's choice of a driver for a nub, by comparing the nub with the personalities in each kext's `Info.plist` and their probe scores. See [Hardware and boot basics](../background/hardware-basics.md).
 
 **memory-mapped register**: a device register that answers at a physical address, so that the processor reads and writes it with ordinary loads and stores. See [Hardware and boot basics](../background/hardware-basics.md).
+
+**Mesa, OpenGL**: OpenGL is the interface through which programs draw 3D graphics, and Mesa an open implementation of it. Our `libGL` is Mesa 7.0.4's, which draws every pixel with the processor, in the program itself, and sends the result to the X server as an image. See [X11](../system/x11.md).
 
 **MIG**: the Mach Interface Generator, which makes the code that packs and unpacks Mach messages from `.defs` files. See [What Darwin is](../background/what-darwin-is.md).
 
@@ -716,11 +720,15 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **Wayback Machine**: the Internet Archive's copy of old web pages, the source of darwinbuild's Roots and of some of Apple's old tarballs; [PowerDarwin-roots](https://github.com/nyg/PowerDarwin-roots) keeps copies of the Roots that are under an open-source licence. See [Leopard 9L30](../method/sources-and-roots.md).
 
+**window manager**: an X client that places, frames and moves the other clients' windows, such as twm. See [X11](../system/x11.md).
+
 **work loop**: the thread on which an IOKit driver handles its interrupts and requests. See [Hardware and boot basics](../background/hardware-basics.md).
 
 **X server, X client**: the program that owns a screen, a keyboard and a mouse in the X Window System, and the programs that draw windows on it through the X protocol, on the same machine or over a network. See [X11](../system/x11.md).
 
 **X Window System, X11**: the graphical system of most Unix systems, which Leopard installs in `/usr/X11` from six projects of its build list. See [X11](../system/x11.md).
+
+**xauth, X11 forwarding**: `xauth` keeps the cookies, secret numbers, with which an X client proves that it may open a display. sshd's X11 forwarding makes a display on the remote machine, carries its clients back to the X server of the computer that logged in, and writes its cookie with `xauth`. See [X11](../system/x11.md).
 
 **XCOFF**: the program format that Open Firmware loads and runs, which BootX is built in. See [the boot chain](../background/boot-chain.md).
 
@@ -728,6 +736,18 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **Xcode 3.1.4**: Apple's developer tools for Leopard, closed, needed on the build machine for `xcodebuild`. See [darwinbuild and the build machine](../method/darwinbuild.md).
 
+**xdm**: X11's display manager, which shows a login screen on an X server and starts the user's session there, on a local server or on one that asks for it over the network with XDMCP. Ours checks passwords through PAM ([D140](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d140)). See [X11](../system/x11.md).
+
+**Xephyr**: an X server whose screen is a window of another X server, built by X11server 48.7. See [X11](../system/x11.md).
+
+**Xfake**: kdrive's test X server, whose screen is only memory, as Xvfb's is, built by X11server 48.7. See [X11](../system/x11.md).
+
 **Xlib, xcb**: the C libraries through which X clients speak the X protocol: Xlib, `libX11`, and xcb, `libxcb`, a smaller binding of the same protocol. See [X11](../system/x11.md).
 
+**Xnest**: an X server whose screen is a window of another X server, older than Xephyr, built by X11server 48.7. See [X11](../system/x11.md).
+
 **xnu**: Darwin's kernel: Mach, a BSD layer and IOKit. See [What Darwin is](../background/what-darwin-is.md).
+
+**Xquartz**: Leopard's X server, which draws X windows among the Mac's own through the closed window server; not built ([D136](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d136)). See [X11](../system/x11.md).
+
+**Xvfb**: an X server whose screen is only memory, built by X11server 48.7; `xwd` saves its screen to a file. See [X11](../system/x11.md).

@@ -185,6 +185,7 @@ rsync	35.2
 zip	9
 screen	12
 nano	4
+developer_cmds	49
 OpenPMU	1.0
 OpenFWOHCI	1.0
 OpenRadeonPM	1.0
@@ -193,3 +194,6 @@ openfwwf	5.2
 X11proto	15.5
 X11misc	6
 X11libs	17.6
+X11server	48.7
+X11apps	14.3
+X11fonts	5.1

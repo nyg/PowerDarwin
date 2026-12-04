@@ -33,7 +33,7 @@ image=/private/var/tmp/PowerDarwin
 mount=/Volumes/PowerDarwin-image
 root_hash=$folder/root-password.hash
 doc=$mount/usr/share/doc/PowerDarwin
-userland_projects="Libm dyld bash ncurses libiconv libgcc bsm libutil libedit file_cmds shell_cmds diskdev_cmds IOKitUser ICU objc4 autozone libstdcxx zlib Libsystem launchd files pam pam_modules system_cmds text_cmds CF Security configd configd_plugins configd_executables notify DiskArbitration libresolv ipsec network_cmds tcp_wrappers OpenSSL bootp Kerberos OpenSSH tcl SQLite passwordserver_sasl passwordserver_saslkerberos DSPasswordServerFramework LDAPFramework DirectoryService DirectoryServiceDaemon CFOpenDirectory OpenDirectory grep less adv_cmds syslog ntp vim SmartCardServices SecurityTokend securityd IOKitTools BootCache hfs bless isoutil msdosfs cddafs OpenPlay Csu SystemStubs cctools ld64 gcc gcc_42 gcc_select gnumake perl expat libffi python ruby samba DarwinTools gnuzip awk gnutar file lsof top curl bzip2 gnudiff patch_cmds groff man netcat remote_cmds cron bind9 rsync zip screen nano OpenBCM43 openfwwf X11proto X11misc X11libs"
+userland_projects="Libm dyld bash ncurses libiconv libgcc bsm libutil libedit file_cmds shell_cmds diskdev_cmds IOKitUser ICU objc4 autozone libstdcxx zlib Libsystem launchd files pam pam_modules system_cmds text_cmds CF Security configd configd_plugins configd_executables notify DiskArbitration libresolv ipsec network_cmds tcp_wrappers OpenSSL bootp Kerberos OpenSSH tcl SQLite passwordserver_sasl passwordserver_saslkerberos DSPasswordServerFramework LDAPFramework DirectoryService DirectoryServiceDaemon CFOpenDirectory OpenDirectory grep less adv_cmds syslog ntp vim SmartCardServices SecurityTokend securityd IOKitTools BootCache hfs bless isoutil msdosfs cddafs OpenPlay Csu SystemStubs cctools ld64 gcc gcc_42 gcc_select gnumake perl expat libffi python ruby samba DarwinTools gnuzip awk gnutar file lsof top curl bzip2 gnudiff patch_cmds groff man netcat remote_cmds cron bind9 rsync zip screen nano developer_cmds OpenBCM43 openfwwf X11proto X11misc X11libs X11server X11apps X11fonts"
 header_projects="Libc_headers architecture Librpcsvc Libsyscall Libinfo Libm libdyld launchd_libs CommonCrypto removefile copyfile Libnotify bsm mDNSResponder cctools_ofiles objc4"
 kext_projects="IOPCIFamily IOStorageFamily IOATAFamily AppleMacRiscPCI AppleMacRISC2PE AppleKeyLargo AppleMPIC AppleCore99NVRAM AppleVIA AppleGPIO KeyLargoATA AppleFileSystemDriver IOI2CFamily IOHIDFamily IOUSBFamily IOATAPIProtocolTransport IOCDStorageFamily IODVDStorageFamily IOBDStorageFamily AppleMediaBay AppleKauaiATA AppleK2SATARoot AppleK2SATA IOGraphics AppleMacRISC4PE AppleFlashNVRAM AppleI2C IOATABlockStorage IONetworkingFamily AppleGMACEthernet OpenSMU OpenPMU IOSCSIArchitectureModelFamily IOUSBMassStorageClass IOAudioFamily AppleI2S AppleOnboardAudio OpenOnyx OpenRadeonPM IOFireWireFamily IOFireWireSBP2 IOFireWireSerialBusProtocolTransport OpenFWOHCI"
 
@@ -164,6 +164,10 @@ sudo tee $mount/Library/Preferences/SystemConfiguration/com.apple.Boot.plist > /
 </dict>
 </plist>
 EOF
+sudo sed -i '' 's/^#X11Forwarding no$/X11Forwarding yes/' $mount/private/etc/sshd_config
+grep -q '^X11Forwarding yes$' $mount/private/etc/sshd_config || { echo "make-test-image: sshd_config has no #X11Forwarding no line to turn on" >&2; exit 1; }
+sudo sed "s/^# login:/# xdm:/" $mount/private/etc/pam.d/login | sudo tee $mount/private/etc/pam.d/xdm > /dev/null
+sudo chroot $mount /usr/X11/bin/fc-cache -s
 
 sudo mkdir -p $doc/licenses $doc/notices
 sudo install -m 644 $repo/LICENSES/APSL-2.0.txt $repo/LICENSES/APSL-1.1.txt $repo/LICENSES/Apache-2.0.txt $doc/licenses/
