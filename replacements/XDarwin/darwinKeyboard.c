@@ -75,6 +75,9 @@
 #include <architecture/byte_order.h>  // For the NXSwap*
 #include "darwin.h"
 #include "darwinKeyboard.h"
+#ifdef XKB
+#include "xkbsrv.h"
+#endif
 #include <assert.h>
 #define AltMask         Mod1Mask
 #define MetaMask        Mod2Mask
@@ -221,6 +224,7 @@ static void DarwinChangeKeyboardControl( DeviceIntPtr device, KeybdCtrl *ctrl )
 }
 
 static darwinKeyboardInfo keyInfo;
+static Bool keymapPending = FALSE;
 static FILE *fref = NULL;
 static char *inBuffer = NULL;
 
@@ -791,10 +795,12 @@ static void
 DarwinLoadKeyboardMapping(KeySymsRec *keySyms)
 {
     memset(keyInfo.keyMap, 0, sizeof(keyInfo.keyMap));
+    keymapPending = FALSE;
 
     if (!DarwinParseNXKeyMapping(&keyInfo)) {
         if (!DarwinModeReadSystemKeymap(&keyInfo)) {
-            FatalError("Could not build a valid keymap.");
+            ErrorF("No keyboard: the keymap is read at the first key.\n");
+            keymapPending = TRUE;
         }
     }
 
@@ -913,10 +919,30 @@ DarwinKeyboardReload(DeviceIntPtr pDev)
 
         memmove(pDev->key->modifierMap, keyInfo.modMap, MAP_LENGTH);
         InitModMap(pDev->key);
+#ifdef XKB
+        if (!noXkbExtension) {
+            XkbApplyMappingChange(pDev, MappingKeyboard, MIN_KEYCODE,
+                                  NUM_KEYCODES, serverClient);
+            XkbApplyMappingChange(pDev, MappingModifier, 0, 0, serverClient);
+        }
+#endif
     }
 
     SendMappingNotify(MappingKeyboard, MIN_KEYCODE, NUM_KEYCODES, 0);
     SendMappingNotify(MappingModifier, 0, 0, 0);
+}
+
+
+/*
+ * DarwinKeyboardReloadPending
+ *  Read the keyboard's keymap at its first key, if the server
+ *  started or reset with no keyboard attached.
+ */
+void
+DarwinKeyboardReloadPending(DeviceIntPtr pDev)
+{
+    if (keymapPending)
+        DarwinKeyboardReload(pDev);
 }
 
 

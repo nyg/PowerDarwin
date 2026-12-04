@@ -45,6 +45,7 @@ typedef struct darwinKeyboardInfo_struct {
 } darwinKeyboardInfo;
 
 void DarwinKeyboardReload(DeviceIntPtr pDev);
+void DarwinKeyboardReloadPending(DeviceIntPtr pDev);
 unsigned int DarwinModeSystemKeymapSeed(void);
 Bool DarwinModeReadSystemKeymap(darwinKeyboardInfo *info);
 

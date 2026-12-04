@@ -319,6 +319,7 @@ void ProcessInputEvents(void) {
             switch (xe.u.u.type) {
             case KeyPress:
             case KeyRelease:
+                DarwinKeyboardReloadPending(darwinKeyboard);
                 DarwinSendKeyboardEvents(xe.u.u.type, xe.u.u.detail);
                 break;
 
@@ -336,6 +337,7 @@ void ProcessInputEvents(void) {
                 break;
 
             case kXDarwinUpdateModifiers:
+                DarwinKeyboardReloadPending(darwinKeyboard);
                 DarwinUpdateModKeys(xe.u.clientMessage.u.l.longs0);
                 break;
 
