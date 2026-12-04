@@ -2,7 +2,7 @@
 
 ## What you will learn
 
-- How the 134 rows of DEVIATIONS.md divide among its seven kinds, and why a kind describes the fix rather than the fault.
+- How the 135 rows of DEVIATIONS.md divide among its seven kinds, and why a kind describes the fix rather than the fault.
 - The causes behind the rows: a build list that misses projects, the gap between CF-Lite and Apple's CoreFoundation, closed Foundation and dtrace, code that Apple's source export removed, Apple's own Xcode against the public one, sources never published, and a few more.
 - One worked example for each cause, and which chapters tell the others.
 - How one closed header and the closed Foundation reached OpenDirectory and the four projects that use it.
@@ -10,7 +10,7 @@
 
 ## A row for every change
 
-Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md) for every patch, every workaround in the build environment and every replacement ([The rules](../method/rules.md)). Each row gives the project, the kind of change, what was changed, the error it fixes, quoted exactly, and the later Apple release with the same fix, if any. There are 134 rows, D1 to D134. Each chapter on a part of the system tells the rows of that part; this chapter looks at all of them at once, to find what made them necessary.
+Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md) for every patch, every workaround in the build environment and every replacement ([The rules](../method/rules.md)). Each row gives the project, the kind of change, what was changed, the error it fixes, quoted exactly, and the later Apple release with the same fix, if any. There are 135 rows, D1 to D135. Each chapter on a part of the system tells the rows of that part; this chapter looks at all of them at once, to find what made them necessary.
 
 ### The seven kinds
 
@@ -26,13 +26,13 @@ Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/bl
 
 ```mermaid
 xychart-beta horizontal
-    title "Rows of DEVIATIONS.md by kind, D1 to D134"
+    title "Rows of DEVIATIONS.md by kind, D1 to D135"
     x-axis ["build-env", "bug", "closed-dependency", "closed-replacement", "bitrot", "deferred", "dropped"]
     y-axis "Rows" 0 --> 40
-    bar [38, 31, 27, 26, 4, 3, 5]
+    bar [38, 32, 27, 26, 4, 3, 5]
 ```
 
-A quarter of the rows are `bug`, but few of them fix Apple's code. Of the 31, 17 change only the build list, 3 put back what the source export removed, 3 fill gaps in CF-Lite, 2 follow the public tools, Xcode's layout and darwinxref's order of flags, and 1 adds what the published source lacks; only 5 fix a fault in the code itself. The largest kind, `build-env`, changes no source at all. Most of the work of building Darwin 9 is not fixing Apple's code but supplying what the build around that code needs.
+A quarter of the rows are `bug`, but few of them fix Apple's code. Of the 32, 17 change only the build list, 1 the order of a build script, 3 put back what the source export removed, 3 fill gaps in CF-Lite, 2 follow the public tools, Xcode's layout and darwinxref's order of flags, and 1 adds what the published source lacks; only 5 fix a fault in the code itself. The largest kind, `build-env`, changes no source at all. Most of the work of building Darwin 9 is not fixing Apple's code but supplying what the build around that code needs.
 
 ### Kind and cause
 
@@ -42,7 +42,7 @@ So the rest of this chapter sorts the rows a second way, by cause. Every row has
 
 | Cause | `build-env` | `bitrot` | `bug` | `closed-replacement` | `closed-dependency` | `deferred` | `dropped` |
 |---|---|---|---|---|---|---|---|
-| The build list's gaps | D4, D5, D9, D14, D18, D19, D59, D60, D64, D98, D104, D110 | | D29, D31, D38, D47, D48, D63, D65, D71, D74, D88, D92, D96, D101, D106, D114, D133 | | | | |
+| The build list's gaps | D4, D5, D9, D14, D18, D19, D59, D60, D64, D98, D104, D110 | | D29, D31, D38, D47, D48, D63, D65, D71, D74, D88, D92, D96, D101, D106, D114, D133, D135 | | | | |
 | CF-Lite against Apple's CoreFoundation | D11 | | D54, D57, D62 | D16, D56, D79 | D21, D28, D50, D52, D109 | | |
 | Closed Foundation and dtrace | D24, D49, D97 | | | | D12, D34, D43, D55, D68, D75, D76, D77, D103 | | |
 | What the source export removed | | | D35, D90, D93 | D120 | D22, D32 | | |
@@ -64,7 +64,7 @@ So the rest of this chapter sorts the rows a second way, by cause. Every row has
 
 ### What happens
 
-darwinbuild builds each project in a BuildRoot that holds only what the project's entry in the build list names: its build, header and library dependencies ([darwinbuild and the build machine](../method/darwinbuild.md)). An entry that leaves out a project still builds on a machine where that project's files are already installed. A clean BuildRoot shows every such gap, as a missing header, library or tool. These 28 rows, the largest group, come from there: [D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4), [D5](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d5), [D9](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d9), [D14](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d14), [D18](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d18), [D19](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d19), [D29](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d29), [D31](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d31), [D38](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d38), [D47](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d47), [D48](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d48), [D59](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d59), [D60](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d60), [D63](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d63), [D64](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d64), [D65](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d65), [D71](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d71), [D74](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d74), [D88](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d88), [D92](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d92), [D96](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d96), [D98](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d98), [D101](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d101), [D104](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d104), [D106](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d106), [D110](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d110), [D114](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d114) and [D133](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d133).
+darwinbuild builds each project in a BuildRoot that holds only what the project's entry in the build list names: its build, header and library dependencies ([darwinbuild and the build machine](../method/darwinbuild.md)). An entry that leaves out a project still builds on a machine where that project's files are already installed. A clean BuildRoot shows every such gap, as a missing header, library or tool. These 29 rows, the largest group, come from there: [D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4), [D5](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d5), [D9](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d9), [D14](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d14), [D18](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d18), [D19](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d19), [D29](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d29), [D31](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d31), [D38](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d38), [D47](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d47), [D48](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d48), [D59](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d59), [D60](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d60), [D63](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d63), [D64](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d64), [D65](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d65), [D71](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d71), [D74](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d74), [D88](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d88), [D92](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d92), [D96](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d96), [D98](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d98), [D101](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d101), [D104](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d104), [D106](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d106), [D110](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d110), [D114](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d114), [D133](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d133) and [D135](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d135).
 
 They take a few forms:
 
@@ -75,6 +75,7 @@ They take a few forms:
 - Projects that include each other's headers in cycles, some of Security's parts among them (D48), and three that depend on each other in a ring (D74).
 - Architectures: a project built for `ppc i386` only, darwinbuild's default, where Apple's binary has four ([D65](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d65), D74, SystemStubs in D110).
 - Flags: the build list's `-no-cpp-precomp`, which Apple's own build of Ruby did not use, and which the diff Apple's build applies to Ruby's recorded flags does not expect (D104).
+- An order inside a project: X11libs' script builds libxcb before libXdmcp, which libxcb looks for; Apple's build machine had Leopard's own libXdmcp, and a clean BuildRoot builds libxcb without the authorisation that needs it, with no error (D135). X11libs 40, of Mac OS X 10.6, builds them in the other order.
 
 ### Worked example: a header that comes only with the install (D31)
 
@@ -292,4 +293,4 @@ Another Mac adds rows of its own only where its hardware differs: its platform d
 - [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist), where the build list's gaps are filled.
 - [scripts/prepare-buildroot](https://github.com/nyg/PowerDarwin/blob/master/scripts/prepare-buildroot), one step per `build-env` row that puts files into the build environment.
 - [The rules](../method/rules.md), for the kinds and the order of fixes, and [Indexes](../reference/indexes.md), for every row with the chapters that name it.
-- The chapters by subject, which tell the rows in their place: D7 and D25 in [darwinbuild and the build machine](../method/darwinbuild.md); D28 in [Booting](../system/booting.md); D31, D35, D39, D40 and D116 in [Drivers](../system/drivers.md); D85 and D86 in [Disks, CDs and file systems](../system/disks.md); D119 and D120 in [FireWire](../system/firewire.md); D93, D94 and D95 in [Sound](../system/sound.md); D83 in [The clock, restart and power-off](../system/clock-and-power.md); D118 in [OpenPMU](../system/openpmu.md); D117 in [Heat](../system/heat.md); D12, D13, D56 and D62 in [libSystem, dyld and CoreFoundation](../system/libsystem.md); D65 and D74 in [Logins, accounts and passwords](../system/accounts.md); D48, D49 and D55 in [Security and login sessions](../system/security.md); D20 in [Everyday commands](../system/commands.md); D97, D102 and D103 in [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md); D113 in [Samba](../system/samba.md); D131 to D134 in [X11](../system/x11.md).
+- The chapters by subject, which tell the rows in their place: D7 and D25 in [darwinbuild and the build machine](../method/darwinbuild.md); D28 in [Booting](../system/booting.md); D31, D35, D39, D40 and D116 in [Drivers](../system/drivers.md); D85 and D86 in [Disks, CDs and file systems](../system/disks.md); D119 and D120 in [FireWire](../system/firewire.md); D93, D94 and D95 in [Sound](../system/sound.md); D83 in [The clock, restart and power-off](../system/clock-and-power.md); D118 in [OpenPMU](../system/openpmu.md); D117 in [Heat](../system/heat.md); D12, D13, D56 and D62 in [libSystem, dyld and CoreFoundation](../system/libsystem.md); D65 and D74 in [Logins, accounts and passwords](../system/accounts.md); D48, D49 and D55 in [Security and login sessions](../system/security.md); D20 in [Everyday commands](../system/commands.md); D97, D102 and D103 in [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md); D113 in [Samba](../system/samba.md); D131 to D135 in [X11](../system/x11.md).
