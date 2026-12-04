@@ -1,19 +1,21 @@
 #!/bin/sh
 set -e
 
-usage="usage: make-test-image [--folder=<build folder>] [--ntp-server=<host>] [--time-zone=<zone>] [--release=<name>]"
+usage="usage: make-test-image [--folder=<build folder>] [--ntp-server=<host>] [--time-zone=<zone>] [--release=<name> | --without-x11]"
 folder=~/9L30
-ntp_server= zone= release=
+ntp_server= zone= release= without_x11=
 for arg; do
    case $arg in
       --folder=*) folder=${arg#--folder=} ;;
       --ntp-server=*) ntp_server=${arg#--ntp-server=} ;;
       --time-zone=*) zone=${arg#--time-zone=} ;;
       --release=*) release=${arg#--release=} ;;
+      --without-x11) without_x11=1 ;;
       *) echo "$usage" >&2; exit 1 ;;
    esac
 done
 if [ -n "$release" ]; then
+   [ -z "$without_x11" ] || { echo "make-test-image: a release image holds X11: --release and --without-x11 do not go together" >&2; exit 1; }
    case $release in
       ''|-*|*[!A-Za-z0-9.-]*) echo "make-test-image: a release name holds only letters, digits, dots and hyphens" >&2; exit 1 ;;
    esac
@@ -33,9 +35,12 @@ image=/private/var/tmp/PowerDarwin
 mount=/Volumes/PowerDarwin-image
 root_hash=$folder/root-password.hash
 doc=$mount/usr/share/doc/PowerDarwin
-userland_projects="Libm dyld bash ncurses libiconv libgcc bsm libutil libedit file_cmds shell_cmds diskdev_cmds IOKitUser ICU objc4 autozone libstdcxx zlib Libsystem launchd files pam pam_modules system_cmds text_cmds CF Security configd configd_plugins configd_executables notify DiskArbitration libresolv ipsec network_cmds tcp_wrappers OpenSSL bootp Kerberos OpenSSH tcl SQLite passwordserver_sasl passwordserver_saslkerberos DSPasswordServerFramework LDAPFramework DirectoryService DirectoryServiceDaemon CFOpenDirectory OpenDirectory grep less adv_cmds syslog ntp vim SmartCardServices SecurityTokend securityd IOKitTools BootCache hfs bless isoutil msdosfs cddafs OpenPlay Csu SystemStubs cctools ld64 gcc gcc_42 gcc_select gnumake perl expat libffi python ruby samba DarwinTools gnuzip awk gnutar file lsof top curl bzip2 gnudiff patch_cmds groff man netcat remote_cmds cron bind9 rsync zip screen nano developer_cmds OpenBCM43 openfwwf X11proto X11misc X11libs X11server X11apps X11fonts"
+userland_projects="Libm dyld bash ncurses libiconv libgcc bsm libutil libedit file_cmds shell_cmds diskdev_cmds IOKitUser ICU objc4 autozone libstdcxx zlib Libsystem launchd files pam pam_modules system_cmds text_cmds CF Security configd configd_plugins configd_executables notify DiskArbitration libresolv ipsec network_cmds tcp_wrappers OpenSSL bootp Kerberos OpenSSH tcl SQLite passwordserver_sasl passwordserver_saslkerberos DSPasswordServerFramework LDAPFramework DirectoryService DirectoryServiceDaemon CFOpenDirectory OpenDirectory grep less adv_cmds syslog ntp vim SmartCardServices SecurityTokend securityd IOKitTools BootCache hfs bless isoutil msdosfs cddafs OpenPlay Csu SystemStubs cctools ld64 gcc gcc_42 gcc_select gnumake perl expat libffi python ruby samba DarwinTools gnuzip awk gnutar file lsof top curl bzip2 gnudiff patch_cmds groff man netcat remote_cmds cron bind9 rsync zip screen nano developer_cmds OpenBCM43 openfwwf"
+x11_projects="X11proto X11misc X11libs X11server X11apps X11fonts"
 header_projects="Libc_headers architecture Librpcsvc Libsyscall Libinfo Libm libdyld launchd_libs CommonCrypto removefile copyfile Libnotify bsm mDNSResponder cctools_ofiles objc4"
 kext_projects="IOPCIFamily IOStorageFamily IOATAFamily AppleMacRiscPCI AppleMacRISC2PE AppleKeyLargo AppleMPIC AppleCore99NVRAM AppleVIA AppleGPIO KeyLargoATA AppleFileSystemDriver IOI2CFamily IOHIDFamily IOUSBFamily IOATAPIProtocolTransport IOCDStorageFamily IODVDStorageFamily IOBDStorageFamily AppleMediaBay AppleKauaiATA AppleK2SATARoot AppleK2SATA IOGraphics AppleMacRISC4PE AppleFlashNVRAM AppleI2C IOATABlockStorage IONetworkingFamily AppleGMACEthernet OpenSMU OpenPMU IOSCSIArchitectureModelFamily IOUSBMassStorageClass IOAudioFamily AppleI2S AppleOnboardAudio OpenOnyx OpenRadeonPM IOFireWireFamily IOFireWireSBP2 IOFireWireSerialBusProtocolTransport OpenFWOHCI"
+
+[ -n "$without_x11" ] || userland_projects="$userland_projects $x11_projects"
 
 latest() { ls -d $roots/$1/$1-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1; }
 
@@ -164,15 +169,18 @@ sudo tee $mount/Library/Preferences/SystemConfiguration/com.apple.Boot.plist > /
 </dict>
 </plist>
 EOF
-sudo sed -i '' 's/^#X11Forwarding no$/X11Forwarding yes/' $mount/private/etc/sshd_config
-grep -q '^X11Forwarding yes$' $mount/private/etc/sshd_config || { echo "make-test-image: sshd_config has no #X11Forwarding no line to turn on" >&2; exit 1; }
-sudo sed "s/^# login:/# xdm:/" $mount/private/etc/pam.d/login | sudo tee $mount/private/etc/pam.d/xdm > /dev/null
-sudo chroot $mount /usr/X11/bin/fc-cache -s
+if [ -z "$without_x11" ]; then
+   sudo sed -i '' 's/^#X11Forwarding no$/X11Forwarding yes/' $mount/private/etc/sshd_config
+   grep -q '^X11Forwarding yes$' $mount/private/etc/sshd_config || { echo "make-test-image: sshd_config has no #X11Forwarding no line to turn on" >&2; exit 1; }
+   sudo sed "s/^# login:/# xdm:/" $mount/private/etc/pam.d/login | sudo tee $mount/private/etc/pam.d/xdm > /dev/null
+   sudo chroot $mount /usr/X11/bin/fc-cache -s
+fi
 
 sudo mkdir -p $doc/licenses $doc/notices
 sudo install -m 644 $repo/LICENSES/APSL-2.0.txt $repo/LICENSES/APSL-1.1.txt $repo/LICENSES/Apache-2.0.txt $doc/licenses/
 built_sources=CarbonHeaders-18.1
 for project in $(cd $roots && ls); do
+   case " $x11_projects " in *" $project "*) [ -z "$without_x11" ] || continue ;; esac
    root=$(latest $project)
    [ -n "$root" ] || continue
    version=$(basename $root | sed "s/^$project-//; s/\.root~[0-9]*\$//")

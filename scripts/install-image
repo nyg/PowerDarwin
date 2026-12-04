@@ -3,19 +3,21 @@ set -euo pipefail
 
 usage="usage: sudo install-image [--image=<image.dmg>]
           [--shrink=<volume> --size=<size> | --partition=<partition> | --disk=<disk>]
-          [--time-zone=<zone>] [--ntp-server=<host>] [--startup-disk | --no-startup-disk] [--yes]
+          [--time-zone=<zone>] [--ntp-server=<host>] [--startup-disk | --no-startup-disk]
+          [--without-x11] [--yes]
 
 Run on a PowerPC Mac under Leopard. Restores the image that build-image made
 (default /private/var/tmp/PowerDarwin.dmg), or a release's unpacked
 PowerDarwin-<name>.img, onto one partition, then sets its time zone, NTP server
-and root password, and makes its SSH host keys. The partition is
+and root password, and makes its SSH host keys. With --without-x11, it first
+removes X11: /usr/X11 and what the image holds for it elsewhere. The partition is
 either a new one, made by shrinking a Journaled HFS+ volume that keeps its files
 (--shrink, such as --shrink=disk0s3 --size=10G), an existing one that is erased
 (--partition=disk0s4), or a whole disk that is erased (--disk=disk1). It asks for
 what the options do not give, and reads root's password from the terminal."
 
 image=/private/var/tmp/PowerDarwin.dmg
-mode= device= size= zone= ntp_server= startup= yes=
+mode= device= size= zone= ntp_server= startup= without_x11= yes=
 for arg; do
    case $arg in
       --image=*) image=${arg#--image=} ;;
@@ -27,6 +29,7 @@ for arg; do
       --ntp-server=*) ntp_server=${arg#--ntp-server=} ;;
       --startup-disk) startup=yes ;;
       --no-startup-disk) startup=no ;;
+      --without-x11) without_x11=1 ;;
       --yes) yes=1 ;;
       *) echo "$usage" >&2; exit 1 ;;
    esac
@@ -143,6 +146,7 @@ read -r -s -p "the same again: " again || die "no password given"; echo
 
 echo
 echo "$plan"
+[[ -z $without_x11 ]] || echo "X11 is removed from it."
 echo "Time zone $zone, NTP server $ntp_server, and $([[ $startup == yes ]] && echo "it becomes the startup disk" || echo "the startup disk stays as it is")."
 if [[ -z $yes ]]; then
    [[ $(ask "type yes to go on") == yes ]] || die "nothing was changed"
@@ -172,6 +176,87 @@ make_host_keys() (
       ssh-keygen -q -t "${type%%:*}" -f "$file" -N '' -C '' < /dev/null
    done
 )
+
+receipt_paths() {
+   sed -n -e 's|^[0-9a-f]\{40\} 10[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./||p' \
+      -e 's|^ *12[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./\(.*\) -> .*$|\1|p' "$1"
+}
+
+check_receipt() {
+   local bad
+   bad=$(grep -v -e '^ *4[0-7]\{4\} [0-9]* [0-9]* [0-9]* \.' \
+      -e '^[0-9a-f]\{40\} 10[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./.' \
+      -e '^ *12[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./..* -> ' "$1" | head -1 || true)
+   [[ -z $bad ]] || die "$1 has a line that is not a file, link or folder with its path: $bad"
+   bad=$(receipt_paths "$1" | grep -m 1 -e '^\.\./' -e '/\.\./' -e '/\.\.$' -e '^\.\.$' || true)
+   [[ -z $bad ]] || die "$1 has a path with ..: $bad"
+}
+
+inside_volume() {
+   local root=$1 volume=$2 path=$3 folder
+   folder=$(cd -P "$(dirname "$volume/$path")" 2> /dev/null && pwd) || return 1
+   [[ $folder == "$root" || $folder == "$root"/* ]] || { echo "kept /$path: its folder is $folder, outside the volume"; return 1; }
+}
+
+remove_path() {
+   local root=$1 volume=$2 path=$3
+   inside_volume "$root" "$volume" "$path" || return 0
+   if [[ $path != usr/X11 && -d $volume/$path && ! -L $volume/$path ]]; then
+      echo "kept /$path: a folder"
+   else
+      rm -rf "$volume/$path"
+   fi
+}
+
+remove_x11() {
+   local volume=$1 receipts=usr/local/darwinbuild/receipts root work project target x11_receipts=' ' receipt notice path
+   [[ -n $volume && -d $volume ]] || die "no volume to remove X11 from"
+   [[ -e $volume/usr/X11 || -L $volume/usr/X11 ]] || { echo "the image holds no X11"; return 0; }
+   root=$(cd -P "$volume" && pwd)
+   for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
+      [[ -L $volume/$receipts/$project ]] || die "the image has /usr/X11 but no receipt of $project in /$receipts: nothing was removed"
+      target=$(readlink "$volume/$receipts/$project")
+      [[ -n $target && $target != */* && -f $volume/$receipts/$target ]] || die "/$receipts/$project does not lead to a receipt beside it: nothing was removed"
+      check_receipt "$volume/$receipts/$target"
+      x11_receipts="$x11_receipts$target $project "
+   done
+   echo "removing X11"
+   work=$(mktemp -d /tmp/install-image.XXXXXX)
+   trap 'rm -rf "$work"' EXIT
+   : > "$work/x11"
+   : > "$work/others"
+   for receipt in "$volume/$receipts"/*; do
+      [[ -f $receipt && ! -L $receipt ]] || continue
+      if [[ $x11_receipts == *" ${receipt##*/} "* ]]; then
+         receipt_paths "$receipt" >> "$work/x11"
+      else
+         receipt_paths "$receipt" >> "$work/others"
+      fi
+   done
+   { grep -v -e '^usr/X11/' -e '^usr/X11$' "$work/x11" || true; } | LC_ALL=C sort -u > "$work/x11-outside"
+   LC_ALL=C sort -u "$work/others" > "$work/others-sorted"
+   LC_ALL=C comm -12 "$work/x11-outside" "$work/others-sorted" | while IFS= read -r path; do echo "kept /$path: another project's receipt lists it too"; done
+   LC_ALL=C comm -23 "$work/x11-outside" "$work/others-sorted" | while IFS= read -r path; do remove_path "$root" "$volume" "$path"; done
+   for receipt in $x11_receipts; do
+      remove_path "$root" "$volume" "$receipts/$receipt"
+   done
+   for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
+      for notice in "$volume/usr/share/doc/PowerDarwin/notices/$project"-*.txt; do
+         if [[ -e $notice ]]; then remove_path "$root" "$volume" "${notice#"$volume/"}"; fi
+      done
+   done
+   remove_path "$root" "$volume" usr/X11
+   remove_path "$root" "$volume" private/etc/pam.d/xdm
+   if inside_volume "$root" "$volume" private/etc/sshd_config; then
+      if [[ -f $volume/private/etc/sshd_config && ! -L $volume/private/etc/sshd_config ]]; then
+         sed -i '' 's/^X11Forwarding yes$/#X11Forwarding no/' "$volume/private/etc/sshd_config"
+      else
+         echo "kept /private/etc/sshd_config: not a file"
+      fi
+   fi
+   rm -rf "$work"
+   trap - EXIT
+}
 
 keep_startup_disk() {
    local moved
@@ -217,6 +302,10 @@ mount_point=$(info "$target" 'Mount Point')
 [[ -n $mount_point ]] || { diskutil mount "$target" > /dev/null; mount_point=$(info "$target" 'Mount Point'); }
 [[ -n $mount_point ]] || die "$target does not mount after the restore"
 vsdbutil -a "$mount_point"
+if [[ -n $without_x11 ]]; then
+   [[ $(device_of "$mount_point") == "$target" ]] || die "$mount_point is not on $target"
+   remove_x11 "$mount_point"
+fi
 
 [[ -f $mount_point/usr/share/zoneinfo/$zone ]] || die "the image has no time zone $zone"
 ln -sfh "/usr/share/zoneinfo/$zone" "$mount_point/private/etc/localtime"

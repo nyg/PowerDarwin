@@ -586,6 +586,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **real-time clock (RTC)**: a clock that keeps counting while the machine is off, on standby power or a battery. On the iMac G5 it is part of the SMU. See [The clock, restart and power-off](../system/clock-and-power.md).
 
+**receipt**: in darwinbuild, a file in a Root's `/usr/local/darwinbuild/receipts/` that lists every file, link and folder of the Root, with its checksum, mode and owner, beside a link named after the project. `make-test-image` copies it onto the image with the Root, and `install-image --without-x11` reads X11's. See [Making the image](../method/making-the-image.md#without-x11).
+
 **release image**: the image that `make-test-image --release=<name>` makes for publishing: no password, UTC, `time.apple.com`, and a notice naming the release whose page holds its source. See [Making the image](../method/making-the-image.md#releases).
 
 **ReportCrash**: Leopard's crash reporter, closed and not on the image. launchd and configd log failed lookups of it. See [Security and login sessions](../system/security.md) and [launchd, startup and the system log](../system/startup.md).
