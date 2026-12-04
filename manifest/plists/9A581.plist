@@ -4904,6 +4904,7 @@
 					libgcc,
 					libutil,
 					pam,
+					remote_cmds,
 					shell_cmds,
 					system_cmds,
 					text_cmds,
