@@ -152,16 +152,17 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
  
  // Define this to work around bugs in the display drivers for
  // older PowerBook G3's. If the X server starts without this
-@@ -84,6 +84,8 @@
+@@ -84,6 +84,9 @@
  static IONotificationPortRef    NotificationPortRef;
  static mach_port_t              pmNotificationPort;
  static io_iterator_t            fbIter;
 +static XFIOKitScreenRec         xfIOKitSavedScreen[MAXSCREENS];
 +static DarwinFramebufferRec     xfIOKitSavedFB[MAXSCREENS];
++static CreateScreenResourcesProcPtr xfIOKitCreateScreenResources[MAXSCREENS];
  
  
  /*
-@@ -287,16 +289,19 @@
+@@ -287,16 +290,19 @@
   */
  static void *XFIOKitPMThread(void *arg)
  {
@@ -183,7 +184,7 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
  
          // display is powering down
          if (msg.header.msgh_id == 0) {
-@@ -562,6 +567,13 @@
+@@ -562,6 +568,13 @@
      iokitScreen = xalloc(sizeof(XFIOKitScreenRec));
      XFIOKIT_SCREEN_PRIV(pScreen) = iokitScreen;
  
@@ -197,7 +198,7 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
      // setup hardware framebuffer
      iokitScreen->fbService = 0;
      if (! SetupFBandHID(index, dfb, iokitScreen)) {
-@@ -570,6 +582,8 @@
+@@ -570,6 +583,8 @@
          }
          return FALSE;
      }
@@ -206,7 +207,7 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
  
      return TRUE;
  }
-@@ -584,7 +598,7 @@
+@@ -584,7 +599,7 @@
  {
      DarwinFramebufferPtr dfb = SCREEN_PRIV(pScreen);
      XFIOKitScreenPtr iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
@@ -215,7 +216,48 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
      int numBox = REGION_NUM_RECTS(damage);
      BoxPtr pBox = REGION_RECTS(damage);
      int pitch = dfb->pitch;
-@@ -642,8 +656,9 @@
+@@ -617,6 +632,21 @@
+  * DarwinModeSetupScreen
+  *  Finalize IOKit specific initialization of each screen.
+  */
++static Bool XFIOKitCreateScreenResources(
++    ScreenPtr pScreen)
++{
++    Bool ret;
++
++    pScreen->CreateScreenResources =
++        xfIOKitCreateScreenResources[pScreen->myNum];
++    ret = (*pScreen->CreateScreenResources)(pScreen);
++    if (ret)
++        ret = shadowAdd(pScreen, pScreen->GetScreenPixmap(pScreen),
++                        XFIOKitShadowUpdate, NULL, 0, 0);
++    return ret;
++}
++
++
+ Bool DarwinModeSetupScreen(
+     int index,
+     ScreenPtr pScreen)
+@@ -629,12 +659,16 @@
+         return FALSE;
+     }
+ 
+-    // initialize shadow framebuffer support
+-    if (! shadowInit(pScreen, XFIOKitShadowUpdate, NULL)) {
++    // initialize shadow framebuffer support; the screen pixmap is the
++    // shadow, so it is added once it exists
++    if (! shadowSetup(pScreen)) {
+         ErrorF("Failed to initalize shadow framebuffer for screen %i.\n",
+                index);
+         return FALSE;
+     }
++    xfIOKitCreateScreenResources[pScreen->myNum] =
++        pScreen->CreateScreenResources;
++    pScreen->CreateScreenResources = XFIOKitCreateScreenResources;
+ 
+     // initialize colormap handling as needed
+     if (dfb->colorType == PseudoColor) {
+@@ -642,8 +676,9 @@
      }
  
      // initialize power manager handling
@@ -227,7 +269,7 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
  
      return TRUE;
  }
-@@ -672,6 +687,10 @@
+@@ -672,6 +707,10 @@
          generation = serverGeneration;
      }
  
@@ -238,7 +280,7 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
      kr = IOMasterPort(bootstrap_port, &masterPort);
      kern_assert( kr );
  
-@@ -749,6 +768,10 @@
+@@ -749,6 +788,10 @@
      kern_return_t           kr;
      int                     fd[2];
  
