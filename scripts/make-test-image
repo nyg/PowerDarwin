@@ -85,7 +85,6 @@ sudo rm -rf $mount/usr/libexec/SmartCardServices/drivers/*.bundle "$mount/Librar
 sudo rm -f $mount/usr/lib/libncurses.5.dylib
 sudo rm -f $mount/usr/share/misc/bootblockdata
 sudo rm -rf $mount/Developer
-sudo rm -f $mount/usr/X11/bin/Xnest $mount/usr/X11/bin/Xfake $mount/usr/X11/man/man1/Xnest.1
 sudo rm -f $mount/System/Library/Frameworks/Python.framework/Versions/2.5/lib/python2.5/distutils/command/wininst-*.exe
 printf '#!/bin/sh\nexit 0\n' | sudo tee $mount/usr/bin/dsymutil > /dev/null
 sudo chmod 755 $mount/usr/bin/dsymutil
