@@ -131,6 +131,16 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
      }
  
      keyMapStream = new_data_stream( (unsigned char const*)keyMap.mapping,
+@@ -813,7 +833,8 @@
+     // Open a shared connection to the HID System.
+     // Note that the Event Status Driver is really just a wrapper
+     // for a kIOHIDParamConnectType connection.
+-    assert( darwinParamConnect = NXOpenEventStatus() );
++    if (!darwinParamConnect)
++        assert( darwinParamConnect = NXOpenEventStatus() );
+ 
+     DarwinLoadKeyboardMapping(&keySyms);
+ 
 --- a/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKit.c
 +++ b/kdrive/xorg-server-1.4.2-apple33/hw/darwin/iokit/xfIOKit.c
 @@ -63,7 +63,7 @@
@@ -142,7 +152,61 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
  
  // Define this to work around bugs in the display drivers for
  // older PowerBook G3's. If the X server starts without this
-@@ -584,7 +584,7 @@
+@@ -84,6 +84,8 @@
+ static IONotificationPortRef    NotificationPortRef;
+ static mach_port_t              pmNotificationPort;
+ static io_iterator_t            fbIter;
++static XFIOKitScreenRec         xfIOKitSavedScreen[MAXSCREENS];
++static DarwinFramebufferRec     xfIOKitSavedFB[MAXSCREENS];
+ 
+ 
+ /*
+@@ -287,16 +289,19 @@
+  */
+ static void *XFIOKitPMThread(void *arg)
+ {
+-    ScreenPtr pScreen = (ScreenPtr)arg;
+-    XFIOKitScreenPtr iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
++    int index = (int)(long)arg;
+ 
+     for (;;) {
+         mach_msg_return_t       kr;
+         mach_msg_empty_rcv_t    msg;
++        ScreenPtr               pScreen;
++        XFIOKitScreenPtr        iokitScreen;
+ 
+         kr = mach_msg((mach_msg_header_t*) &msg, MACH_RCV_MSG, 0,
+                       sizeof(msg), pmNotificationPort, 0, MACH_PORT_NULL);
+         kern_assert(kr);
++        pScreen = screenInfo.screens[index];
++        iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
+ 
+         // display is powering down
+         if (msg.header.msgh_id == 0) {
+@@ -562,6 +567,13 @@
+     iokitScreen = xalloc(sizeof(XFIOKitScreenRec));
+     XFIOKIT_SCREEN_PRIV(pScreen) = iokitScreen;
+ 
++    // the framebuffer connection and its mappings outlive a server reset
++    if (serverGeneration > 1) {
++        *iokitScreen = xfIOKitSavedScreen[index];
++        *dfb = xfIOKitSavedFB[index];
++        return iokitScreen->fbService != 0;
++    }
++
+     // setup hardware framebuffer
+     iokitScreen->fbService = 0;
+     if (! SetupFBandHID(index, dfb, iokitScreen)) {
+@@ -570,6 +582,8 @@
+         }
+         return FALSE;
+     }
++    xfIOKitSavedScreen[index] = *iokitScreen;
++    xfIOKitSavedFB[index] = *dfb;
+ 
+     return TRUE;
+ }
+@@ -584,7 +598,7 @@
  {
      DarwinFramebufferPtr dfb = SCREEN_PRIV(pScreen);
      XFIOKitScreenPtr iokitScreen = XFIOKIT_SCREEN_PRIV(pScreen);
@@ -151,3 +215,37 @@ PowerDarwin D???, 2026-12-03: changes to X.Org's hw/darwin files added by 0004, 
      int numBox = REGION_NUM_RECTS(damage);
      BoxPtr pBox = REGION_RECTS(damage);
      int pitch = dfb->pitch;
+@@ -642,8 +656,9 @@
+     }
+ 
+     // initialize power manager handling
+-    pthread_create( &pmThread, NULL, XFIOKitPMThread,
+-                    (void *) pScreen );
++    if (serverGeneration == 1)
++        pthread_create( &pmThread, NULL, XFIOKitPMThread,
++                        (void *)(long) index );
+ 
+     return TRUE;
+ }
+@@ -672,6 +687,10 @@
+         generation = serverGeneration;
+     }
+ 
++    // the HID system connection and its event queue outlive a server reset
++    if (serverGeneration > 1)
++        return;
++
+     kr = IOMasterPort(bootstrap_port, &masterPort);
+     kern_assert( kr );
+ 
+@@ -749,6 +768,10 @@
+     kern_return_t           kr;
+     int                     fd[2];
+ 
++    // the event thread and its pipe outlive a server reset
++    if (serverGeneration > 1)
++        return;
++
+     kr = IOHIDSetEventsEnable(xfIOKitInputConnect, TRUE);
+     kern_assert( kr );
+ 
