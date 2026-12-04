@@ -3,19 +3,21 @@ set -euo pipefail
 
 usage="usage: sudo install-image [--image=<image.dmg>]
           [--shrink=<volume> --size=<size> | --partition=<partition> | --disk=<disk>]
-          [--time-zone=<zone>] [--ntp-server=<host>] [--startup-disk | --no-startup-disk] [--yes]
+          [--time-zone=<zone>] [--ntp-server=<host>] [--startup-disk | --no-startup-disk]
+          [--without-x11] [--yes]
 
 Run on a PowerPC Mac under Leopard. Restores the image that build-image made
 (default /private/var/tmp/PowerDarwin.dmg), or a release's unpacked
 PowerDarwin-<name>.img, onto one partition, then sets its time zone, NTP server
-and root password, and makes its SSH host keys. The partition is
+and root password, and makes its SSH host keys. With --without-x11, it first
+removes X11: /usr/X11 and what the image holds for it elsewhere. The partition is
 either a new one, made by shrinking a Journaled HFS+ volume that keeps its files
 (--shrink, such as --shrink=disk0s3 --size=10G), an existing one that is erased
 (--partition=disk0s4), or a whole disk that is erased (--disk=disk1). It asks for
 what the options do not give, and reads root's password from the terminal."
 
 image=/private/var/tmp/PowerDarwin.dmg
-mode= device= size= zone= ntp_server= startup= yes=
+mode= device= size= zone= ntp_server= startup= without_x11= yes=
 for arg; do
    case $arg in
       --image=*) image=${arg#--image=} ;;
@@ -27,6 +29,7 @@ for arg; do
       --ntp-server=*) ntp_server=${arg#--ntp-server=} ;;
       --startup-disk) startup=yes ;;
       --no-startup-disk) startup=no ;;
+      --without-x11) without_x11=1 ;;
       --yes) yes=1 ;;
       *) echo "$usage" >&2; exit 1 ;;
    esac
@@ -143,6 +146,7 @@ read -r -s -p "the same again: " again || die "no password given"; echo
 
 echo
 echo "$plan"
+[[ -z $without_x11 ]] || echo "X11 is removed from it."
 echo "Time zone $zone, NTP server $ntp_server, and $([[ $startup == yes ]] && echo "it becomes the startup disk" || echo "the startup disk stays as it is")."
 if [[ -z $yes ]]; then
    [[ $(ask "type yes to go on") == yes ]] || die "nothing was changed"
@@ -172,6 +176,21 @@ make_host_keys() (
       ssh-keygen -q -t "${type%%:*}" -f "$file" -N '' -C '' < /dev/null
    done
 )
+
+remove_x11() {
+   local volume=$1 receipts=$1/usr/local/darwinbuild/receipts project
+   [[ -e $volume/usr/X11 ]] || { echo "the image holds no X11"; return 0; }
+   echo "removing X11"
+   for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
+      [[ -L $receipts/$project ]] || continue
+      sed -n -e 's|^[0-9a-f]\{40\} 10[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./||p' \
+         -e 's|^ *12[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./\(.*\) -> .*$|\1|p' "$receipts/$project" |
+         { grep -v '^usr/X11/' || true; } | while IFS= read -r path; do rm -f "$volume/$path"; done
+      rm -f "$receipts/$(readlink "$receipts/$project")" "$receipts/$project" "$volume/usr/share/doc/PowerDarwin/notices/$project"-*.txt
+   done
+   rm -rf "$volume/usr/X11" "$volume/private/etc/pam.d/xdm"
+   sed -i '' 's/^X11Forwarding yes$/#X11Forwarding no/' "$volume/private/etc/sshd_config"
+}
 
 keep_startup_disk() {
    local moved
@@ -217,6 +236,7 @@ mount_point=$(info "$target" 'Mount Point')
 [[ -n $mount_point ]] || { diskutil mount "$target" > /dev/null; mount_point=$(info "$target" 'Mount Point'); }
 [[ -n $mount_point ]] || die "$target does not mount after the restore"
 vsdbutil -a "$mount_point"
+[[ -z $without_x11 ]] || remove_x11 "$mount_point"
 
 [[ -f $mount_point/usr/share/zoneinfo/$zone ]] || die "the image has no time zone $zone"
 ln -sfh "/usr/share/zoneinfo/$zone" "$mount_point/private/etc/localtime"
