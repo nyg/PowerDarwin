@@ -192,44 +192,70 @@ check_receipt() {
    [[ -z $bad ]] || die "$1 has a path with ..: $bad"
 }
 
+inside_volume() {
+   local root=$1 volume=$2 path=$3 folder
+   folder=$(cd -P "$(dirname "$volume/$path")" 2> /dev/null && pwd) || return 1
+   [[ $folder == "$root" || $folder == "$root"/* ]] || { echo "kept /$path: its folder is $folder, outside the volume"; return 1; }
+}
+
+remove_path() {
+   local root=$1 volume=$2 path=$3
+   inside_volume "$root" "$volume" "$path" || return 0
+   if [[ $path != usr/X11 && -d $volume/$path && ! -L $volume/$path ]]; then
+      echo "kept /$path: a folder"
+   else
+      rm -rf "$volume/$path"
+   fi
+}
+
 remove_x11() {
-   local volume=$1 receipts=$1/usr/local/darwinbuild/receipts work project target x11_receipts=' ' receipt
+   local volume=$1 receipts=usr/local/darwinbuild/receipts root work project target x11_receipts=' ' receipt notice path
    [[ -n $volume && -d $volume ]] || die "no volume to remove X11 from"
-   [[ -e $volume/usr/X11 ]] || { echo "the image holds no X11"; return 0; }
-   echo "removing X11"
-   work=$(mktemp -d /tmp/install-image.XXXXXX)
-   : > "$work/x11"
-   : > "$work/others"
+   [[ -e $volume/usr/X11 || -L $volume/usr/X11 ]] || { echo "the image holds no X11"; return 0; }
+   root=$(cd -P "$volume" && pwd)
    for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
-      [[ -L $receipts/$project ]] || continue
-      target=$(readlink "$receipts/$project")
-      [[ -n $target && $target != */* && -f $receipts/$target ]] || die "$receipts/$project does not lead to a receipt beside it"
-      check_receipt "$receipts/$target"
-      receipt_paths "$receipts/$target" >> "$work/x11"
+      [[ -L $volume/$receipts/$project ]] || die "the image has /usr/X11 but no receipt of $project in /$receipts: nothing was removed"
+      target=$(readlink "$volume/$receipts/$project")
+      [[ -n $target && $target != */* && -f $volume/$receipts/$target ]] || die "/$receipts/$project does not lead to a receipt beside it: nothing was removed"
+      check_receipt "$volume/$receipts/$target"
       x11_receipts="$x11_receipts$target $project "
    done
-   for receipt in "$receipts"/*; do
-      [[ -f $receipt && ! -L $receipt && $x11_receipts != *" ${receipt##*/} "* ]] || continue
-      receipt_paths "$receipt" >> "$work/others"
+   echo "removing X11"
+   work=$(mktemp -d /tmp/install-image.XXXXXX)
+   trap 'rm -rf "$work"' EXIT
+   : > "$work/x11"
+   : > "$work/others"
+   for receipt in "$volume/$receipts"/*; do
+      [[ -f $receipt && ! -L $receipt ]] || continue
+      if [[ $x11_receipts == *" ${receipt##*/} "* ]]; then
+         receipt_paths "$receipt" >> "$work/x11"
+      else
+         receipt_paths "$receipt" >> "$work/others"
+      fi
    done
    { grep -v -e '^usr/X11/' -e '^usr/X11$' "$work/x11" || true; } | LC_ALL=C sort -u > "$work/x11-outside"
    LC_ALL=C sort -u "$work/others" > "$work/others-sorted"
    LC_ALL=C comm -12 "$work/x11-outside" "$work/others-sorted" | while IFS= read -r path; do echo "kept /$path: another project's receipt lists it too"; done
-   LC_ALL=C comm -23 "$work/x11-outside" "$work/others-sorted" | while IFS= read -r path; do
-      if [[ -d $volume/$path && ! -L $volume/$path ]]; then
-         echo "kept /$path: a folder"
-      else
-         rm -f "$volume/$path"
-      fi
-   done
+   LC_ALL=C comm -23 "$work/x11-outside" "$work/others-sorted" | while IFS= read -r path; do remove_path "$root" "$volume" "$path"; done
    for receipt in $x11_receipts; do
-      rm -f "$receipts/$receipt"
+      remove_path "$root" "$volume" "$receipts/$receipt"
    done
    for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
-      rm -f "$volume/usr/share/doc/PowerDarwin/notices/$project"-*.txt
+      for notice in "$volume/usr/share/doc/PowerDarwin/notices/$project"-*.txt; do
+         if [[ -e $notice ]]; then remove_path "$root" "$volume" "${notice#"$volume/"}"; fi
+      done
    done
-   rm -rf "$volume/usr/X11" "$volume/private/etc/pam.d/xdm" "$work"
-   sed -i '' 's/^X11Forwarding yes$/#X11Forwarding no/' "$volume/private/etc/sshd_config"
+   remove_path "$root" "$volume" usr/X11
+   remove_path "$root" "$volume" private/etc/pam.d/xdm
+   if inside_volume "$root" "$volume" private/etc/sshd_config; then
+      if [[ -f $volume/private/etc/sshd_config && ! -L $volume/private/etc/sshd_config ]]; then
+         sed -i '' 's/^X11Forwarding yes$/#X11Forwarding no/' "$volume/private/etc/sshd_config"
+      else
+         echo "kept /private/etc/sshd_config: not a file"
+      fi
+   fi
+   rm -rf "$work"
+   trap - EXIT
 }
 
 keep_startup_disk() {
