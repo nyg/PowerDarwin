@@ -795,13 +795,13 @@ static void
 DarwinLoadKeyboardMapping(KeySymsRec *keySyms)
 {
     memset(keyInfo.keyMap, 0, sizeof(keyInfo.keyMap));
-    keymapPending = FALSE;
 
-    if (!DarwinParseNXKeyMapping(&keyInfo)) {
-        if (!DarwinModeReadSystemKeymap(&keyInfo)) {
-            ErrorF("No keyboard: the keymap is read at the first key.\n");
-            keymapPending = TRUE;
-        }
+    if (DarwinParseNXKeyMapping(&keyInfo) ||
+        DarwinModeReadSystemKeymap(&keyInfo)) {
+        keymapPending = FALSE;
+    } else if (!keymapPending) {
+        ErrorF("No keyboard: the keymap is read at the first key.\n");
+        keymapPending = TRUE;
     }
 
     DarwinBuildModifierMaps(&keyInfo);
@@ -848,6 +848,7 @@ void DarwinKeyboardInit(
     if (!darwinParamConnect)
         assert( darwinParamConnect = NXOpenEventStatus() );
 
+    keymapPending = FALSE;
     DarwinLoadKeyboardMapping(&keySyms);
 
     /* Initialize the seed, so we don't reload the keymap unnecessarily
@@ -913,6 +914,8 @@ DarwinKeyboardReload(DeviceIntPtr pDev)
     KeySymsRec keySyms;
 
     DarwinLoadKeyboardMapping(&keySyms);
+    if (keymapPending)
+        return;
 
     if (SetKeySymsMap(&pDev->key->curKeySyms, &keySyms)) {
         /* now try to update modifiers. */
