@@ -60,8 +60,6 @@ START_X = '''rm -f /tmp/X.log
 nohup @SERVER@ :0 -nolisten tcp > /tmp/X.log 2>&1 < /dev/null &
 ''' + POLL_X
 
-SERVERS = "ps -axco pid,command | awk '$2 == \"X\" || $2 == \"XDarwin\"'"
-
 START_XEV = '''killall xev script 2> /dev/null
 rm -f /tmp/xev.log
 nohup script -t 0 -q /tmp/xev.log xev -geometry 700x500+0+0 > /dev/null 2>&1 < /dev/null &
@@ -80,6 +78,7 @@ KEYS = [('a', ['a']), ('shift-b', ['Shift_L', 'B']), ('1', ['1']), ('ret', ['Ret
 class Check:
     def __init__(self, host, port, monitor, folder, server):
         self.host, self.port, self.folder, self.server = host, port, folder, server
+        self.names = ' '.join(sorted({'X', 'XDarwin', os.path.basename(server)}))
         self.ssh_root = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ssh-root')
         self.monitor = socket.socket(socket.AF_UNIX)
         self.monitor.connect(monitor)
@@ -132,7 +131,7 @@ class Check:
             self.qemu('device_add usb-kbd,id=check-xdarwin-kbd')
         if self.server_up:
             self.server_up = False
-            self.guest('killall -TERM X XDarwin 2> /dev/null; sleep 5')
+            self.guest(f'killall -TERM {self.names} 2> /dev/null; sleep 5')
         sys.exit('check-xdarwin: ' + message)
 
     def start_x(self):
@@ -143,7 +142,8 @@ class Check:
         self.server_up = True
 
     def stop_x(self, signal):
-        output = self.show(f'killall -{signal} X XDarwin; sleep 5; {SERVERS}')
+        servers = ' || '.join(f'$2 == "{name}"' for name in self.names.split())
+        output = self.show(f"killall -{signal} {self.names} 2> /dev/null; sleep 5; ps -axco pid,command | awk '{servers}'")
         self.server_up = False
         if output.strip():
             self.fail(f'a server is left after {signal}')
@@ -215,7 +215,7 @@ class Check:
 
     def test_1(self):
         print('==== 1. the server starts')
-        self.show('ls -l /usr/X11/bin/X /usr/X11/bin/XDarwin; md5 /usr/X11/bin/XDarwin')
+        self.show('ls -l /usr/X11/bin/X /usr/X11/bin/XDarwin @SERVER@; md5 /usr/X11/bin/XDarwin @SERVER@')
         self.start_x()
         self.show('echo "==== log"; cat /tmp/X.log')
         self.screen('1-start')
