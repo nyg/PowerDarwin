@@ -161,7 +161,7 @@ Every part is proved on the iMac where it has the hardware, and QEMU tests what 
 | FireWire | not tested | the bus comes up; no device tested |
 | Wi-Fi | no Broadcom chip: the kext loads and nothing attaches | tested |
 | X11: servers, programs, OpenGL, xdm, and X11 over SSH from the image to itself | tested, on Xvfb and Xephyr | not tested |
-| X11 on the machine's own screen: XDarwin, its keyboard and mouse, `startx` | tested, on QEMU's framebuffer, USB keyboard and USB mouse | not tested: neither the Radeon framebuffer, nor a USB mouse, nor the Bluetooth keyboard |
+| X11 on the machine's own screen: XDarwin, its keyboard and mouse, `startx` and xdm | tested, on QEMU's framebuffer, USB keyboard and USB mouse | not tested: neither the Radeon framebuffer, nor a USB mouse, nor the Bluetooth keyboard |
 
 ## Where to look
 
