@@ -12,7 +12,7 @@ PowerDarwin D148, 2026-12-05: changes to X11apps 14.3, under the licence of the 
  clean::
 --- /dev/null
 +++ b/xdm/org.x.xdm.plist
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,22 @@
 +<?xml version="1.0" encoding="UTF-8"?>
 +<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 +<plist version="1.0">
@@ -31,5 +31,7 @@ PowerDarwin D148, 2026-12-05: changes to X11apps 14.3, under the licence of the 
 +		<key>SuccessfulExit</key>
 +		<false/>
 +	</dict>
++	<key>SessionCreate</key>
++	<true/>
 +</dict>
 +</plist>

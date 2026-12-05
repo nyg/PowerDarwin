@@ -146,7 +146,7 @@ An image made with `make-test-image --release` held 29,596 files, of which `chec
 
 ### Some of the reasons in detail
 
-`com.apple.getty.plist` is a launchd job that system_cmds' source carries for Apple's embedded systems. Leopard's console shows loginwindow's graphical login, which is closed, so the image needs getty's text login instead ([Logins, accounts and passwords](../system/accounts.md)).
+`com.apple.getty.plist` is a launchd job that system_cmds' source carries for Apple's embedded systems. Leopard's console shows loginwindow's graphical login, which is closed, so the image needs getty's text login instead ([Logins, accounts and passwords](../system/accounts.md)). xdm's launchd job, which X11apps installs turned off, shows xdm's graphical login over it once turned on ([X11](../system/x11.md#xdm-at-boot)).
 
 `Darwin.paths` is there because dyld asks for a shared cache, one file holding the system's libraries already linked, whenever a program starts without one. launchd then runs `update_dyld_shared_cache`, which reads the folder `/var/db/dyld/shared_region_roots/` for lists of programs whose libraries to put in the cache. On Leopard that folder lists closed packages, such as Finder and Safari. Without the folder, the tool failed with `/var/db/dyld/shared_region_roots/ does not exist` and launchd started it again every few seconds; with the folder empty, it makes no cache (`no entries found in shared_region_roots`). With `Darwin.paths`, dyld builds a 14 MB cache once, at the first boot ([libSystem, dyld and CoreFoundation](../system/libsystem.md)).
 
