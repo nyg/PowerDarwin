@@ -464,6 +464,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **msdosfs, `cd9660`, cddafs**: the FAT file system with its tools, the bundle for ISO 9660 data CDs, and the file system for audio CDs. See [Disks, CDs and file systems](../system/disks.md).
 
+**NDRV**: a driver in the native driver format of the classic Mac OS; here the display driver that a GPU's firmware brings along, which IONDRVSupport runs to give the screen an `IOFramebuffer` when no graphics driver is loaded. See [Heat](../system/heat.md#the-gpu-and-its-screen) and [X11](../system/x11.md#what-was-fixed).
+
 **`nmedit`**: a cctools tool that edits a binary's symbol table, run after linking to apply an exports file. See [Security and login sessions](../system/security.md).
 
 **north bridge**: the chip that joins the processor to memory and the fastest devices: the U4 on the iMac G5, UniNorth on G4 Macs and in QEMU. See [Hardware and boot basics](../background/hardware-basics.md).

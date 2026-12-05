@@ -370,7 +370,7 @@ void ProcessInputEvents(void) {
         }
     }
 
-    //    miPointerUpdate();
+    miPointerUpdate();
 }
 
 /* Sends a null byte down darwinEventWriteFD, which will cause the

@@ -90,6 +90,20 @@ static CreateScreenResourcesProcPtr xfIOKitCreateScreenResources[MAXSCREENS];
 
 
 /*
+ * XFIOKitCountBits
+ *  Count the bits set in a component mask.
+ */
+static int XFIOKitCountBits(
+    UInt32 mask)
+{
+    int bits = 0;
+
+    for (; mask; mask >>= 1)
+        bits += mask & 1;
+    return bits;
+}
+
+/*
  * XFIOKitStoreColors
  * This is a callback from X to change the hardware colormap
  * when using PsuedoColor.
@@ -523,9 +537,21 @@ static Bool SetupFBandHID(
     dfb->height = fbInfo.activeHeight;
     dfb->pitch = fbInfo.bytesPerRow;
     dfb->bitsPerPixel = fbInfo.bitsPerPixel;
-    dfb->colorBitsPerPixel = pixelInfo.componentCount *
-                             pixelInfo.bitsPerComponent;
-    dfb->bitsPerComponent = pixelInfo.bitsPerComponent;
+    // IONDRVSupport passes on an NDRV's component count and size for
+    // direct pixels, which the iMac G5's ATI NDRV leaves unset; the
+    // component masks are always set, so count their bits instead.
+    if (pixelInfo.pixelType == kIORGBDirectPixels) {
+        dfb->colorBitsPerPixel = XFIOKitCountBits(
+                                    pixelInfo.componentMasks[0] |
+                                    pixelInfo.componentMasks[1] |
+                                    pixelInfo.componentMasks[2]);
+        dfb->bitsPerComponent = XFIOKitCountBits(
+                                    pixelInfo.componentMasks[0]);
+    } else {
+        dfb->colorBitsPerPixel = pixelInfo.componentCount *
+                                 pixelInfo.bitsPerComponent;
+        dfb->bitsPerComponent = pixelInfo.bitsPerComponent;
+    }
 
     // allocate shadow framebuffer
     iokitScreen->shadowPtr = xalloc(dfb->pitch * dfb->height);
