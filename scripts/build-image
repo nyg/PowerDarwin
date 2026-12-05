@@ -1,18 +1,22 @@
 #!/bin/bash
 set -euo pipefail
 
-usage="usage: sudo build-image [--folder=<build folder>]
+usage="usage: sudo build-image [--folder=<build folder>] [--without-x11]
 
 Run on a PowerPC Mac with Leopard 10.5.8 and Xcode 3.1.4, from the folder that
 download-kit made. Builds every project of manifest/build-order with darwinbuild
 in the build folder (default ~/9L30), then makes /private/var/tmp/PowerDarwin.dmg.
-Run it again after a failure: it goes on from the step that failed."
+With --without-x11, it builds none of the projects of manifest/x11-projects and
+makes the image without X11. Run it again after a failure: it goes on from the
+step that failed."
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 folder=$HOME/9L30
+without_x11=
 for arg; do
    case $arg in
       --folder=*) folder=${arg#--folder=} ;;
+      --without-x11) without_x11=1 ;;
       *) echo "$usage" >&2; exit 1 ;;
    esac
 done
@@ -24,6 +28,9 @@ image=/private/var/tmp/PowerDarwin.dmg
 die() { echo "build-image: $*" >&2; exit 1; }
 say() { echo "$*" | tee -a "$log"; }
 minutes() { echo "$(( ($1 + 30) / 60 )) min"; }
+
+[[ -s $root/manifest/x11-projects ]] || die "no $root/manifest/x11-projects, the list of X11's projects: unpack the kit again"
+x11_projects=" $(tr '\n' ' ' < "$root/manifest/x11-projects") "
 
 check_machine() {
    [[ $(id -u) -eq 0 ]] || die "run it as root: sudo $0"
@@ -141,6 +148,14 @@ run_prepare() {
    fi
 }
 
+is_x11() {
+   local arg
+   for arg; do
+      [[ $arg == -* ]] || { [[ $x11_projects == *" $arg "* ]]; return; }
+   done
+   return 1
+}
+
 run_firmware() {
    local gcc out=$folder/Roots/$1/$1-$2.root~1
    gcc=$(ls -d "$folder"/Roots/gcc/gcc-*.root~* | sort -t~ -k2 -n | tail -1)
@@ -180,6 +195,10 @@ while read -r kind rest; do
       [[ $done_line == "$number"$'\t'"$kind $rest" ]] || die "step $number of manifest/build-order is now '$kind $rest', but '${done_line#*$'\t'}' was done there: use a new build folder"
       continue
    fi
+   if [[ -n $without_x11 && $kind == build ]] && is_x11 $rest; then
+      say "[$number/$total] left out, --without-x11: $kind $rest"
+      continue
+   fi
    say "[$number/$total] $(date '+%H:%M') $kind $rest"
    case $kind in
       build) run_build "$number" $rest || exit 1 ;;
@@ -190,8 +209,8 @@ while read -r kind rest; do
    printf '%s\t%s %s\n' "$number" "$kind" "$rest" >> "$progress"
 done < "$order"
 
-say "$(date '+%H:%M') making $image"
-"$root/scripts/make-test-image" --folder="$folder" > "$folder/make-test-image.log" 2>&1 || die "make-test-image failed: see $folder/make-test-image.log"
+say "$(date '+%H:%M') making $image${without_x11:+ without X11}"
+"$root/scripts/make-test-image" --folder="$folder" ${without_x11:+--without-x11} > "$folder/make-test-image.log" 2>&1 || die "make-test-image failed: see $folder/make-test-image.log"
 say "$(date '+%H:%M') checking it against the Roots"
 "$root/scripts/check-image" "$image" "$folder" > "$folder/check-image.log" 2>&1 || die "check-image failed: see $folder/check-image.log"
 say "$(head -1 "$folder/check-image.log") $(( $(wc -l < "$folder/check-image.log") - 1 )), listed in $folder/check-image.log; only the files make-test-image writes may be there"
