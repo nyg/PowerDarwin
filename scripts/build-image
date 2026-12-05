@@ -21,7 +21,6 @@ for arg; do
    esac
 done
 order=$root/manifest/build-order
-x11_projects=" $(tr '\n' ' ' < "$root/manifest/x11-projects")"
 darwinbuild=/usr/local/bin/darwinbuild
 darwinbuild_tarball=$root/sources/darwinbuild-4848b7f5b223e094a26c413b451d27b938b0f2bd.tar.gz
 image=/private/var/tmp/PowerDarwin.dmg
@@ -29,6 +28,9 @@ image=/private/var/tmp/PowerDarwin.dmg
 die() { echo "build-image: $*" >&2; exit 1; }
 say() { echo "$*" | tee -a "$log"; }
 minutes() { echo "$(( ($1 + 30) / 60 )) min"; }
+
+[[ -s $root/manifest/x11-projects ]] || die "no $root/manifest/x11-projects, the list of X11's projects: unpack the kit again"
+x11_projects=" $(tr '\n' ' ' < "$root/manifest/x11-projects") "
 
 check_machine() {
    [[ $(id -u) -eq 0 ]] || die "run it as root: sudo $0"

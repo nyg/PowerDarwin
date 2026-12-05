@@ -17,7 +17,7 @@ either a new one, made by shrinking a Journaled HFS+ volume that keeps its files
 what the options do not give, and reads root's password from the terminal."
 
 image=/private/var/tmp/PowerDarwin.dmg
-mode= device= size= zone= ntp_server= startup= without_x11= yes=
+mode= device= size= zone= ntp_server= startup= without_x11= x11_projects= yes=
 for arg; do
    case $arg in
       --image=*) image=${arg#--image=} ;;
@@ -36,7 +36,8 @@ for arg; do
 done
 device=${device#/dev/}
 minimum=$((2 * 1024 * 1024 * 1024))
-set_root_password=$(cd "$(dirname "$0")/.." && pwd)/overlay/usr/libexec/set-root-password
+repo=$(cd "$(dirname "$0")/.." && pwd)
+set_root_password=$repo/overlay/usr/libexec/set-root-password
 
 die() { echo "install-image: $*" >&2; exit 1; }
 info() { diskutil info "$1" 2>/dev/null | sed -n "s|^ *$2: *||p" | head -1; }
@@ -87,6 +88,10 @@ check_not_in_use() {
 [[ $(id -u) -eq 0 ]] || die "run it as root: sudo $0"
 [[ $(sw_vers -productVersion) == 10.5* ]] || die "it runs under Mac OS X 10.5 Leopard"
 [[ -x $set_root_password ]] || die "no $set_root_password: run it from a clone of the repo or an unpacked kit"
+if [[ -n $without_x11 ]]; then
+   [[ -s $repo/manifest/x11-projects ]] || die "no $repo/manifest/x11-projects, the list of X11's projects: run it from a clone of the repo or an unpacked kit"
+   x11_projects=$(tr '\n' ' ' < "$repo/manifest/x11-projects")
+fi
 [[ -f $image ]] || die "no image at $image: make it with build-image, or give --image"
 
 if [[ -z $mode ]]; then
@@ -213,7 +218,7 @@ remove_x11() {
    [[ -n $volume && -d $volume ]] || die "no volume to remove X11 from"
    [[ -e $volume/usr/X11 || -L $volume/usr/X11 ]] || { echo "the image holds no X11"; return 0; }
    root=$(cd -P "$volume" && pwd)
-   for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
+   for project in $x11_projects; do
       [[ -L $volume/$receipts/$project ]] || die "the image has /usr/X11 but no receipt of $project in /$receipts: nothing was removed"
       target=$(readlink "$volume/$receipts/$project")
       [[ -n $target && $target != */* && -f $volume/$receipts/$target ]] || die "/$receipts/$project does not lead to a receipt beside it: nothing was removed"
@@ -240,7 +245,7 @@ remove_x11() {
    for receipt in $x11_receipts; do
       remove_path "$root" "$volume" "$receipts/$receipt"
    done
-   for project in X11proto X11misc X11libs X11server X11apps X11fonts; do
+   for project in $x11_projects; do
       for notice in "$volume/usr/share/doc/PowerDarwin/notices/$project"-*.txt; do
          if [[ -e $notice ]]; then remove_path "$root" "$volume" "${notice#"$volume/"}"; fi
       done

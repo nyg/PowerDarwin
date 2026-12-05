@@ -66,7 +66,7 @@ PowerDarwin is built on a PowerPC Mac running Leopard 10.5.8 with Xcode 3.1.4. L
 1. On a current computer, macOS or Linux, with `git`, `curl` and Java 6 or later, clone this repo and run `scripts/download-kit`. It checks every file against its SHA-256 and packs them into `PowerDarwin-kit.tar`, about 2.2 GB. If a download fails, run it again: it keeps what it has.
 2. Install Xcode 3.1.4, `xcode314_2809_developerdvd.dmg` from [Apple's developer downloads](https://developer.apple.com/download/all/), on the PowerPC Mac.
 3. Copy the kit to the PowerPC Mac, on a USB key or over HTTP (`python3 -m http.server` on the current computer, `curl -O` on the Mac).
-4. On the PowerPC Mac, set Computer sleep to Never in Energy Saver, then run `tar -xf PowerDarwin-kit.tar`, `cd PowerDarwin` and `sudo scripts/build-image`. It builds every project in the order of [manifest/build-order](manifest/build-order), makes the image, `/private/var/tmp/PowerDarwin.dmg`, and checks every file on it. If a build fails, it stops; run it again to go on from there. For an image without X11, run `sudo scripts/build-image --without-x11`: it builds none of X11's six projects, which take about 2 hours 40 minutes on an iMac G5, and makes the image without X11. Run later without the option, it builds them and makes the image with X11.
+4. On the PowerPC Mac, set Computer sleep to Never in Energy Saver, then run `tar -xf PowerDarwin-kit.tar`, `cd PowerDarwin` and `sudo scripts/build-image`. It builds every project in the order of [manifest/build-order](manifest/build-order), makes the image, `/private/var/tmp/PowerDarwin.dmg`, and checks every file on it. If a build fails, it stops; run it again to go on from there. For an image without X11, run `sudo scripts/build-image --without-x11`: it builds none of X11's six projects, which take about 2 hours 30 minutes on an iMac G5, and makes the image without X11. Run later without the option, it builds them and makes the image with X11.
 
 The book's Method chapters explain each script, and how to build one project at a time.
 
@@ -108,7 +108,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 
 ## Layout
 
-- `manifest/`: project versions, their source, the hashes of the fetched tarballs and Roots, darwinbuild's build lists in `plists/`, `build-order`, the builds and build-environment steps in the order `build-image` runs them, and `x11-projects`, X11's six projects, which `build-image` and `make-test-image` leave out with `--without-x11`.
+- `manifest/`: project versions, their source, the hashes of the fetched tarballs and Roots, darwinbuild's build lists in `plists/`, `build-order`, the builds and build-environment steps in the order `build-image` runs them, and `x11-projects`, X11's six projects, which `build-image`, `make-test-image` and `install-image` leave out with `--without-x11`.
 - `patches/<project>-<version>/`: one patch file per fix.
 - `env/`: build-environment workarounds, each with the error it fixes.
 - `replacements/`: open code that stands in for a closed part of Leopard.
