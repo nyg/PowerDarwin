@@ -271,7 +271,7 @@ Each job is a property list that says what to run and when: at load, kept alive,
 
 ## getty and login
 
-On Leopard, the console's login is loginwindow, the graphical login, which is closed. The image has a text console instead. `make-test-image` installs system_cmds' `com.apple.getty.plist`, which Apple installs only on embedded systems, into `/System/Library/LaunchDaemons`, and launchd starts getty from it.
+On Leopard, the console's login is loginwindow, the graphical login, which is closed. The image has a text console instead. `make-test-image` installs system_cmds' `com.apple.getty.plist`, which Apple installs only on embedded systems, into `/System/Library/LaunchDaemons`, and launchd starts getty from it. X11apps installs a job for xdm, X11's graphical login, which shows its login screen over getty's prompt at boot once turned on; as installed, it is off ([X11](../system/x11.md#xdm-at-boot)).
 
 getty opens the console, prints its banner, `Darwin/BSD (localhost) (console)`, and the prompt, `login:`, and waits.
 
