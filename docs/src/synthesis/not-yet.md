@@ -31,7 +31,7 @@ The iMac does not sleep. On Leopard that is AppleSMU's work, which is closed, an
 
 The image has no driver for the GPU itself: Leopard's, `ATIRadeon9700`, is closed, and the screen comes from the display driver that the GPU's firmware brings along, with no acceleration and no brightness control ([Heat](../system/heat.md#the-gpu-and-its-screen), [What stays closed](what-stays-closed.md)).
 
-X11 draws on the machine's own screen through XDarwin, X.Org's X server for IOKit, which takes the place of Xquartz, Leopard's server that draws through the closed window server. On the iMac, XDarwin is tested with a USB keyboard and a USB mouse, not with the Bluetooth keyboard. Nothing starts X at boot: XDarwin and xdm are started by hand. OpenGL draws in software, through Mesa ([X11](../system/x11.md#what-is-missing)).
+X11 draws on the machine's own screen through XDarwin, X.Org's X server for IOKit, which takes the place of Xquartz, Leopard's server that draws through the closed window server. Nothing starts X at boot: XDarwin and xdm are started by hand. OpenGL draws in software, through Mesa ([X11](../system/x11.md#what-is-missing)).
 
 ### CDs, DVDs and UDF
 
