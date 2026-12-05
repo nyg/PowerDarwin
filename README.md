@@ -32,10 +32,10 @@ The rules below give the details.
 - Plays sound through the built-in audio, drives the fans from the temperature sensors as quietly as Leopard, and keeps the GPU and the north bridge cooler at idle than Leopard does, on the iMac G5 (the fans on the 17-inch model only).
 - Joins a WPA2 Wi-Fi network at boot, and `wifi` scans, joins and saves networks, through an open driver and an open firmware for the iMac G5's AirPort Extreme.
 - Takes keys from a Bluetooth keyboard paired under Leopard, through the HID mode of the iMac G5's Bluetooth module, with no Bluetooth code.
-- X11: XDarwin, which `startx` starts: X.Org's X server that draws on the machine's own screen through IOKit, tested in QEMU; the X servers Xvfb, Xephyr, Xnest and Xfake, xterm, twm, xdm and X.Org's other programs and fonts, OpenGL drawn in software by Mesa, and X11 programs shown on another computer's screen over SSH.
+- X11: XDarwin, which `startx` starts: X.Org's X server that draws on the machine's own screen through IOKit, on the iMac G5 and in QEMU; the X servers Xvfb, Xephyr, Xnest and Xfake, xterm, twm, xdm and X.Org's other programs and fonts, OpenGL drawn in software by Mesa, and X11 programs shown on another computer's screen over SSH.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` holds nothing but what Apple's own files or the missing closed parts cause.
 
-Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, X11 on the iMac G5's own screen (tested in QEMU only), sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `bc`, `sudo` and `zsh`.
+Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `bc`, `sudo` and `zsh`.
 
 ## Credits
 
