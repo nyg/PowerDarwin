@@ -60,9 +60,12 @@ START_X = '''rm -f /tmp/X.log
 nohup @SERVER@ :0 -nolisten tcp > /tmp/X.log 2>&1 < /dev/null &
 ''' + POLL_X
 
+# Darwin 9's script spins on a stdin at its end, such as /dev/null; a FIFO open
+# for reading and writing never ends and never has data.
 START_XEV = '''killall xev script 2> /dev/null
-rm -f /tmp/xev.log
-nohup script -t 0 -q /tmp/xev.log xev -geometry 700x500+0+0 > /dev/null 2>&1 < /dev/null &
+rm -f /tmp/xev.log /tmp/xev.in
+mkfifo /tmp/xev.in
+nohup script -t 0 -q /tmp/xev.log xev -geometry 700x500+0+0 > /dev/null 2>&1 <> /tmp/xev.in &
 n=0
 until xwininfo -root -tree 2> /dev/null | grep -q '"Event Tester"'; do
    n=$((n + 1))
