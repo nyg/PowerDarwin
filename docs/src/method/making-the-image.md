@@ -234,7 +234,7 @@ X11 is on every image, and on every release ([X11](../system/x11.md)). Both scri
 
 An image made with `--without-x11` holds nothing of X11:
 
-- no Root of the six X11 projects that `manifest/x11-projects` lists, X11proto, X11misc, X11libs, X11server, X11apps and X11fonts: no `/usr/X11`, and none of the 26 files and links they install elsewhere, the links `/usr/X11R6` and `/usr/include/X11`, `/etc/paths.d/X11` and `/etc/manpaths.d/X11`, which add `/usr/X11/bin` and `/usr/X11/man` to the search paths, `pkg-config` in `/usr/local/bin`, three licences in `/usr/local/OpenSourceLicenses`, six files in `/usr/local/OpenSourceVersions`, and the six projects' receipts;
+- no Root of the six X11 projects that `manifest/x11-projects` lists, X11proto, X11misc, X11libs, X11server, X11apps and X11fonts: no `/usr/X11`, and none of the 27 files and links they install elsewhere, the links `/usr/X11R6` and `/usr/include/X11`, `/etc/paths.d/X11` and `/etc/manpaths.d/X11`, which add `/usr/X11/bin` and `/usr/X11/man` to the search paths, `pkg-config` in `/usr/local/bin`, three licences in `/usr/local/OpenSourceLicenses`, six files in `/usr/local/OpenSourceVersions`, xdm's launchd job in `/System/Library/LaunchDaemons`, and the six projects' receipts;
 - none of the files the script writes for X11 ([The files it writes](#the-files-it-writes)): `/etc/sshd_config` stays as OpenSSH installs it, with `#X11Forwarding no`, and there is no `/etc/pam.d/xdm` and no font cache;
 - no notices of the six projects in `/usr/share/doc/PowerDarwin/notices/`, since none of their code is on the image.
 
