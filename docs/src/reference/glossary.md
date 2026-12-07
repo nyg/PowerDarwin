@@ -744,7 +744,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **XDarwin**: X.Org's X server for Darwin, from `hw/darwin` in xorg-server 1.4.2, which draws on the machine's own screen through the framebuffer's IOKit interface and reads the keyboard and the mouse from the HID system, without Mac OS X's window server; `/usr/X11/bin/X` on the image ([D145](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d145)). See [X11](../system/x11.md#xdarwin-on-the-macs-own-screen).
 
-**xdm**: X11's display manager, which shows a login screen on an X server and starts the user's session there, on a local server or on one that asks for it over the network with XDMCP. Ours checks passwords through PAM ([D140](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d140)). See [X11](../system/x11.md).
+**xdm**: X11's display manager, which shows a login screen on an X server and starts the user's session there, on a local server or on one that asks for it over the network with XDMCP. Ours checks passwords through PAM ([D140](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d140)), and a launchd job starts it at boot once turned on ([D148](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d148)). See [X11](../system/x11.md).
 
 **Xephyr**: an X server whose screen is a window of another X server, built by X11server 48.7. See [X11](../system/x11.md).
 
