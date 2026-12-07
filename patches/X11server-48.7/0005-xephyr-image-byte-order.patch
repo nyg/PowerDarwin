@@ -1,0 +1,22 @@
+PowerDarwin D149, 2026-12-05: changes to X11server 48.7, under the licence of the files changed.
+--- a/kdrive/xorg-server-1.4.2-apple33/hw/kdrive/ephyr/hostx.c
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/kdrive/ephyr/hostx.c
+@@ -36,6 +36,7 @@
+ #include <sys/time.h>
+ 
+ #include <X11/Xlib.h>
++#include <X11/Xarch.h>
+ #include <X11/Xutil.h>
+ #include <X11/Xatom.h>
+ #include <X11/keysym.h>
+@@ -520,6 +521,10 @@
+ 				 0);
+ 
+       HostX.ximg->data = malloc( HostX.ximg->bytes_per_line * buffer_height );
++
++      /* XCreateImage gives the image the X server's byte order, but the data is
++       * written in this machine's: say so, and XPutImage converts it. */
++      HostX.ximg->byte_order = X_BYTE_ORDER == X_BIG_ENDIAN ? MSBFirst : LSBFirst;
+     }
+ 
+ 
