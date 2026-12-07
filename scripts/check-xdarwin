@@ -32,6 +32,9 @@ server, moves and clicks the mouse into xev, lets the server reset by ending its
 last client, puts a USB keyboard back with device_add and presses a, and prints
 the server's log and the core keymap's entries before and after the key.
 
+Fails at once if a running server holds display :0, such as the one that xdm's
+launchd job starts, and names it.
+
 Fails if X does not answer, if a screen is all one colour, if twm's or the xterm's
 window is missing, if a pressed key is missing from xev's log or is synthetic, if
 xev gets no motion event or misses one of the buttons 1 to 5, if the two screens
@@ -74,6 +77,12 @@ until xwininfo -root -tree 2> /dev/null | grep -q '"Event Tester"'; do
 done
 [ $n -lt 20 ] && echo "xev's window after $n s"
 sleep 2'''
+
+DISPLAY_HOLDER = '''pid=$(tr -d ' ' < /tmp/.X0-lock 2> /dev/null)
+if [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null; then
+   echo "display :0 is held by $(ps -p "$pid" -o command | sed 1d)"
+   launchctl list | awk '$3 == "org.x.xdm" && $1 != "-" { print "the launchd job org.x.xdm runs xdm" }'
+fi'''
 
 KEYMAP = 'echo "core keymap entries: $(xmodmap -pk | grep -c 0x)"'
 
@@ -222,6 +231,15 @@ class Check:
     def keymap_entries(self):
         output = self.show(KEYMAP)
         return int(re.search(r'core keymap entries: (\d+)', output).group(1))
+
+    def require_free_display(self):
+        output = self.guest(DISPLAY_HOLDER)
+        if 'display :0 is held by' not in output:
+            return
+        sys.stdout.write(output)
+        if 'org.x.xdm' in output:
+            self.fail('xdm\'s launchd job holds display :0; "launchctl stop org.x.xdm" stops it until the next boot')
+        self.fail('a running server holds display :0')
 
     def test_1(self):
         print('==== 1. the server starts')
@@ -414,6 +432,7 @@ def main(argv):
         sys.exit(USAGE)
     os.makedirs(folder, exist_ok=True)
     check = Check(host, port, monitor, folder, server)
+    check.require_free_display()
     for test in (check.test_1, check.test_2, check.test_3, check.test_4, check.test_5, check.test_6):
         test()
     if no_keyboard:
