@@ -25,7 +25,7 @@ The layers of [What Darwin is](../background/what-darwin-is.md), from the progra
 ```mermaid
 block-beta
     columns 3
-    p["Programs, daemons"] p1["loginwindow:<br/>getty's login"] p2["ReportCrash:<br/>none"]
+    p["Programs, daemons"] p1["loginwindow:<br/>getty's login, xdm"] p2["ReportCrash:<br/>none"]
     space p3["afplay:<br/>openplay, ours"] p4["WindowServer, Finder:<br/>none"]
     space p5["Sharing pane:<br/>smb.conf, ours"] p6["dsymutil:<br/>a stub, ours"]
     f["Frameworks"] f1["full CoreFoundation:<br/>CF-Lite, backports"] f2["Foundation, Cocoa:<br/>features left out"]
@@ -93,7 +93,7 @@ block-beta
 
 | Component | What it does on Leopard | Cost on the image | Stand-in |
 |---|---|---|---|
-| loginwindow | the graphical login; registers the console user | no graphical login; DiskArbitration waits for a console user before mounting removable disks | getty's `login:` prompt ([Logins, accounts and passwords](../system/accounts.md)); `AutomountDisksWithoutUserLogin`, as on Apple's servers ([Disks, CDs and file systems](../system/disks.md)) |
+| loginwindow | the graphical login; registers the console user | no graphical login at boot until xdm's launchd job is turned on; DiskArbitration waits for a console user before mounting removable disks | getty's `login:` prompt ([Logins, accounts and passwords](../system/accounts.md)); xdm's login screen, from its launchd job once turned on ([X11](../system/x11.md#xdm-at-boot)); `AutomountDisksWithoutUserLogin`, as on Apple's servers ([Disks, CDs and file systems](../system/disks.md)) |
 | WindowServer, the Finder and the applications | the graphical system | none of it; X11 programs draw on the Mac's own screen through XDarwin, on a screen in memory, or, over SSH, on another computer's | XDarwin, for X11 ([X11](../system/x11.md)) |
 | The Sharing preference pane | writes the SMB server's preferences file, from which Samba's `synchronize-preferences` turns file sharing on or off | without a stand-in, smbd is unloaded a minute after boot | `make-test-image` removes the preference job, enables `smbd.plist` and writes `smb.conf` ([D113](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d113)) |
 | `dsymutil`, Xcode's | collects a program's debugging information into a `.dSYM` bundle; gcc runs it after a one-step `-g` build | no `.dSYM` bundles; a two-step build keeps its debugging information in its object files | a script that exits 0 on the image ([D112](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d112)), a wrapper in the build environment ([D7](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d7)) |

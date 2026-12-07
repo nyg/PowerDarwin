@@ -146,7 +146,7 @@ An image made with `make-test-image --release` held 29,596 files, of which `chec
 
 ### Some of the reasons in detail
 
-`com.apple.getty.plist` is a launchd job that system_cmds' source carries for Apple's embedded systems. Leopard's console shows loginwindow's graphical login, which is closed, so the image needs getty's text login instead ([Logins, accounts and passwords](../system/accounts.md)).
+`com.apple.getty.plist` is a launchd job that system_cmds' source carries for Apple's embedded systems. Leopard's console shows loginwindow's graphical login, which is closed, so the image needs getty's text login instead ([Logins, accounts and passwords](../system/accounts.md)). xdm's launchd job, which X11apps installs turned off, shows xdm's graphical login over it once turned on ([X11](../system/x11.md#xdm-at-boot)).
 
 `Darwin.paths` is there because dyld asks for a shared cache, one file holding the system's libraries already linked, whenever a program starts without one. launchd then runs `update_dyld_shared_cache`, which reads the folder `/var/db/dyld/shared_region_roots/` for lists of programs whose libraries to put in the cache. On Leopard that folder lists closed packages, such as Finder and Safari. Without the folder, the tool failed with `/var/db/dyld/shared_region_roots/ does not exist` and launchd started it again every few seconds; with the folder empty, it makes no cache (`no entries found in shared_region_roots`). With `Darwin.paths`, dyld builds a 14 MB cache once, at the first boot ([libSystem, dyld and CoreFoundation](../system/libsystem.md)).
 
@@ -187,7 +187,7 @@ check-image <image.dmg> <build folder> [project...]
 
 The check compares contents, not names. A file from Leopard at the same path as ours would have a name the Roots know and a content they do not, and would be listed. Since `Roots/<project>/` holds only Roots that darwinbuild built here, and the downloaded Roots stay packed in `Roots/.DownloadCache/`, a file that passes is in the Root of one of our builds. That shows that nothing on the image comes from outside the builds, not that each file was compiled: a prebuilt binary that a source carries would pass, and only `make-test-image`'s `rm` lines keep those off.
 
-The only files it may list are those of the table above: 26, the font caches, and those of `/usr/share/doc/PowerDarwin`, with two more in a test image with the test password, and 24 and no font cache in an image without X11. A release image of 29,596 files passed it so ([The first boot](#the-first-boot)); the image with the Wi-Fi driver and its firmware held 29,606 files, and the check again found only those that `make-test-image` writes and the documents ([OpenBCM43: Wi-Fi](../synthesis/openbcm43.md#the-build)), as it did on the test image with X11 and XDarwin, of 37,626 files ([X11](../system/x11.md#the-image)).
+The only files it may list are those of the table above: 26, the font caches, and those of `/usr/share/doc/PowerDarwin`, with two more in a test image with the test password, and 24 and no font cache in an image without X11. A release image of 29,596 files passed it so ([The first boot](#the-first-boot)); the image with the Wi-Fi driver and its firmware held 29,606 files, and the check again found only those that `make-test-image` writes and the documents ([OpenBCM43: Wi-Fi](../synthesis/openbcm43.md#the-build)), as it did on the test image with X11 and XDarwin, of 37,627 files ([X11](../system/x11.md#the-image)).
 
 ## From the image to the machines
 
@@ -234,7 +234,7 @@ X11 is on every image, and on every release ([X11](../system/x11.md)). Both scri
 
 An image made with `--without-x11` holds nothing of X11:
 
-- no Root of the six X11 projects that `manifest/x11-projects` lists, X11proto, X11misc, X11libs, X11server, X11apps and X11fonts: no `/usr/X11`, and none of the 26 files and links they install elsewhere, the links `/usr/X11R6` and `/usr/include/X11`, `/etc/paths.d/X11` and `/etc/manpaths.d/X11`, which add `/usr/X11/bin` and `/usr/X11/man` to the search paths, `pkg-config` in `/usr/local/bin`, three licences in `/usr/local/OpenSourceLicenses`, six files in `/usr/local/OpenSourceVersions`, and the six projects' receipts;
+- no Root of the six X11 projects that `manifest/x11-projects` lists, X11proto, X11misc, X11libs, X11server, X11apps and X11fonts: no `/usr/X11`, and none of the 27 files and links they install elsewhere, the links `/usr/X11R6` and `/usr/include/X11`, `/etc/paths.d/X11` and `/etc/manpaths.d/X11`, which add `/usr/X11/bin` and `/usr/X11/man` to the search paths, `pkg-config` in `/usr/local/bin`, three licences in `/usr/local/OpenSourceLicenses`, six files in `/usr/local/OpenSourceVersions`, xdm's launchd job in `/System/Library/LaunchDaemons`, and the six projects' receipts;
 - none of the files the script writes for X11 ([The files it writes](#the-files-it-writes)): `/etc/sshd_config` stays as OpenSSH installs it, with `#X11Forwarding no`, and there is no `/etc/pam.d/xdm` and no font cache;
 - no notices of the six projects in `/usr/share/doc/PowerDarwin/notices/`, since none of their code is on the image.
 
