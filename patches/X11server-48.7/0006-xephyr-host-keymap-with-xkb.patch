@@ -1,0 +1,131 @@
+PowerDarwin D150, 2026-12-09: changes to X11server 48.7, under the licence of the files changed; hostx.c's copy of every key symbol that the host gives a key, where it copied four, and of the host's modifiers, and ephyr.c's handing of the host's key symbols and modifiers to XKB with XkbApplyMappingChange follow xorg-server's commit 9c88cb9b059111e0531852f3fa8fa571c0306f57, in 1.19.0, under the same licence; the rest, the call from EphyrKeyboardEnable, the clearing of the PC keymap's explicit types, actions, virtual modifiers and behaviours, and the call to SwitchCoreKeyboard, which hw/xquartz/quartzKeyboard.c makes in the same tree, is PowerDarwin's.
+--- a/kdrive/xorg-server-1.4.2-apple33/hw/kdrive/ephyr/ephyr.c
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/kdrive/ephyr/ephyr.c
+@@ -34,6 +34,9 @@
+ #include "ephyr.h"
+ 
+ #include "inputstr.h"
++#ifdef XKB
++#include <xkbsrv.h>
++#endif
+ 
+ extern int KdTsPhyScreen;
+ KdKeyboardInfo *ephyrKbd;
+@@ -922,10 +925,62 @@
+   return Success;
+ }
+ 
++#ifdef XKB
++/* kdrive hands this keyboard to XKB after EphyrKeyboardInit, and XKB makes its
++ * keymap from the rules, for a PC keyboard, without the host's key symbols:
++ * give them back to it, with the host's modifiers, which ephyrUpdateModifierState
++ * expects, and let XKB work out each key's type and actions from them alone.
++ * ephyrUpdateModifierState reads the core keyboard, which takes this keyboard's
++ * keymap only at its first key: hand it over at once. */
++static void
++EphyrKeyboardTakeHostKeymap (KdKeyboardInfo *ki)
++{
++  DeviceIntPtr pDev = ki->dixdev;
++  XkbDescPtr   xkb;
++  KeySymsRec   syms;
++  int          first, last, key;
++
++  if (!pDev || !pDev->key || !pDev->key->xkbInfo || !ki->keySyms.map)
++    return;
++  xkb = pDev->key->xkbInfo->desc;
++
++  first = max(ki->keySyms.minKeyCode, pDev->key->curKeySyms.minKeyCode);
++  last = min(ki->keySyms.maxKeyCode, pDev->key->curKeySyms.maxKeyCode);
++  if (first > last)
++    return;
++
++  syms.minKeyCode = first;
++  syms.maxKeyCode = last;
++  syms.mapWidth = ki->keySyms.mapWidth;
++  syms.map = ki->keySyms.map + (first - ki->keySyms.minKeyCode) * syms.mapWidth;
++  if (!SetKeySymsMap(&pDev->key->curKeySyms, &syms))
++    return;
++  memcpy(pDev->key->modifierMap, ephyrKeySyms.modmap, MAP_LENGTH);
++
++  for (key = first; key <= last; key++)
++    {
++      xkb->server->explicit[key] = 0;
++      xkb->server->vmodmap[key] = 0;
++      xkb->server->behaviors[key].type = XkbKB_Default;
++      xkb->server->behaviors[key].data = 0;
++    }
++
++  XkbApplyMappingChange(pDev, MappingKeyboard, first, last - first + 1,
++                        serverClient);
++  XkbApplyMappingChange(pDev, MappingModifier, 0, 0, serverClient);
++  XkbUpdateCoreDescription(pDev, FALSE);
++  SwitchCoreKeyboard(pDev);
++}
++#endif
++
+ static Status
+ EphyrKeyboardEnable (KdKeyboardInfo *ki)
+ {
+     ((EphyrKbdPrivate *)ki->driverPrivate)->enabled = TRUE;
++#ifdef XKB
++    if (!noXkbExtension)
++      EphyrKeyboardTakeHostKeymap(ki);
++#endif
+ 
+     return Success;
+ }
+--- a/kdrive/xorg-server-1.4.2-apple33/hw/kdrive/ephyr/hostx.c
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/kdrive/ephyr/hostx.c
+@@ -662,6 +662,7 @@
+ hostx_load_keymap(void)
+ {
+   XID             *keymap;
++  XModifierKeymap *modifiers;
+   int              host_width, min_keycode, max_keycode, width;
+   int              i,j;
+ 
+@@ -676,11 +677,8 @@
+ 
+   /* Try and copy the hosts keymap into our keymap to avoid loads
+    * of messing around.
+-   *
+-   * kdrive cannot can have more than 4 keysyms per keycode
+-   * so we only copy at most the first 4 ( xorg has 6 per keycode, XVNC 2 )
+    */
+-  width = (host_width > 4) ? 4 : host_width;
++  width = host_width;
+ 
+   ephyrKeySyms.map = (CARD32 *)calloc(sizeof(CARD32),
+                                       (max_keycode - min_keycode + 1) *
+@@ -697,6 +695,21 @@
+   ephyrKeySyms.minKeyCode  = min_keycode;
+   ephyrKeySyms.maxKeyCode  = max_keycode;
+   ephyrKeySyms.mapWidth    = width;
++
++  memset(ephyrKeySyms.modmap, 0, sizeof(ephyrKeySyms.modmap));
++  modifiers = XGetModifierMapping(HostX.dpy);
++  if (modifiers)
++    {
++      for (i=0; i<8; i++)
++        for (j=0; j<modifiers->max_keypermod; j++)
++          {
++            KeyCode code = modifiers->modifiermap[(i*modifiers->max_keypermod) + j];
++
++            if (code)
++              ephyrKeySyms.modmap[code] |= 1 << i;
++          }
++      XFreeModifiermap(modifiers);
++    }
+ 
+   XFree(keymap);
+ }
+--- a/kdrive/xorg-server-1.4.2-apple33/hw/kdrive/ephyr/hostx.h
++++ b/kdrive/xorg-server-1.4.2-apple33/hw/kdrive/ephyr/hostx.h
+@@ -57,6 +57,7 @@
+   int             maxKeyCode;
+   int             mapWidth;
+   CARD32         *map;
++  CARD8           modmap[256];
+ } EphyrKeySyms;
+ 
+ struct EphyrHostXEvent
