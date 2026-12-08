@@ -1159,6 +1159,12 @@ static void testMonitor(void)
    AccessPoint ap;
    attach(driver);
    reach(driver, ap, kStationJoined, true);
+   driver.resetPower();
+   driver.fPowerLimit = 40;
+   driver.fPowerTable[driver.fSPROM.idleTSSI > 63 ? 63 : driver.fSPROM.idleTSSI] = -20;
+   driver.fStepSamplesCCK = 4;
+   driver.fLastPower = 10;
+   UInt32 attenuations = driver.attenuations;
    // When
    for (int i = 0; i < 60; i++) {
       if (i % kBeaconLossSeconds == 0)
@@ -1167,6 +1173,7 @@ static void testMonitor(void)
    }
    // Then
    expect("a few beacons keep it joined", driver.fStation == kStationJoined && driver.published > 50);
+   expect("and the power its step once 4 readings are in", driver.fPowerStep == 70 && driver.attenuations == attenuations + 1);
    expect("the signal follows the beacons", driver.fSignal / 16 > -60 && driver.fSignal / 16 < -49);
    // When
    UInt32 beacons = driver.fTargetBeacons;
@@ -2200,6 +2207,251 @@ static void testPowerOfFallbackTries(void)
    expect("the 32nd turns transmission off", !unseen.fTransmitReady && unseen.fTransmitBarred && unseen.fSwitchOff);
 }
 
+static void reading(OpenBCM43 &driver, bool ofdm, SInt32 power)
+{
+   SInt32 index = (100 - power) / 2;
+   UInt8 tssi;
+
+   if (index > 60)
+      index = 60;
+   if (index < 0)
+      index = 0;
+   tssi = (UInt8)(index + 2);
+   if (ofdm)
+      tssi = (UInt8)((tssi - 32) & 0x3F);
+   samples(driver, ofdm ? kSharedTSSIOFDM : kSharedTSSICCK, tssi, tssi, tssi, tssi);
+   driver.checkPower();
+}
+
+struct PowerRun {
+   UInt32 lowestStep, seconds, steps, settledAt;
+   SInt32 highest;
+   UInt32 basebands[80], radios[80];
+};
+
+static PowerRun climb(OpenBCM43 &driver, SInt32 (*power)(UInt32 step), UInt32 seconds, UInt32 readings = 4, int only = -1)
+{
+   PowerRun run;
+
+   memset(&run, 0, sizeof(run));
+   run.lowestStep = driver.fPowerStep;
+   run.highest = -1000;
+   for (UInt32 s = 0; s < seconds && !driver.fPowerHeld; s++) {
+      UInt32 before = driver.fPowerStep;
+      for (UInt32 r = 0; r < readings; r++) {
+         bool ofdm = only < 0 ? r % 2 : only;
+         SInt32 p = power(driver.fPowerStep) + (ofdm ? 2 : 0);
+         reading(driver, ofdm, p);
+         SInt32 estimate = ofdm ? driver.fOFDMPower : driver.fLastPower;
+         if (estimate > run.highest)
+            run.highest = estimate;
+      }
+      driver.adjustPower();
+      if (driver.fPowerStep != before && run.steps < 80) {
+         run.basebands[run.steps] = driver.lastBaseband;
+         run.radios[run.steps] = driver.lastRadio;
+         run.steps++;
+         run.settledAt = s;
+      }
+      if (driver.fPowerStep < run.lowestStep)
+         run.lowestStep = driver.fPowerStep;
+      run.seconds = s + 1;
+   }
+   return run;
+}
+
+static void attachSteps(OpenBCM43 &driver)
+{
+   attachPower(driver);
+   driver.fSPROM.idleTSSI = 60;
+   driver.fIdleTSSI = 62;
+   driver.resetPower();
+}
+
+static SInt32 sloped(UInt32 step) { return 90 - 2 * (SInt32)step; }
+static SInt32 blind(UInt32) { return -1000; }
+static SInt32 leaping(UInt32 step) { return step <= 50 ? 120 - 2 * (SInt32)step : 90 - 2 * (SInt32)step; }
+
+static void testPowerClimbs(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachSteps(driver);
+   // When
+   PowerRun run = climb(driver, sloped, 120);
+   // Then
+   expect("from the strongest attenuation, the first step takes off half a dB of baseband attenuation", run.steps > 0 && run.basebands[0] == 10 && run.radios[0] == 15);
+   expect("baseband goes down to 2 at radio 15, then radio steps down with baseband back at 5", run.basebands[8] == 2 && run.radios[8] == 15 && run.basebands[9] == 5 && run.radios[9] == 14);
+   expect("bwn's own first setting, baseband 2 and radio 10, is on the way", run.basebands[28] == 2 && run.radios[28] == 10);
+   expect("it settles with the higher estimate, OFDM here, between 8 and 9 dBm, and never above 9 dBm", run.highest == 32 && driver.fOFDMPower == 32 && driver.fLastPower == 30 && driver.fPowerStep == 30 && !driver.fPowerHeld);
+   expect("within 41 steps of a second each, and stays there", run.steps == 41 && run.settledAt == 40 && run.seconds == 120 && driver.fTransmitReady);
+}
+
+static void testPowerStepsBack(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachSteps(driver);
+   driver.fPowerLimit = 48;
+   driver.fPowerStep = 22;
+   // When
+   PowerRun run = climb(driver, sloped, 10);
+   // Then
+   expect("an estimate above 1 dB under the limit takes the attenuation up one step at a time until it is no longer above", driver.fPowerStep == 24 && run.steps == 2 && run.radios[0] == 5 && run.basebands[0] == 3 && run.highest == 48);
+}
+
+static void testPowerWaitsForReadings(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachSteps(driver);
+   // When
+   climb(driver, sloped, 1, 3);
+   // Then
+   expect("with fewer than 4 readings since the last step, the attenuation stays", driver.fPowerStep == 71 && driver.attenuations == 0);
+   // When
+   reading(driver, false, sloped(71));
+   samples(driver, kSharedTSSICCK, 40, 40, 40, 40);
+   samples(driver, kSharedTSSIOFDM, 9, 9, 9, 9);
+   driver.adjustPower();
+   // Then
+   expect("the fourth reading lets it take a step", driver.fPowerStep == 70 && driver.attenuations == 1);
+   // When
+   driver.adjustPower();
+   // Then
+   expect("without a new reading since that step, the next check does not move", driver.fPowerStep == 70 && driver.attenuations == 1);
+   expect("and the detector's words left from before the step are cleared, so the next readings come from frames sent after it",
+      driver.shared[kSharedTSSICCK / 2] == 0x7F7F && driver.shared[kSharedTSSICCK / 2 + 1] == 0x7F7F && driver.shared[kSharedTSSIOFDM / 2] == 0x7F7F && driver.shared[kSharedTSSIOFDM / 2 + 1] == 0x7F7F);
+   // When
+   OpenBCM43 off = driver;
+   off.fStationTimer = &off.stubTimer;
+   off.fTransmitReady = false;
+   off.fStepSamplesCCK = 4;
+   off.adjustPower();
+   // Then
+   expect("nor while transmission is off", off.fPowerStep == 70 && off.attenuations == 1);
+}
+
+static void testPowerBlindDetector(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachSteps(driver);
+   driver.fPowerTable[60] = 10;
+   // When
+   PowerRun run = climb(driver, blind, 120);
+   // Then
+   expect("a detector that stays at its idle level lets the driver go no further than where 0.5 dB a step from its idle entry meets the limit",
+      run.lowestStep == 56);
+   expect("where it goes back to the strongest attenuation and holds", driver.fPowerHeld && driver.fPowerStep == 71 && driver.lastBaseband == 11 && driver.lastRadio == 15);
+   // When
+   UInt32 applied = driver.attenuations;
+   for (int r = 0; r < 8; r++)
+      reading(driver, r % 2, 20);
+   driver.adjustPower();
+   // Then
+   expect("and stays held whatever it reads", driver.fPowerHeld && driver.fPowerStep == 71 && driver.attenuations == applied);
+
+   // Given
+   OpenBCM43 country;
+   attachSteps(country);
+   country.fPowerTable[60] = 10;
+   country.fPowerLimit = 32;
+   // When
+   run = climb(country, blind, 120);
+   // Then
+   expect("a lower limit stops a blind climb sooner", run.lowestStep == 60 && country.fPowerHeld && country.fPowerStep == 71);
+}
+
+static void testPowerJumpOverSteps(void)
+{
+   for (int ofdm = 0; ofdm < 2; ofdm++)
+      for (int leap = 0; leap < 2; leap++) {
+         // Given
+         OpenBCM43 driver;
+         attachSteps(driver);
+         driver.fPowerLimit = 80;
+         climb(driver, sloped, 1, 4, ofdm);
+         climb(driver, sloped, 30, 4, !ofdm);
+         UInt32 step = driver.fPowerStep;
+         // When
+         for (int r = 0; r < 4; r++)
+            reading(driver, ofdm, leap ? 54 : 52);
+         driver.adjustPower();
+         // Then
+         if (!leap)
+            expect("an estimate read again after 31 steps on the other modulation may be up to 0.5 dB a step plus 2.5 dB higher",
+               step == 40 && (ofdm ? driver.fStepOFDMAt : driver.fStepCCKAt) == 40 && !driver.fPowerHeld && driver.fPowerStep == 39);
+         else
+            expect("and one more holds the power", step == 40 && driver.fPowerHeld && driver.fPowerStep == 71);
+      }
+}
+
+static void testPowerJumpThreshold(void)
+{
+   for (int ofdm = 0; ofdm < 2; ofdm++)
+      for (int rise = 12; rise <= 14; rise += 2) {
+         // Given
+         OpenBCM43 driver;
+         attachSteps(driver);
+         driver.fPowerStep = 50;
+         (ofdm ? driver.fStepOFDM : driver.fStepCCK) = 20;
+         (ofdm ? driver.fStepOFDMAt : driver.fStepCCKAt) = 51;
+         // When
+         for (int r = 0; r < 4; r++)
+            reading(driver, ofdm, 20 + rise);
+         driver.adjustPower();
+         // Then
+         if (rise == 12)
+            expect("3 dB more one step on is within the guard", !driver.fPowerHeld && driver.fPowerStep == 50);
+         else
+            expect("more than 3 dB one step on holds the power", driver.fPowerHeld && driver.fPowerStep == 71);
+      }
+}
+
+static void testPowerReset(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachSteps(driver);
+   climb(driver, sloped, 20);
+   driver.holdPower("test");
+   driver.fStepSamplesCCK = 2;
+   // When
+   driver.resetPower();
+   // Then
+   expect("a new bring-up starts the climb again from the strongest attenuation, the hold cleared",
+      driver.fPowerStep == 71 && !driver.fPowerHeld && driver.fStepSamplesCCK == 0 && driver.fStepSamplesOFDM == 0 &&
+      driver.fStepCCK == -1000 && driver.fStepOFDM == -1000);
+   // When
+   PowerRun run = climb(driver, sloped, 120);
+   // Then
+   expect("and climbs one step at a time from there", run.steps == 41 && run.basebands[0] == 10 && run.radios[0] == 15);
+}
+
+static void testPowerJump(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachSteps(driver);
+   // When
+   PowerRun run = climb(driver, leaping, 120);
+   // Then
+   expect("an estimate more than 3 dB above the one at the step before sends the attenuation back to the strongest and holds it",
+      driver.fPowerHeld && driver.fPowerStep == 71 && driver.lastBaseband == 11 && driver.lastRadio == 15 && run.lowestStep == 50);
+   expect("the jump itself stays under the limit here, and transmission goes on", run.highest <= 40 && driver.fTransmitReady);
+   // Given
+   OpenBCM43 cck, ofdm;
+   attachSteps(cck);
+   attachSteps(ofdm);
+   // When
+   climb(cck, leaping, 120, 4, 0);
+   climb(ofdm, leaping, 120, 4, 1);
+   // Then
+   expect("a jump of the CCK estimate alone holds the power", cck.fPowerHeld && cck.fPowerStep == 71);
+   expect("and so does one of the OFDM estimate alone", ofdm.fPowerHeld && ofdm.fPowerStep == 71);
+}
+
 static void testNoise(void)
 {
    // Given
@@ -2283,6 +2535,14 @@ int main(void)
    testRateFallback();
    testPowerOfOFDMFrames();
    testPowerOfFallbackTries();
+   testPowerClimbs();
+   testPowerStepsBack();
+   testPowerWaitsForReadings();
+   testPowerBlindDetector();
+   testPowerJumpOverSteps();
+   testPowerJumpThreshold();
+   testPowerReset();
+   testPowerJump();
    testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;

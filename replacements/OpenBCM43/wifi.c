@@ -430,7 +430,7 @@ static int printStatus(int verbose)
       "Frame Tries", "Frames Refused", "Transmit Errors", "Packets Dropped", "Data Sent", "Data Received", "Receive Errors",
       "Decryption Errors", "Replays", "Duplicates", "Duplicates With Retry", "Out Of Order", "Group Replays", "Missing",
       "Plaintext Dropped", "Fragments Dropped", "Group Rekeys", "Power Samples", "Power Estimate", "OFDM Frames", "OFDM Frames Sent", "OFDM Power Samples",
-      "OFDM Power Estimate", "Power Limit" };
+      "OFDM Power Estimate", "Power Limit", "Baseband Attenuation", "Radio Attenuation" };
    io_object_t service = findDriver();
    CFDictionaryRef statistics;
    char state[64];
