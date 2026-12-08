@@ -6,8 +6,23 @@
 
 enum {
    kTSSIUnset = 0x7F,
-   kTSSICCKBoost = 13
+   kTSSICCKBoost = 13,
+   kStrongestStep = 4 * kStrongestRadio + kStrongestBaseband,
+   kBlindStep = 4 * 10 + 2,
+   kStepSamples = 4,
+   kStepJump = 12,
+   kPowerMargin = 4,
+   kPowerHysteresis = 4,
+   kPowerUnknown = -1000
 };
+
+static void attenuationAt(UInt32 step, UInt32 *baseband, UInt32 *radio)
+{
+   UInt32 r = step >= 2 ? (step - 2) / 4 : 0;
+
+   *radio = r > kStrongestRadio ? (UInt32)kStrongestRadio : r;
+   *baseband = step - 4 * *radio;
+}
 
 void OpenBCM43::barTransmission(void)
 {
@@ -61,10 +76,12 @@ void OpenBCM43::checkPower(void)
 {
    if (takePower(kSharedTSSICCK, &fLastPower, &fLastTSSI, &fPowerSamples)) {
       fUnmeasuredCCK = 0;
+      fStepSamplesCCK++;
       setProperty("Transmit Power Estimate", (UInt64)(UInt32)fLastPower, 32);
    }
    if (takePower(kSharedTSSIOFDM, &fOFDMPower, &fOFDMTSSI, &fOFDMSamples)) {
       fUnmeasuredOFDM = 0;
+      fStepSamplesOFDM++;
       setProperty("OFDM Power Estimate", (UInt64)(UInt32)fOFDMPower, 32);
    }
 }
@@ -106,4 +123,63 @@ void OpenBCM43::countReceived(const UInt8 *buffer, const UInt8 *frame)
    if (++(ofdm ? fUnmeasuredOFDM : fUnmeasuredCCK) % kSampleFrames == 0)
       checkPower();
    barUnmeasured();
+}
+
+void OpenBCM43::resetPower(void)
+{
+   fPowerStep = kStrongestStep;
+   fPowerHeld = false;
+   fStepSamplesCCK = fStepSamplesOFDM = 0;
+   fStepCCK = fStepOFDM = kPowerUnknown;
+}
+
+void OpenBCM43::holdPower(const char *why)
+{
+   IOLog("OpenBCM43: %s, transmit power back to the strongest attenuation and held\n", why);
+   fPowerHeld = true;
+   fPowerStep = kStrongestStep;
+   setTransmitAttenuation(kStrongestBaseband, kStrongestRadio);
+}
+
+void OpenBCM43::adjustPower(void)
+{
+   bool cck = fStepSamplesCCK > 0, ofdm = fStepSamplesOFDM > 0;
+   SInt32 highest = kPowerUnknown, target = fPowerLimit - kPowerMargin;
+   UInt32 step = fPowerStep, baseband, radio;
+
+   if (!fTransmitReady || fPowerHeld || fStepSamplesCCK + fStepSamplesOFDM < kStepSamples)
+      return;
+   if ((cck && fStepCCK != kPowerUnknown && fLastPower > fStepCCK + kStepJump) ||
+         (ofdm && fStepOFDM != kPowerUnknown && fOFDMPower > fStepOFDM + kStepJump)) {
+      holdPower("an estimate rose more than 3 dB in one step");
+      return;
+   }
+   if (cck) {
+      fStepCCK = fLastPower;
+      highest = fLastPower;
+   }
+   if (ofdm) {
+      fStepOFDM = fOFDMPower;
+      if (fOFDMPower > highest)
+         highest = fOFDMPower;
+   }
+   fStepSamplesCCK = fStepSamplesOFDM = 0;
+   if (highest > target && step < kStrongestStep)
+      step++;
+   else if (highest < target - kPowerHysteresis && step > 0) {
+      if (step <= kBlindStep && highest <= fPowerTable[fSPROM.idleTSSI > 63 ? 63 : fSPROM.idleTSSI]) {
+         holdPower("the power detector still reads its idle level");
+         return;
+      }
+      step--;
+   }
+   if (step == fPowerStep)
+      return;
+   fPowerStep = step;
+   attenuationAt(step, &baseband, &radio);
+   setTransmitAttenuation(baseband, radio);
+   for (UInt32 where = kSharedTSSICCK; where <= kSharedTSSICCK + 2; where += 2)
+      writeMemory16(kMemoryShared, where, 0x7F7F);
+   for (UInt32 where = kSharedTSSIOFDM; where <= kSharedTSSIOFDM + 2; where += 2)
+      writeMemory16(kMemoryShared, where, 0x7F7F);
 }

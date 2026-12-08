@@ -170,6 +170,12 @@ private:
    UInt32 fOFDMSamples;
    SInt32 fOFDMPower;
    SInt32 fOFDMTSSI;
+   UInt32 fPowerStep;
+   bool fPowerHeld;
+   UInt32 fStepSamplesCCK;
+   UInt32 fStepSamplesOFDM;
+   SInt32 fStepCCK;
+   SInt32 fStepOFDM;
    UInt32 fStation;
    UInt32 fTries;
    UInt32 fMessages;
@@ -344,6 +350,9 @@ private:
    void countSent(bool ofdm);
    void countReport(bool ofdm, bool fallbackOFDM, UInt32 tries);
    void countReceived(const UInt8 *buffer, const UInt8 *frame);
+   void resetPower(void);
+   void holdPower(const char *why);
+   void adjustPower(void);
    void barUnmeasured(void);
    void barTransmission(void);
    void setState(UInt32 state);
@@ -387,6 +396,7 @@ private:
    void writeRAM(UInt32 offset, UInt32 value);
    void tuneRadio(UInt32 channel);
    void setAttenuation(UInt32 baseband, UInt32 radio);
+   void setTransmitAttenuation(UInt32 baseband, UInt32 radio);
    void dummyTransmission(void);
    void buildPowerTable(void);
    bool calibrateTransmit(void);

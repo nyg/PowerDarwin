@@ -134,7 +134,7 @@ public:
    UInt8 lastRate, lastStep, lastFallbackRate, lastFallback;
    UInt32 sentBytes[16], sentCount, linkActive, linkChanges, powerUps, tearDowns, channelSwitches, published;
    bool powerFails, transmitFails, suspendFails, firmwareLoaded;
-   UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue;
+   UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue, attenuations, lastBaseband, lastRadio;
    UInt8 stubFirmware[sizeof(OSData)];
    UInt16 shared[0x80];
    IOTimerEventSource stubTimer, stubScanTimer;
@@ -152,6 +152,9 @@ public:
    UInt32 fStation, fTries, fMessages, fWaitSeconds, fJoinedSeconds, fSilentSeconds, fTargetBeacons, fTargetBeaconsSeen, fJoins, fLosses;
    SInt32 fSignal, fPowerLimit, fLastPower, fLastTSSI, fOFDMPower, fOFDMTSSI, fPowerTable[64];
    UInt16 fIdleTSSI;
+   UInt32 fPowerStep, fStepSamplesCCK, fStepSamplesOFDM;
+   bool fPowerHeld;
+   SInt32 fStepCCK, fStepOFDM;
    UInt32 fOFDMFrames, fOFDMSent, fUnmeasuredCCK, fUnmeasuredOFDM, fOFDMSamples, fFragments;
    bool fRunning, fKeep, fEnabled, fWirelessOn, fTransmitWanted, fTransmitReady, fTransmitBarred, fSwitchOff;
    UInt32 fStartChannel, fChannel, fScanChannel, fNameLength, fBeacons, fNetworks, fMalformed, fOtherFrames, fReceived, fReceiveErrors, fErrorsBefore, fReportsBefore;
@@ -206,6 +209,7 @@ public:
    }
    bool suspendMAC(void) { suspends++; return !suspendFails; }
    void haltMicrocode(void) { halts++; }
+   void setTransmitAttenuation(UInt32 baseband, UInt32 radio) { attenuations++; lastBaseband = baseband; lastRadio = radio; }
    UInt16 readMemory16(UInt32, UInt32 offset) { return shared[offset / 2]; }
    void writeMemory16(UInt32, UInt32 offset, UInt16 value) { shared[offset / 2] = value; }
    void resumeMAC(void) {}
