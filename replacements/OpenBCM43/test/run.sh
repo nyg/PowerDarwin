@@ -35,3 +35,14 @@ cp Interrupt.cpp Receive.cpp Transmit.cpp Power.cpp Backplane.h MAC.h DMA.h PHY.
 cp Teardown.cpp Backplane.h MAC.h DMA.h Transmit.h test/TeardownTest.cpp test/teardown/OpenBCM43.h "$work/teardown"
 (cd "$work/teardown" && c++ -O1 -g -Wall -Wno-unused $check -I"$include" -I. -o ../stop Teardown.cpp TeardownTest.cpp)
 "$work/stop"
+mkdir "$work/calibration"
+cp Calibration.cpp MAC.h PHY.h test/CalibrationTest.cpp "$work/calibration"
+for method in writeRAM setAttenuation setTransmitAttenuation dummyTransmission buildPowerTable calibrateTransmit; do
+   grep -E "^   [A-Za-z].*[ *]$method\(" OpenBCM43.h
+done > "$work/calibration-methods.h"
+sed -e "/@METHODS@/{
+s/@METHODS@//
+r $work/calibration-methods.h
+}" test/calibration/OpenBCM43.h > "$work/calibration/OpenBCM43.h"
+(cd "$work/calibration" && c++ -O1 -g -Wall -Wno-unused $check -I"$include" -I. -o ../calibrate Calibration.cpp CalibrationTest.cpp)
+"$work/calibrate"
