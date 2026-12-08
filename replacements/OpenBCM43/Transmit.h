@@ -51,7 +51,8 @@ enum {
    kTransmitStatusAcked = 0x2,
    kPowerTargetQuarterDBm = 40,
    kSampleFrames = 4,
-   kMaxUnmeasured = 32
+   kMaxUnmeasured = 32,
+   kPowerUnknown = -1000
 };
 
 enum {

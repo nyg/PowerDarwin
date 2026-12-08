@@ -193,6 +193,7 @@ void OpenBCM43::monitor(void)
       lose("no beacon");
       return;
    }
+   adjustPower();
    if (++fJoinedSeconds >= kSettledSeconds)
       fWaitSeconds = kFirstWaitSeconds;
    if (fJoinedSeconds % kTransmitErrorSeconds == 0)

@@ -124,6 +124,13 @@ public:
    UInt32 fStation, fChannel, fOFDMFrames, fOFDMSent, fUnmeasuredCCK, fUnmeasuredOFDM, fPowerSamples, fOFDMSamples;
    SInt32 fPowerLimit, fLastPower, fLastTSSI, fOFDMPower, fOFDMTSSI, fPowerTable[64];
    UInt16 fIdleTSSI;
+   UInt32 fPowerStep, fStepSamplesCCK, fStepSamplesOFDM, attenuations;
+   bool fPowerHeld;
+   SInt32 fStepCCK, fStepOFDM;
+   UInt32 fStepCCKAt, fStepOFDMAt;
+   SInt32 fHighestCCK, fHighestOFDM;
+   SInt32 fPeakCCK[kPowerSteps], fPeakOFDM[kPowerSteps];
+   UInt32 fStrongestAllowed;
 
    OpenBCM43(void) {
       memset((void *)this, 0, sizeof(*this));
@@ -238,6 +245,10 @@ public:
    void countSent(bool ofdm);
    void countReport(bool ofdm, bool fallbackOFDM, UInt32 tries);
    void countReceived(const UInt8 *buffer, const UInt8 *frame);
+   void resetPower(void);
+   void holdPower(const char *why);
+   void adjustPower(void);
+   void setTransmitAttenuation(UInt32, UInt32) { attenuations++; }
 };
 
 #define OSDynamicCast(type, object) ((type *)(object))

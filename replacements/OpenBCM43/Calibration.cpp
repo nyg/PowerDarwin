@@ -37,6 +37,15 @@ void OpenBCM43::setAttenuation(UInt32 baseband, UInt32 radio)
    fRadio = radio;
 }
 
+void OpenBCM43::setTransmitAttenuation(UInt32 baseband, UInt32 radio)
+{
+   bool suspended = suspendMAC();
+
+   setAttenuation(baseband, radio);
+   if (suspended)
+      resumeMAC();
+}
+
 void OpenBCM43::dummyTransmission(void)
 {
    static const UInt32 sFrame[5] = { kDummyCCKHeader, 0x00D40000, 0x00000000, 0x01000000, 0x00000000 };
@@ -105,6 +114,7 @@ bool OpenBCM43::calibrateTransmit(void)
    fBursts = 0;
    fBias = 0;
    fMagnitude = kDefaultMagnitude;
+   resetPower();
    setAttenuation(kStrongestBaseband, kStrongestRadio);
    writePHY(0x28, 0x8018);
    write16(kPHYAnalog, read16(kPHYAnalog) & 0xFFDF);

@@ -24,11 +24,17 @@ void OpenBCM43::publishStatistics(void)
    putNumber(dictionary, "Rate", fRateStep < fRateCount ? fRateLadder[fRateStep] : kRateManagement);
    putNumber(dictionary, "Power Estimate", (UInt32)fLastPower);
    putNumber(dictionary, "Power Limit", (UInt32)fPowerLimit);
+   putNumber(dictionary, "Baseband Attenuation", fBaseband);
+   putNumber(dictionary, "Radio Attenuation", fRadio);
    putNumber(dictionary, "Power Samples", fPowerSamples);
    putNumber(dictionary, "OFDM Frames", fOFDMFrames);
    putNumber(dictionary, "OFDM Frames Sent", fOFDMSent);
    putNumber(dictionary, "OFDM Power Samples", fOFDMSamples);
    putNumber(dictionary, "OFDM Power Estimate", (UInt32)fOFDMPower);
+   if (fHighestCCK != kPowerUnknown)
+      putNumber(dictionary, "Highest Estimate", (UInt32)fHighestCCK);
+   if (fHighestOFDM != kPowerUnknown)
+      putNumber(dictionary, "Highest OFDM Estimate", (UInt32)fHighestOFDM);
    putNumber(dictionary, "Joins", fJoins);
    putNumber(dictionary, "Losses", fLosses);
    putNumber(dictionary, "Seconds", fJoinedSeconds);
