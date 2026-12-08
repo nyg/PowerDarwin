@@ -1514,6 +1514,7 @@ static const UInt8 sGRates[] = { 1, 8, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x12, 0x18,
 static const UInt8 sGProtected[] = { 1, 8, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x12, 0x18, 0x24, 42, 1, 0x02, 50, 4, 0x30, 0x48, 0x60, 0x6C };
 static const UInt8 sSomeOFDM[] = { 1, 6, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x18, 50, 1, 0x6C };
 static const UInt8 sSlowOFDM[] = { 1, 6, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x12 };
+static const UInt8 sGOnly[] = { 1, 8, 0x8C, 0x12, 0x98, 0x24, 0xB0, 0x48, 0x60, 0x6C };
 static const UInt32 sGTimeOnAir[kRateSteps][4] = { { 670, 220, 75, 67 }, { 740, 200, 175, 73 }, { 830, 610, 440, 280 }, { 880, 750, 565, 560 },
    { 900, 820, 700, 600 }, { 910, 850, 760, 700 }, { 920, 870, 800, 760 }, { 930, 890, 840, 820 }, { 935, 900, 860, 850 }, { 940, 905, 870, 860 } };
 static const UInt32 sGWeakTop[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 940, 940, 930, 930 }, { 930, 920, 910, 900 },
@@ -1959,10 +1960,11 @@ static void testRateLadder(void)
    static const UInt8 sAll[10] = { 2, 4, 11, 22, 24, 36, 48, 72, 96, 108 };
    static const UInt8 sSome[6] = { 2, 4, 11, 22, 24, 108 };
    // Given
-   OpenBCM43 g, some, slow, guarded, plain;
+   OpenBCM43 g, some, slow, guarded, plain, only;
    AccessPoint ap;
    // When
    joinWithRates(g, ap, sGRates, sizeof(sGRates));
+   joinWithRates(only, ap, sGOnly, sizeof(sGOnly));
    joinWithRates(some, ap, sSomeOFDM, sizeof(sSomeOFDM));
    joinWithRates(slow, ap, sSlowOFDM, sizeof(sSlowOFDM));
    joinWithRates(guarded, ap, sGProtected, sizeof(sGProtected));
@@ -1970,6 +1972,7 @@ static void testRateLadder(void)
    // Then
    expect("a network that announces the OFDM rates gets the four CCK steps and OFDM from 12 to 54 Mbit/s", g.fRateCount == 10 && !memcmp(g.fRateLadder, sAll, 10));
    expect("and a join there starts at 11 Mbit/s", g.fStation == kStationJoined && g.fRateStep == 3);
+   expect("OFDM rates the beacon marks as basic are used like the others", only.fRateCount == 10 && !memcmp(only.fRateLadder, sAll, 10));
    expect("only the OFDM rates a network announces are used", some.fRateCount == 6 && !memcmp(some.fRateLadder, sSome, 6));
    expect("6 and 9 Mbit/s are not used", slow.fRateCount == 4);
    expect("a network that asks for protection gets CCK only", guarded.fRateCount == 4);
@@ -1988,6 +1991,21 @@ static void testRateFollowsProtection(void)
    hear(driver, "net", 2, -60, 0, 0, 0x55, true, sGProtected, sizeof(sGProtected));
    // Then
    expect("when the network's beacon asks for protection, OFDM is dropped and the rate starts again at 11 Mbit/s", driver.fRateCount == 4 && driver.fRateStep == 3);
+   // Given
+   UInt32 tries[kRateSteps], acks[kRateSteps], chances[kRateSteps];
+   memcpy(chances, driver.fRateChance, sizeof(chances));
+   // When
+   driver.learnReport(7, 3, true, 5);
+   memcpy(tries, driver.fRateTries, sizeof(tries));
+   memcpy(acks, driver.fRateAcks, sizeof(acks));
+   // Then
+   expect("a report of a frame sent at an OFDM step before the ladder shrank teaches its CCK fallback its own tries and nothing else",
+      tries[3] == 2 && acks[3] == 1 && tries[7] == 0 && acks[7] == 0 && driver.fRateStep == 3 && !memcmp(chances, driver.fRateChance, sizeof(chances)));
+   // When
+   driver.learnReport(7, 6, false, 7);
+   // Then
+   expect("one whose fallback was an OFDM step teaches nothing",
+      !memcmp(tries, driver.fRateTries, sizeof(tries)) && !memcmp(acks, driver.fRateAcks, sizeof(acks)) && !memcmp(chances, driver.fRateChance, sizeof(chances)));
    // When
    RateRun run = sendOver(driver, sGTimeOnAir, 500, &seed);
    // Then
