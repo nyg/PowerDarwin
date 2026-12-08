@@ -331,6 +331,37 @@ static void testOFDMFrames(void)
    expect("32 OFDM frames sent with no OFDM estimate switch the chip off", !unseen.fWirelessOn && unseen.fTransmitBarred && unseen.fOFDMSent == kMaxUnmeasured);
 }
 
+static void testFallbackHeader(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   UInt8 frame[64];
+   memset(frame, 0, sizeof(frame));
+   UInt32 index = driver.fTransmitNext;
+   UInt8 *header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   // When
+   driver.sendFrame(frame, sizeof(frame), 108, 9, 36, 5);
+   // Then
+   expect("a frame at 54 Mbit/s with 18 Mbit/s as fallback gets both PLCPs, and the OFDM fallback type",
+      OSReadLittleInt32(header, kHeaderPLCP) == (0xCu | (68u << 5)) && OSReadLittleInt32(header, kHeaderFallbackPLCP) == (0xEu | (68u << 5)) &&
+      header[kHeaderFrameTypes] == 1 && (OSReadLittleInt16(header, kHeaderPHYControl) & kTransmitPHYOFDM));
+   // When
+   driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16) | (5 << 12);
+   driver.chip.statuses++;
+   driver.chip.reason |= kInterruptTransmitted;
+   driver.handleInterrupt();
+   // Then
+   expect("its report gives the rate control both steps and the tries", driver.learnedStep == 9 && driver.learnedFallback == 5 && driver.learnedTries == 5);
+   // When
+   index = driver.fTransmitNext;
+   header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   driver.sendFrame(frame, sizeof(frame), 24, 4, 22, 3);
+   // Then
+   expect("a frame at 12 Mbit/s with 11 Mbit/s as fallback keeps OFDM for itself and gets a CCK fallback",
+      (OSReadLittleInt16(header, kHeaderPHYControl) & kTransmitPHYOFDM) && header[kHeaderFrameTypes] == 0 && header[kHeaderFallbackPLCP] == 0x6E);
+}
+
 int main(void)
 {
    testReceiveRing();
@@ -345,6 +376,7 @@ int main(void)
    testStrangeReports();
    testReportsTeachTheirStep();
    testOFDMFrames();
+   testFallbackHeader();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;
 }

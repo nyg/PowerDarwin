@@ -131,7 +131,7 @@ public:
    OpenBCM43(void) { memset((void *)this, 0, sizeof(*this)); }
 
    UInt8 sent[16][2400];
-   UInt8 lastRate, lastStep;
+   UInt8 lastRate, lastStep, lastFallbackRate, lastFallback;
    UInt32 sentBytes[16], sentCount, linkActive, linkChanges, powerUps, tearDowns, channelSwitches, published;
    bool powerFails, transmitFails, suspendFails, firmwareLoaded;
    UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue;
@@ -173,11 +173,13 @@ public:
    UInt8 fFrame[kTransmitMaxBody];
 
    bool mayTransmit(void) { return fWirelessOn && fTransmitReady && fChannel == fTarget.channel; }
-   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone) {
+   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone, UInt8 fallbackRate = 0, UInt8 fallbackStep = kRateNone) {
       if (!mayTransmit())
          return false;
       lastRate = rate;
       lastStep = step;
+      lastFallbackRate = fallbackRate ? fallbackRate : rate;
+      lastFallback = fallbackStep;
       memcpy(sent[sentCount % 16], frame, bytes);
       sentBytes[sentCount % 16] = bytes;
       sentCount++;

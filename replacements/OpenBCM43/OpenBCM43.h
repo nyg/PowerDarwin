@@ -153,6 +153,7 @@ private:
    bool fTransmitUnicast[kTransmitFrames];
    UInt8 fTransmitStep[kTransmitFrames];
    bool fTransmitOFDM[kTransmitFrames];
+   UInt8 fTransmitFallback[kTransmitFrames];
    UInt32 fTransmitQueued;
    UInt32 fTransmitAcked;
    UInt32 fTransmitTries;
@@ -334,7 +335,7 @@ private:
    bool stopTransmit(void);
    void writeTransmitDescriptor(UInt32 slot, UInt32 address, UInt32 bytes, UInt32 flags);
    bool mayTransmit(void);
-   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone);
+   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone, UInt8 fallbackRate = 0, UInt8 fallbackStep = kRateNone);
    void drainTransmitStatus(void);
    bool estimatePower(UInt32 where, SInt32 *quarterDBm, SInt32 *tssi);
    bool takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples);
@@ -360,6 +361,8 @@ private:
    void takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted);
    void resetRates(void);
    void learnRate(UInt32 step, bool acked, UInt32 tries);
+   void learnReport(UInt32 step, UInt32 fallback, bool acked, UInt32 tries);
+   UInt32 fallbackStep(UInt32 step);
    bool rateStale(UInt32 step);
    UInt32 chooseRateStep(void);
    void buildDataHeader(UInt8 *frame, const UInt8 *destination, bool protect);

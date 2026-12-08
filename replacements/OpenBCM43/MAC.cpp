@@ -188,7 +188,7 @@ void OpenBCM43::initMAC(void)
    write32(kMACTimeHigh, 0x80000000);
    write32(kMACTimeConfigStart, 0x02000000);
    writeHostFlags(readHostFlags() | kHostFlagSymbolWorkaround);
-   writeMemory16(kMemoryShared, kSharedShortRetryFallback, 3);
+   writeMemory16(kMemoryShared, kSharedShortRetryFallback, kFallbackAfterTries);
    writeMemory16(kMemoryShared, kSharedLongRetryFallback, 2);
    writeMemory16(kMemoryShared, kSharedProbeResponseTime, 1);
    read_random(nobody, sizeof(nobody));

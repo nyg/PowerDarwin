@@ -115,6 +115,29 @@ void OpenBCM43::learnRate(UInt32 step, bool acked, UInt32 tries)
    }
 }
 
+UInt32 OpenBCM43::fallbackStep(UInt32 step)
+{
+   if (step >= fRateCount)
+      return kRateNone;
+   UInt32 best = step > fRateStep ? fRateStep : step;
+   for (UInt32 i = 0; i <= step; i++) {
+      if (fRateChance[i] != kChanceUnknown && !rateStale(i) &&
+            (fRateChance[best] == kChanceUnknown || rateStale(best) || fRateChance[i] >= fRateChance[best]))
+         best = i;
+   }
+   return best;
+}
+
+void OpenBCM43::learnReport(UInt32 step, UInt32 fallback, bool acked, UInt32 tries)
+{
+   if (fallback == step || fallback >= fRateCount || tries <= kFallbackAfterTries) {
+      learnRate(step, acked, tries);
+      return;
+   }
+   learnRate(step, false, kFallbackAfterTries);
+   learnRate(fallback, acked, tries - kFallbackAfterTries);
+}
+
 void OpenBCM43::buildDataHeader(UInt8 *frame, const UInt8 *destination, bool protect)
 {
    bzero(frame, kManagementHeaderBytes);
@@ -145,7 +168,10 @@ bool OpenBCM43::sendProtected(const UInt8 *destination, UInt8 typeHigh, UInt8 ty
    cipher[7] = fTransmitPN >> 40;
    UInt32 aadBytes = cryptoCCMPAAD(frame, kManagementHeaderBytes, aad, nonce, fTransmitPN);
    cryptoCCMEncrypt(&fPairwise, nonce, aad, aadBytes, body, kSNAPBytes + payload, body + kSNAPBytes + payload);
-   return sendFrame(frame, kProtectedBytes + payload, step < fRateCount ? fRateLadder[step] : kRateManagement, step);
+   if (step >= fRateCount)
+      return sendFrame(frame, kProtectedBytes + payload, kRateManagement);
+   UInt32 fallback = fallbackStep(step);
+   return sendFrame(frame, kProtectedBytes + payload, fRateLadder[step], step, fRateLadder[fallback], fallback);
 }
 
 bool OpenBCM43::sendEAPOL(const UInt8 *eapol, UInt32 bytes, bool protect)

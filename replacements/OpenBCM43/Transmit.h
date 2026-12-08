@@ -24,7 +24,8 @@ enum {
    kTransmitBodyOffset = 128,
    kTransmitMaxBody = 2304,
    kRateSteps = 10,
-   kRateNone = 0xFF
+   kRateNone = 0xFF,
+   kFallbackAfterTries = 3
 };
 
 enum {
