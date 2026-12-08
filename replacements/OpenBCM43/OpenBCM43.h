@@ -217,6 +217,8 @@ private:
    UInt32 fRateChance[kRateSteps];
    UInt32 fRateTries[kRateSteps];
    UInt32 fRateAcks[kRateSteps];
+   UInt32 fRateMeasured[kRateSteps];
+   UInt32 fRateClock;
    UInt32 fRateFrames;
    UInt32 fRateProbeEvery;
    bool fInputQueued;
@@ -351,6 +353,7 @@ private:
    void takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted);
    void resetRates(void);
    void learnRate(UInt32 step, bool acked, UInt32 tries);
+   bool rateStale(UInt32 step);
    UInt32 chooseRateStep(void);
    void buildDataHeader(UInt8 *frame, const UInt8 *destination, bool protect);
    bool sendProtected(const UInt8 *destination, UInt8 typeHigh, UInt8 typeLow, UInt32 payload, UInt32 step);

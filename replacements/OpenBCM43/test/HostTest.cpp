@@ -1496,6 +1496,10 @@ static void testPower(void)
 static const UInt32 sTimeOnAir[kRateSteps][4] = { { 670, 220, 75, 67 }, { 740, 200, 175, 73 }, { 830, 610, 440, 280 }, { 880, 750, 565, 560 } };
 static const UInt32 sWeakSignal[kRateSteps][4] = { { 950, 950, 940, 930 }, { 900, 880, 860, 850 }, { 100, 60, 30, 20 }, { 0, 0, 0, 0 } };
 static const UInt32 sGoodLink[kRateSteps][4] = { { 970, 960, 950, 950 }, { 970, 960, 950, 950 }, { 960, 950, 940, 930 }, { 950, 940, 930, 920 } };
+static const UInt32 sInterference[kRateSteps][4] = { { 20, 20, 20, 20 }, { 30, 30, 30, 30 }, { 60, 60, 60, 60 }, { 120, 120, 120, 120 } };
+static const UInt32 sSlowOnly[kRateSteps][4] = { { 930, 930, 930, 930 }, { 850, 850, 850, 850 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
+static const UInt32 sNearEdge[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 350, 350, 350, 350 } };
+static const UInt32 sFairSignal[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 900, 900, 900, 900 }, { 250, 250, 250, 250 } };
 
 struct RateRun {
    UInt32 frames[kRateSteps], delivered;
@@ -1512,10 +1516,17 @@ static UInt32 nextChance(UInt32 *seed)
    return (*seed >> 16) % 1000;
 }
 
-static RateRun sendOver(OpenBCM43 &driver, const UInt32 (*chance)[4], UInt32 packets, UInt32 *seed)
+struct RateReport {
+   UInt32 step, tries;
+   bool acked;
+};
+
+static RateRun sendOver(OpenBCM43 &driver, const UInt32 (*chance)[4], UInt32 packets, UInt32 *seed, bool learn = true, UInt32 delay = 0)
 {
    static const UInt32 sLengths[4] = { 1500, 80, 1500, 628 };
    RateRun run;
+   RateReport pending[kTransmitFrames];
+   UInt32 head = 0, waiting = 0;
    mbuf_stub packet;
 
    memset(&run, 0, sizeof(run));
@@ -1523,19 +1534,30 @@ static RateRun sendOver(OpenBCM43 &driver, const UInt32 (*chance)[4], UInt32 pac
    memcpy(packet.bytes, sAP, 6);
    memcpy(packet.bytes + 6, sSelf, 6);
    packet.bytes[12] = 0x08;
-   for (UInt32 i = 0; i < packets; i++) {
-      packet.length = 14 + sLengths[i % 4];
-      if (driver.outputPacket(&packet, 0) != kIOReturnOutputSuccess)
-         continue;
-      UInt32 step = driver.lastStep, size = sizeClass(driver.sentBytes[(driver.sentCount - 1) % 16]), tries = 0;
-      bool acked = false;
-      while (!acked && tries < 7) {
-         tries++;
-         acked = nextChance(seed) < chance[step][size];
+   for (UInt32 i = 0; i < packets || waiting; i++) {
+      if (i < packets) {
+         packet.length = 14 + sLengths[i % 4];
+         if (driver.outputPacket(&packet, 0) != kIOReturnOutputSuccess)
+            continue;
+         RateReport &report = pending[(head + waiting++) % kTransmitFrames];
+         UInt32 size = sizeClass(driver.sentBytes[(driver.sentCount - 1) % 16]);
+         report.step = driver.lastStep;
+         report.tries = 0;
+         report.acked = false;
+         while (!report.acked && report.tries < 7) {
+            report.tries++;
+            report.acked = nextChance(seed) < chance[report.step][size];
+         }
+         run.frames[report.step]++;
+         run.delivered += report.acked;
       }
-      run.frames[step]++;
-      run.delivered += acked;
-      driver.learnRate(step, acked, tries);
+      while (waiting > (i < packets ? delay : 0)) {
+         RateReport &report = pending[head];
+         head = (head + 1) % kTransmitFrames;
+         waiting--;
+         if (learn)
+            driver.learnRate(report.step, report.acked, report.tries);
+      }
    }
    return run;
 }
@@ -1618,6 +1640,139 @@ static void testRateClimbsBack(void)
    // Then
    expect("after a weak spell, a good link brings it back to 11 Mbit/s", driver.fRateStep == 3);
    expect("trying faster steps costs almost no packet", run.delivered >= 2990);
+}
+
+static void testRateMeasuresTheSlowerStep(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 41;
+   // When
+   RateRun run = sendOver(driver, sNearEdge, 5000, &seed);
+   // Then
+   expect("where 5.5 Mbit/s does better than 11 Mbit/s at a third of its tries, a fresh join measures it and settles there", driver.fRateStep == 2 && run.frames[2] >= 4400);
+   expect("and loses at most 1 % of 5,000 packets", run.delivered >= 4950);
+}
+
+static void testRateLeavesInterference(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 23;
+   sendOver(driver, sInterference, 3000, &seed);
+   // When
+   RateRun first = sendOver(driver, sFairSignal, 400, &seed);
+   // Then
+   expect("after a spell of interference, a link that needs 5.5 Mbit/s gets it within 400 frames", driver.fRateStep == 2);
+   // When
+   RateRun rest = sendOver(driver, sFairSignal, 4600, &seed);
+   // Then
+   expect("and loses at most 1 % of 5,000 packets", first.delivered + rest.delivered >= 4950);
+}
+
+static void testRateWalksDown(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 37;
+   sendOver(driver, sInterference, 3000, &seed);
+   // When
+   sendOver(driver, sSlowOnly, 300, &seed);
+   // Then
+   expect("when 5.5 and 11 Mbit/s get nothing through, it goes below them within 300 frames", driver.fRateStep <= 1);
+   // When
+   RateRun rest = sendOver(driver, sSlowOnly, 4700, &seed);
+   // Then
+   expect("and settles at 2 Mbit/s", driver.fRateStep == 1 && rest.frames[1] >= 4600 && rest.delivered >= 4650);
+}
+
+static void testRateUnderInterference(void)
+{
+   // Given
+   OpenBCM43 driver, held;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   joinAfresh(held, ap);
+   UInt32 seed = 29, heldSeed = 31;
+   sendOver(driver, sInterference, 3000, &seed, true, 16);
+   // When
+   RateRun run = sendOver(driver, sInterference, 5000, &seed, true, 16);
+   RateRun fixed = sendOver(held, sInterference, 5000, &heldSeed, false);
+   // Then
+   expect("a driver that does not learn stays at 11 Mbit/s", fixed.frames[3] == 5000);
+   expect("under lasting interference, with reports 16 frames late, it loses at most 10 % more than one held at 11 Mbit/s", (5000 - run.delivered) * 100 <= (5000 - fixed.delivered) * 110);
+   // When
+   run = sendOver(driver, sTimeOnAir, 4000, &seed, true, 16);
+   // Then
+   expect("once the interference ends, it keeps 11 Mbit/s and loses almost no packet", driver.fRateStep == 3 && run.delivered >= 3960);
+   expect("and spends almost no frame on 5.5 Mbit/s, which cannot beat 11 Mbit/s there", run.frames[2] <= 40);
+}
+
+static void age(OpenBCM43 &driver, UInt32 frames)
+{
+   for (UInt32 i = 0; i < frames; i++)
+      driver.chooseRateStep();
+}
+
+static void testRateStepsDown(void)
+{
+   // Given
+   OpenBCM43 driver, beside;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   age(driver, 200);
+   driver.learnRate(2, false, 16);
+   for (int i = 0; i < 2; i++)
+      driver.learnRate(1, false, 7);
+   joinAfresh(beside, ap);
+   age(beside, 200);
+   for (int i = 0; i < 16; i++)
+      beside.learnRate(2, true, 1);
+   age(beside, 200);
+   // When
+   driver.learnRate(3, false, 16);
+   beside.learnRate(3, true, 8);
+   beside.learnRate(3, false, 8);
+   // Then
+   expect("when neither 11 nor 5.5 Mbit/s gets anything through, it steps down", driver.fRateStep == 2);
+   expect("and the tries counted before the move are dropped", driver.fRateTries[1] == 0 && driver.fRateAcks[1] == 0);
+   expect("an old estimate of the step beside still counts", beside.fRateStep == 2);
+}
+
+static void farStepsDriver(OpenBCM43 &driver, AccessPoint &ap, UInt32 wait)
+{
+   joinAfresh(driver, ap);
+   driver.learnRate(2, false, 16);
+   for (int i = 0; i < 16; i++)
+      driver.learnRate(1, true, 1);
+   age(driver, wait);
+   driver.learnRate(3, true, 8);
+   driver.learnRate(3, false, 8);
+}
+
+static void testRateFarSteps(void)
+{
+   // Given
+   OpenBCM43 fresh, old;
+   AccessPoint ap;
+   // When
+   farStepsDriver(fresh, ap, 0);
+   farStepsDriver(old, ap, 200);
+   // Then
+   expect("a fresh estimate two steps away draws the rate there", fresh.fRateStep == 1);
+   expect("one older than 128 frames does not", old.fRateStep == 3);
+   // When
+   UInt32 refresh = 0;
+   for (int i = 0; i < 8; i++)
+      refresh += old.chooseRateStep() == 2;
+   // Then
+   expect("and the old estimate of the slower step is measured again, on one frame in four", refresh == 2);
 }
 
 static void testRateLearnsPerStep(void)
@@ -1709,6 +1864,12 @@ int main(void)
    testRateWeakSignal();
    testRateFollowsTheChannel();
    testRateClimbsBack();
+   testRateMeasuresTheSlowerStep();
+   testRateLeavesInterference();
+   testRateWalksDown();
+   testRateUnderInterference();
+   testRateStepsDown();
+   testRateFarSteps();
    testRateLearnsPerStep();
    testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);

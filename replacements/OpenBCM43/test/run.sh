@@ -15,7 +15,7 @@ cp Supplicant.cpp Data.cpp Station.cpp Scan.cpp Power.cpp Command.cpp Firmware.c
 sed -n '/^struct OpenBCM43Beacon/,/^};/p' OpenBCM43.h > "$work/beacon.h"
 for method in forgetSession forgetKeys clearCounters waitsLong countReplay startJoin leave lose endAssociation waitToJoin monitor join parseRSN parseCountry \
    signalOf handleFrame startScan scanStep scanAction reportScan setState buildHeader chooseTarget stationStep stationAction stationFrame \
-   sendKeyFrame keyFrameValid installGroupKey takeKeyData takeEAPOL resetRates learnRate chooseRateStep buildDataHeader sendProtected sendEAPOL takeData flushInput \
+   sendKeyFrame keyFrameValid installGroupKey takeKeyData takeEAPOL resetRates rateStale learnRate chooseRateStep buildDataHeader sendProtected sendEAPOL takeData flushInput \
    barTransmission estimatePower takePower checkPower barUnmeasured countSent countReceived takeProperties microcodeValid walkInitialValues releaseFirmware keepFirmware; do
    grep -E "^   [A-Za-z].*[ *]$method\(" OpenBCM43.h | grep -v "^   virtual"
 done > "$work/methods.h"

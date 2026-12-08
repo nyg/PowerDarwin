@@ -166,7 +166,7 @@ public:
    CryptoAES fPairwise, fGroup[4];
    UInt8 fGroupBytes[4][16], fPendingGTK[16], fPendingGTKIndex;
    bool fGroupValid[4];
-   UInt32 fRateStep, fRateChance[kRateSteps], fRateTries[kRateSteps], fRateAcks[kRateSteps], fRateFrames, fRateProbeEvery, fTransmitNext;
+   UInt32 fRateStep, fRateChance[kRateSteps], fRateTries[kRateSteps], fRateAcks[kRateSteps], fRateMeasured[kRateSteps], fRateClock, fRateFrames, fRateProbeEvery, fTransmitNext;
    bool fTransmitBusy[kTransmitFrames];
    UInt8 fKeyFrame[kEAPOLHeaderBytes + kEAPOLKeyBytes + kMaxKeyData];
    UInt8 fFrame[kTransmitMaxBody];

@@ -12,6 +12,8 @@ enum {
    kMaxEthernet = 1514,
    kProtectedBytes = kManagementHeaderBytes + kCCMPBytes + kSNAPBytes + kMICBytes,
    kRateWindow = 16,
+   kRateStale = 128,
+   kRefreshEvery = 4,
    kProbeFirst = 16,
    kProbeLast = 128,
    kChanceUnit = 1024,
@@ -30,15 +32,24 @@ void OpenBCM43::resetRates(void)
 {
    for (UInt32 i = 0; i < kRateSteps; i++) {
       fRateChance[i] = kChanceUnknown;
-      fRateTries[i] = fRateAcks[i] = 0;
+      fRateTries[i] = fRateAcks[i] = fRateMeasured[i] = 0;
    }
    fRateStep = kRateSteps - 1;
-   fRateFrames = 0;
+   fRateClock = fRateFrames = 0;
    fRateProbeEvery = kProbeFirst;
+}
+
+bool OpenBCM43::rateStale(UInt32 step)
+{
+   return fRateClock - fRateMeasured[step] >= kRateStale;
 }
 
 UInt32 OpenBCM43::chooseRateStep(void)
 {
+   fRateClock++;
+   if (fRateStep > 0 && rateStale(fRateStep - 1) && !(fRateClock % kRefreshEvery) &&
+         rateThroughput(fRateChance, fRateStep) < sRateSteps[fRateStep - 1] * kChanceUnit)
+      return fRateStep - 1;
    if (fRateStep + 1 >= kRateSteps || ++fRateFrames < fRateProbeEvery)
       return fRateStep;
    fRateFrames = 0;
@@ -54,14 +65,21 @@ void OpenBCM43::learnRate(UInt32 step, bool acked, UInt32 tries)
       fRateAcks[step]++;
    if (fRateTries[step] < kRateWindow)
       return;
-   fRateChance[step] = fRateAcks[step] * kChanceUnit / fRateTries[step];
+   UInt32 chance = fRateAcks[step] * kChanceUnit / fRateTries[step];
+   if (fRateChance[step] != kChanceUnknown && !rateStale(step))
+      chance = (fRateChance[step] * 3 + chance) / 4;
+   fRateChance[step] = chance;
+   fRateMeasured[step] = fRateClock;
    fRateTries[step] = fRateAcks[step] = 0;
-   UInt32 best = fRateStep;
+   UInt32 best = fRateStep > 0 && !fRateChance[fRateStep] ? fRateStep - 1 : fRateStep;
    for (UInt32 i = 0; i < kRateSteps; i++) {
-      if (rateThroughput(fRateChance, i) > rateThroughput(fRateChance, best))
+      bool beside = i + 1 == fRateStep || i == fRateStep + 1;
+      if ((beside || !rateStale(i)) && rateThroughput(fRateChance, i) > rateThroughput(fRateChance, best))
          best = i;
    }
    if (best != fRateStep) {
+      for (UInt32 i = 0; i < kRateSteps; i++)
+         fRateTries[i] = fRateAcks[i] = 0;
       fRateStep = best;
       fRateFrames = 0;
       fRateProbeEvery = kProbeFirst;
