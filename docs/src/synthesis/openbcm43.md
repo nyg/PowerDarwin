@@ -240,16 +240,23 @@ QEMU has no Broadcom Wi-Fi chip. The image, with an earlier version of the drive
 
 The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP.
 
-The driver that darwinbuild builds from the repo was put on the installed partition in place of the image's, and these ran with it, with one access point on channel 5 at about -54 dBm. Leopard's own driver ran in the same place a few minutes later, for comparison:
+The driver that darwinbuild builds from the repo was put on the installed partition in place of the image's, and these ran with it, with one access point on channel 5 at about -56 dBm. Leopard's own driver ran in the same place a few minutes later, for comparison:
 
 | Check | Result | Leopard |
 |---|---|---|
-| the rate | 11 Mbit/s from the join to the end, read 15 times in 5 minutes | 54 Mbit/s |
-| pings of 56, 600, 1,200 and 1,472 bytes to the access point, 500 of each at 10 ms | 19, 1, 7 and 5 lost | 40, 5, 1 and 1 lost |
-| the same, 200 of each at 50 ms | 9, 3, 2 and 2 lost | 3, 13, 1 and 0 lost |
-| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 15 lost; 1,239 of 2,054 tries acknowledged | 1 lost |
-| 100 pings of 1,472 bytes from another Mac | 94 answered, and 100 when run again | 100 answered |
-| 3 MB from the iMac to another Mac over SSH | 13 seconds | 1 second |
+| the rate | read 11 times in 5 minutes: 36 Mbit/s 4 times, then 24 Mbit/s | 24 Mbit/s, then 54 Mbit/s |
+| pings of 56, 600, 1,200 and 1,472 bytes to the access point, 500 of each at 10 ms | 20, 8, 5 and 8 lost | 43, 8, 5 and 0 lost |
+| the same, 200 of each at 50 ms | 6, 3, 0 and 1 lost | 16, 2, 1 and 0 lost |
+| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 27 lost; 910 of 1,913 tries acknowledged | 3 lost |
+| UDP packets of 1,472 bytes to the router for 20 seconds, as fast as they go | 6,260 frames acknowledged, about 3.8 Mbit/s; 10,145 of the 10,192 data frames since the join sent in OFDM | not counted: its driver counts the packets it is given, 1.06 million in 20 seconds |
+
+A test build of the same driver, which can hold a step and its fallback, held each pair while it sent 200 pings of each size at 50 ms. The power estimates stayed at 2.5 dBm for CCK and for OFDM throughout, against a limit of 10 dBm, and at most 7 frames went without a CCK reading and 3 without an OFDM one:
+
+| Step, over its fallback | Frames | Through within three tries | Through on tries 4 to 7 | Lost |
+|---|---|---|---|---|
+| 54 Mbit/s over 18 Mbit/s | 810 | 0 | 804 | 6 |
+| 54 Mbit/s over 11 Mbit/s, CCK | 809 | 0 | 782 | 27 |
+| 12 Mbit/s over 11 Mbit/s, CCK | 810 | 793 | 17 | 0 |
 
 The checks below ran with a version of the driver that differed from the repo's only in its rate control, which stepped down after 3 frames that needed more than one try ([The rate](#the-rate)). It and `wifi` as it is in the repo were put on the installed partition in place of the image's, and these ran with them:
 
@@ -296,7 +303,7 @@ Between 1% and 8% of the pings of each five-minute round were lost. The cause is
 
 ## What is missing
 
-- Not tested: `wifi save` onto `/etc/wifi.conf`; the decryption of a group frame with a changed group key; a run of more than about 75 minutes.
+- Not tested: `wifi save` onto `/etc/wifi.conf`; the decryption of a group frame with a changed group key; a run of more than about 75 minutes; pings from another computer, and a copy over SSH.
 - The power limit's reaction to a real rise in power cannot be tested without exceeding it.
 - Met only in the tests without the chip: a frame in fragments, a group key of index 0, a beacon with several limits or a negative one for its country, more than 64 networks at once, and a driver without memory for the firmware.
 - The radio's local oscillator is not calibrated, the transmit power stays at the lowest the driver can set, and what it reports is an estimate from the chip's detector that no instrument has checked. At that power, 48 and 54 Mbit/s get nothing through on the iMac, so the driver sends at 36 Mbit/s at most where Leopard sends at 54.
