@@ -1724,6 +1724,29 @@ static void testRateClimbsAfterBlackout(void)
    expect("and it loses at most 100 packets more than a driver held at 11 Mbit/s", 5000 - first.delivered - rest.delivered <= 5000 - fixed.delivered + 100);
 }
 
+static void testRateClimbsAfterBlackoutOnSettledLink(void)
+{
+   // Given
+   OpenBCM43 driver, held;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   joinAfresh(held, ap);
+   UInt32 seed = 67, heldSeed = 71;
+   sendOver(driver, sLargeFrames, 500, &seed);
+   sendOver(driver, sDark, 300, &seed);
+   // Then
+   expect("on a link settled for 500 frames, the same blackout takes it down to 1 Mbit/s", driver.fRateStep == 0);
+   // When
+   RateRun first = sendOver(driver, sLargeFrames, 500, &seed);
+   // Then
+   expect("once the link is back, 11 Mbit/s is in use again within 500 frames", driver.fRateStep == 3);
+   // When
+   RateRun rest = sendOver(driver, sLargeFrames, 4500, &seed);
+   RateRun fixed = sendOver(held, sLargeFrames, 5000, &heldSeed, false);
+   // Then
+   expect("and it loses at most 100 packets more than a driver held at 11 Mbit/s", 5000 - first.delivered - rest.delivered <= 5000 - fixed.delivered + 100);
+}
+
 static void testRateBlackoutThenWeakSignal(void)
 {
    // Given
@@ -1971,6 +1994,7 @@ int main(void)
    testRateLeavesInterference();
    testRateWalksDown();
    testRateClimbsAfterBlackout();
+   testRateClimbsAfterBlackoutOnSettledLink();
    testRateBlackoutThenWeakSignal();
    testRateProbesCostLittle();
    testRateProbesFasterSteps();
