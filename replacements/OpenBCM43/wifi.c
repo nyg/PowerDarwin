@@ -429,7 +429,7 @@ static int printStatus(int verbose)
    static const char *names[] = { "Joins", "Losses", "Seconds", "Beacons", "Frames Queued", "Frames Reported", "Frames Acknowledged",
       "Frame Tries", "Frames Refused", "Transmit Errors", "Packets Dropped", "Data Sent", "Data Received", "Receive Errors",
       "Decryption Errors", "Replays", "Duplicates", "Duplicates With Retry", "Out Of Order", "Group Replays", "Missing",
-      "Plaintext Dropped", "Fragments Dropped", "Group Rekeys", "Power Samples", "Power Estimate", "OFDM Frames", "OFDM Power Samples",
+      "Plaintext Dropped", "Fragments Dropped", "Group Rekeys", "Power Samples", "Power Estimate", "OFDM Frames", "OFDM Frames Sent", "OFDM Power Samples",
       "OFDM Power Estimate", "Power Limit" };
    io_object_t service = findDriver();
    CFDictionaryRef statistics;
@@ -450,7 +450,7 @@ static int printStatus(int verbose)
       printf("channel %ld, signal about %ld dBm, sending at %.1f Mbit/s and about %.1f dBm", number(statistics, "Channel"),
          number(statistics, "Signal"), number(statistics, "Rate") / 2.0, number(statistics, "Power Estimate") / 4.0);
       if (number(statistics, "OFDM Power Samples"))
-         printf(", answering OFDM at about %.1f dBm", number(statistics, "OFDM Power Estimate") / 4.0);
+         printf(", OFDM at about %.1f dBm", number(statistics, "OFDM Power Estimate") / 4.0);
       printf("\n");
    }
    for (i = 0; verbose && i < sizeof(names) / sizeof(names[0]); i++)

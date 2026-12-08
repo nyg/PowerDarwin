@@ -18,24 +18,44 @@ enum {
    kProbeLast = 128,
    kProbePoor = 8,
    kChanceUnit = 1024,
-   kChanceUnknown = 0xFFFFFFFF
+   kChanceUnknown = 0xFFFFFFFF,
+   kCCKSteps = 4,
+   kOFDMSteps = 6,
+   kStartStep = 3
 };
 
 static const UInt8 sSNAP[6] = { 0xAA, 0xAA, 0x03, 0x00, 0x00, 0x00 };
-static const UInt8 sRateSteps[kRateSteps] = { 2, 4, 11, 22 };
+static const UInt8 sCCKSteps[kCCKSteps] = { 2, 4, 11, 22 };
+static const UInt8 sOFDMSteps[kOFDMSteps] = { 24, 36, 48, 72, 96, 108 };
 
-static UInt32 rateThroughput(const UInt32 *chance, UInt32 step)
+static UInt32 rateThroughput(const UInt8 *ladder, const UInt32 *chance, UInt32 step)
 {
-   return sRateSteps[step] * (chance[step] == kChanceUnknown ? kChanceUnit / 2 : chance[step]);
+   return ladder[step] * (chance[step] == kChanceUnknown ? kChanceUnit / 2 : chance[step]);
+}
+
+static bool announces(const OpenBCM43Beacon *network, UInt8 rate)
+{
+   for (UInt32 i = 0; i < network->rateCount; i++) {
+      if ((network->rates[i] & 0x7F) == rate)
+         return true;
+   }
+   return false;
 }
 
 void OpenBCM43::resetRates(void)
 {
+   fRateCount = 0;
+   for (UInt32 i = 0; i < kCCKSteps; i++)
+      fRateLadder[fRateCount++] = sCCKSteps[i];
+   for (UInt32 i = 0; i < kOFDMSteps && !fTarget.protection; i++) {
+      if (announces(&fTarget, sOFDMSteps[i]))
+         fRateLadder[fRateCount++] = sOFDMSteps[i];
+   }
    for (UInt32 i = 0; i < kRateSteps; i++) {
       fRateChance[i] = kChanceUnknown;
       fRateTries[i] = fRateAcks[i] = fRateMeasured[i] = 0;
    }
-   fRateStep = kRateSteps - 1;
+   fRateStep = kStartStep;
    fRateClock = fRateFrames = 0;
    fRateProbeEvery = kProbeFirst;
 }
@@ -49,14 +69,14 @@ UInt32 OpenBCM43::chooseRateStep(void)
 {
    fRateClock++;
    if (fRateStep > 0 && rateStale(fRateStep - 1) && !(fRateClock % kRefreshEvery) &&
-         rateThroughput(fRateChance, fRateStep) < sRateSteps[fRateStep - 1] * kChanceUnit)
+         rateThroughput(fRateLadder, fRateChance, fRateStep) < fRateLadder[fRateStep - 1] * kChanceUnit)
       return fRateStep - 1;
    UInt32 every = fRateChance[fRateStep] < kChanceUnit / 8 ? (UInt32)kProbePoor : fRateProbeEvery;
-   if (fRateStep + 1 >= kRateSteps || ++fRateFrames < every)
+   if (fRateStep + 1 >= fRateCount || ++fRateFrames < every)
       return fRateStep;
    fRateFrames = 0;
    UInt32 probe = fRateStep + 1;
-   for (UInt32 i = probe + 1; i < kRateSteps; i++) {
+   for (UInt32 i = probe + 1; i < fRateCount; i++) {
       if (fRateClock - fRateMeasured[i] > fRateClock - fRateMeasured[probe])
          probe = i;
    }
@@ -65,7 +85,7 @@ UInt32 OpenBCM43::chooseRateStep(void)
 
 void OpenBCM43::learnRate(UInt32 step, bool acked, UInt32 tries)
 {
-   if (step >= kRateSteps || !tries)
+   if (step >= fRateCount || !tries)
       return;
    fRateTries[step] += tries;
    if (acked)
@@ -79,9 +99,9 @@ void OpenBCM43::learnRate(UInt32 step, bool acked, UInt32 tries)
    fRateMeasured[step] = fRateClock;
    fRateTries[step] = fRateAcks[step] = 0;
    UInt32 best = fRateStep > 0 && !fRateChance[fRateStep] ? fRateStep - 1 : fRateStep;
-   for (UInt32 i = 0; i < kRateSteps; i++) {
+   for (UInt32 i = 0; i < fRateCount; i++) {
       bool beside = i + 1 == fRateStep || i == fRateStep + 1;
-      if ((beside || !rateStale(i)) && rateThroughput(fRateChance, i) > rateThroughput(fRateChance, best))
+      if ((beside || !rateStale(i)) && rateThroughput(fRateLadder, fRateChance, i) > rateThroughput(fRateLadder, fRateChance, best))
          best = i;
    }
    if (best != fRateStep) {
@@ -93,6 +113,29 @@ void OpenBCM43::learnRate(UInt32 step, bool acked, UInt32 tries)
    } else if (step > fRateStep && fRateProbeEvery < kProbeLast) {
       fRateProbeEvery *= 2;
    }
+}
+
+UInt32 OpenBCM43::fallbackStep(UInt32 step)
+{
+   if (step >= fRateCount)
+      return kRateNone;
+   UInt32 best = step > fRateStep ? fRateStep : step;
+   for (UInt32 i = 0; i <= step; i++) {
+      if (fRateChance[i] != kChanceUnknown && !rateStale(i) &&
+            (fRateChance[best] == kChanceUnknown || rateStale(best) || fRateChance[i] >= fRateChance[best]))
+         best = i;
+   }
+   return best;
+}
+
+void OpenBCM43::learnReport(UInt32 step, UInt32 fallback, bool acked, UInt32 tries)
+{
+   if (fallback == step || fallback >= fRateCount || tries <= kFallbackAfterTries) {
+      learnRate(step, acked, tries);
+      return;
+   }
+   learnRate(step, false, kFallbackAfterTries);
+   learnRate(fallback, acked, tries - kFallbackAfterTries);
 }
 
 void OpenBCM43::buildDataHeader(UInt8 *frame, const UInt8 *destination, bool protect)
@@ -125,7 +168,10 @@ bool OpenBCM43::sendProtected(const UInt8 *destination, UInt8 typeHigh, UInt8 ty
    cipher[7] = fTransmitPN >> 40;
    UInt32 aadBytes = cryptoCCMPAAD(frame, kManagementHeaderBytes, aad, nonce, fTransmitPN);
    cryptoCCMEncrypt(&fPairwise, nonce, aad, aadBytes, body, kSNAPBytes + payload, body + kSNAPBytes + payload);
-   return sendFrame(frame, kProtectedBytes + payload, step < kRateSteps ? sRateSteps[step] : kRateManagement, step);
+   if (step >= fRateCount)
+      return sendFrame(frame, kProtectedBytes + payload, kRateManagement);
+   UInt32 fallback = fallbackStep(step);
+   return sendFrame(frame, kProtectedBytes + payload, fRateLadder[step], step, fRateLadder[fallback], fallback);
 }
 
 bool OpenBCM43::sendEAPOL(const UInt8 *eapol, UInt32 bytes, bool protect)

@@ -53,6 +53,9 @@ struct OpenBCM43Beacon {
    SInt32 signal;
    UInt16 interval;
    UInt16 capabilities;
+   UInt8 rates[16];
+   UInt8 rateCount;
+   bool protection;
    UInt32 beacons;
 };
 
@@ -149,6 +152,9 @@ private:
    bool fTransmitBusy[kTransmitFrames];
    bool fTransmitUnicast[kTransmitFrames];
    UInt8 fTransmitStep[kTransmitFrames];
+   bool fTransmitOFDM[kTransmitFrames];
+   UInt8 fTransmitFallback[kTransmitFrames];
+   bool fTransmitFallbackOFDM[kTransmitFrames];
    UInt32 fTransmitQueued;
    UInt32 fTransmitAcked;
    UInt32 fTransmitTries;
@@ -158,6 +164,7 @@ private:
    SInt32 fLastPower;
    SInt32 fLastTSSI;
    UInt32 fOFDMFrames;
+   UInt32 fOFDMSent;
    UInt32 fUnmeasuredCCK;
    UInt32 fUnmeasuredOFDM;
    UInt32 fOFDMSamples;
@@ -214,6 +221,8 @@ private:
    UInt32 fPlaintextDropped;
    UInt32 fFragments;
    UInt32 fRateStep;
+   UInt32 fRateCount;
+   UInt8 fRateLadder[kRateSteps];
    UInt32 fRateChance[kRateSteps];
    UInt32 fRateTries[kRateSteps];
    UInt32 fRateAcks[kRateSteps];
@@ -327,12 +336,13 @@ private:
    bool stopTransmit(void);
    void writeTransmitDescriptor(UInt32 slot, UInt32 address, UInt32 bytes, UInt32 flags);
    bool mayTransmit(void);
-   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone);
+   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone, UInt8 fallbackRate = 0, UInt8 fallbackStep = kRateNone);
    void drainTransmitStatus(void);
    bool estimatePower(UInt32 where, SInt32 *quarterDBm, SInt32 *tssi);
    bool takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples);
    void checkPower(void);
-   void countSent(void);
+   void countSent(bool ofdm);
+   void countReport(bool ofdm, bool fallbackOFDM, UInt32 tries);
    void countReceived(const UInt8 *buffer, const UInt8 *frame);
    void barUnmeasured(void);
    void barTransmission(void);
@@ -353,6 +363,8 @@ private:
    void takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted);
    void resetRates(void);
    void learnRate(UInt32 step, bool acked, UInt32 tries);
+   void learnReport(UInt32 step, UInt32 fallback, bool acked, UInt32 tries);
+   UInt32 fallbackStep(UInt32 step);
    bool rateStale(UInt32 step);
    UInt32 chooseRateStep(void);
    void buildDataHeader(UInt8 *frame, const UInt8 *destination, bool protect);

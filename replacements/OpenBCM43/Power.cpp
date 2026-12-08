@@ -78,13 +78,22 @@ void OpenBCM43::barUnmeasured(void)
    barTransmission();
 }
 
-void OpenBCM43::countSent(void)
+void OpenBCM43::countSent(bool ofdm)
 {
    if (!fTransmitReady)
       return;
-   fUnmeasuredCCK++;
+   if (ofdm)
+      fOFDMSent++;
+   ++(ofdm ? fUnmeasuredOFDM : fUnmeasuredCCK);
    checkPower();
    barUnmeasured();
+}
+
+void OpenBCM43::countReport(bool ofdm, bool fallbackOFDM, UInt32 tries)
+{
+   countSent(ofdm);
+   if (tries > kFallbackAfterTries && fallbackOFDM != ofdm)
+      countSent(fallbackOFDM);
 }
 
 void OpenBCM43::countReceived(const UInt8 *buffer, const UInt8 *frame)

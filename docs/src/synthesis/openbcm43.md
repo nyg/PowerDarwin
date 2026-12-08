@@ -80,7 +80,7 @@ A radio can exceed the limits of the board, or of the country, if a driver asks 
 - Before the first frame, one burst of the dummy transmission that FreeBSD's bwn uses is sent on the channel, and the chip's power detector is read. The value must be within 10 of the idle value in the SPROM, or there is no transmission.
 - After each frame it has sent, the driver reads the detector and turns the value into decibels with the SPROM's power table. Above the limit, it stops the MAC, or halts the microcode if the MAC does not say that it has stopped, and switches the chip off at the end of the same interrupt. Nothing more is transmitted until the next `wifi join` or `wifi start`.
 
-A limit on the transmit power has to cover everything that leaves the antenna, and the chip sends some frames that the driver does not ask for one by one. It acknowledges each frame it receives by itself, in the modulation in which the frame came. The association request offers the OFDM rates, so access points send data to the driver at up to 54 Mbit/s, and the chip then acknowledges in OFDM. A check that read only the detector's CCK words would miss those. The driver counts the frames that the chip answers and reads the OFDM detector on every fourth one, against the same limit. If 32 frames of one modulation, sent or answered, pass without a reading of it, the driver switches the chip off in the same way.
+A limit on the transmit power has to cover everything that leaves the antenna, and the chip sends some frames that the driver does not ask for one by one. It acknowledges each frame it receives by itself, in the modulation in which the frame came. The association request offers the OFDM rates, so access points send data to the driver at up to 54 Mbit/s, and the chip then acknowledges in OFDM. A check that read only the detector's CCK words would miss those. The driver counts the frames that the chip answers and reads the OFDM detector on every fourth one, against the same limit. After each frame it sends itself, it reads both detectors. The frame counts for the detector of its modulation, and, when it took more than three tries and its fallback is in the other modulation, for that detector as well. If 32 frames of one modulation, sent or answered, pass without a reading of it, the driver switches the chip off in the same way.
 
 The microcode answers any frame that is sent to the address in the chip's filter, whether the station has joined a network or not (`send_response` in `ucode5.asm`). Until a network is chosen, the driver keeps an address there that it draws at random at each start of the chip and that nobody else knows, so a scan brings no answer out of it.
 
@@ -88,13 +88,15 @@ The power the driver reports is the value the SPROM's table gives for the detect
 
 ## The rate
 
-The driver sends at 1, 2, 5.5 and 11 Mbit/s, with CCK. It never sends a frame of its own in OFDM.
+The driver sends data at 1, 2, 5.5 and 11 Mbit/s with CCK, and at 12, 18, 24, 36, 48 and 54 Mbit/s with OFDM where the network allows it. Each network gets its own ladder of steps when it is chosen: the four CCK rates, then the OFDM rates from 12 Mbit/s up that its beacon announces. 6 and 9 Mbit/s are left out, since they carry a frame no faster than 11 Mbit/s. The CCK steps are on every ladder, whether or not the beacon announces CCK rates. A network whose beacon asks for protection, because a station there that knows only CCK would not hear an OFDM frame, gets the CCK steps only. When its beacons start or stop asking, the ladder is made again and the rate starts again at 11 Mbit/s. Both modulations go out at the same attenuation ([The limits on transmitting](#the-limits-on-transmitting)).
 
-It chooses among the four steps by what it measures. For each step it counts the tries of the frames it sent at that step and those the access point acknowledged, and over each window of 16 tries it takes the share that got through. A window that comes within 128 frames of the step's last one counts for a quarter of the estimate, and the estimate before it for three quarters; after a longer gap the window replaces the estimate, so that a step measured long ago is judged by what it does now. Each report from the chip counts for the step its frame was sent at, not for the one in use when the report comes in, since up to 32 frames are on their way. Key and management frames go at 1 Mbit/s and count for no step.
+It chooses among the steps by what it measures. For each step it counts the tries of the frames it sent at that step and those the access point acknowledged, and over each window of 16 tries it takes the share that got through. A window that comes within 128 frames of the step's last one counts for a quarter of the estimate, and the estimate before it for three quarters; after a longer gap the window replaces the estimate, so that a step measured long ago is judged by what it does now. Each report from the chip counts for the step its frame was sent at, not for the one in use when the report comes in, since up to 32 frames are on their way. Key and management frames go at 1 Mbit/s and count for no step.
 
-It sends at the step whose rate times its estimate is highest. The two steps next to the one in use take part, and any other step only while its estimate is less than 128 frames old, so an old estimate of a far step neither draws the rate nor keeps it away. A step not yet measured counts as getting half its tries through, and as measured at the join, so a join starts at 11 Mbit/s. When nothing gets through at the step in use, the driver goes one step down. When the step changes, the windows begun before the change are dropped.
+It sends at the step whose rate times its estimate is highest. The two steps next to the one in use take part, and any other step only while its estimate is less than 128 frames old, so an old estimate of a far step neither draws the rate nor keeps it away. A step not yet measured counts as getting half its tries through, and as measured at the join. A join starts at 11 Mbit/s, and the first window there decides whether the faster steps, not yet measured, are worth a try. When nothing gets through at the step in use, the driver goes one step down. When the step changes, the windows begun before the change are dropped.
 
 The other steps are kept measured. One frame in 16 goes at a faster step, the one whose estimate is the oldest; each time a faster step's window does not beat the one in use, the faster steps are tried half as often, down to one frame in 128, and again one in 16 when the step changes. While the step in use gets under an eighth of its tries through, one frame in eight goes at a faster step, whatever the windows before showed: such a step loses most of its frames anyway, and where time on the air decides, the next faster step may be no better than the one in use while the fastest is much better. The next slower step is measured again, on one frame in four until a window is complete, once its estimate is 128 frames old and the step in use gets through a smaller share of its tries than the slower rate divided by its own, under half at 11 Mbit/s: only then could the slower step do better. Without that, an estimate taken during a spell of interference, when the slower steps got almost nothing through, would keep them out afterwards on a link where they are the better ones.
+
+Each frame has a second step for its later tries. The chip sends the first three tries at the frame's own step and the others, up to seven, at its fallback: of the steps at or below the frame's own, the one whose estimate is the highest and less than 128 frames old, or the step in use while none is. A frame sent to measure a faster step that gets nothing through is then still delivered, and so is a long frame at a step that loses many of its tries. The report counts the first three tries for the frame's step and the rest for the fallback. Each try tells the other stations how long the acknowledgement after it will take, as long as the slowest one in its modulation: 60 µs after an OFDM try, which the access point answers at 6 Mbit/s or faster, and 314 µs after a CCK try, answered at 1 Mbit/s or faster.
 
 A rule that steps down when tries are lost assumes that a slower rate gets through better. That holds when the access point hears the station weakly. It does not hold when a try is lost because something else is on the air during it: a frame of 1,500 bytes takes 12.6 ms at 1 Mbit/s and 1.3 ms at 11 Mbit/s, so a slower rate leaves more time for that. On the iMac, with one access point on channel 5 at about -52 dBm, a test build of the driver held each step in turn while it sent pings of four sizes to the access point, 200 of each at 50 ms:
 
@@ -106,6 +108,20 @@ A rule that steps down when tries are lost assumes that a slower rate gets throu
 | 11 Mbit/s | 88% | 56% | 5%, 0%, 1%, 0% |
 
 There, each faster step got more of its tries through, for frames of every size. A rule that stepped down after 3 frames that needed more than one try, and up after 12 that did not, stayed at 1 Mbit/s and lost most large frames.
+
+With OFDM, on the same channel at about -56 dBm, a test build held each step from 11 to 54 Mbit/s in turn, again with 200 pings of each size at 50 ms:
+
+| Step | Tries acknowledged, frames up to 200 bytes | Frames up to 700 bytes | Frames up to 1,300 bytes | Frames over 1,300 bytes | Pings of 56, 600, 1,200 and 1,472 bytes lost |
+|---|---|---|---|---|---|
+| 11 Mbit/s, CCK | 76% | 74% | 67% | 59% | 1, 0, 0 and 0 |
+| 12 Mbit/s | 77% | 75% | 69% | 66% | 3, 2, 8 and 5 |
+| 18 Mbit/s | 78% | 68% | 62% | 70% | 2, 2, 4 and 0 |
+| 24 Mbit/s | 73% | 68% | 57% | 52% | 1, 0, 1 and 0 |
+| 36 Mbit/s | 61% | 38% | 37% | 28% | 0, 12, 12 and 19 |
+| 48 Mbit/s | 0% | 0% | 0% | 0% | all |
+| 54 Mbit/s | 0% | 0% | 0% | 0% | all |
+
+At the power the driver keeps to, OFDM gets about as many tries through as 11 Mbit/s up to 24 Mbit/s, fewer at 36 Mbit/s, and none at 48 or 54 Mbit/s, where Leopard sends.
 
 ## Joining a network
 
@@ -212,7 +228,7 @@ OpenBCM43 builds in 14 seconds with the release's `gcc` 4.0, with no warning und
 
 ### Without the chip
 
-`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, which need no header of Apple's. The cryptography's 98 checks are mostly published vectors: AES from FIPS-197, SHA-1 from RFC 3174, HMAC from RFC 2202, key wrap from RFC 3394, PBKDF2 from RFC 6070, the keys and the pseudo-random function from the 802.11 standard, and the twelve CCM vectors of RFC 3610 with an eight-byte MIC. The station's 349 checks run the scan, the four-way handshake and each refusal, the reconnection, the power limits, the data path, the rate, the commands and the firmware's files. The rate is chosen over simulated links: one where the share of tries that get through falls with the time on the air, as measured on the iMac ([The rate](#the-rate)); one where only the slow rates get through; one where 5.5 Mbit/s does better than 11 Mbit/s, which gets a third of its tries through; one where 5.5 and 11 Mbit/s get nothing through; one good at every rate; a blackout of 300 frames, right after the join or after 500 frames on the measured link with frames over 1,300 bytes only, followed by that link; the same blackout right after the join followed by the link where only the slow rates get through, and by links where only 1 Mbit/s gets through; a lasting interference in which every step loses most of its tries and the slower steps more, with reports that come 16 frames late, against a driver held at 11 Mbit/s; and changes from one to another, among them a spell of that interference followed by a link that needs 5.5 Mbit/s. Another 56 run the interrupts, the receive ring, the reports of sent frames and the stops of transmission against a mock chip, and 29 the order in which the chip is switched off, with engines that stop and that do not. The address and undefined-behaviour sanitisers are on, and any report of theirs fails the run. The 98, 349, 56 and 29 checks ran with no failure.
+`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, which need no header of Apple's. The cryptography's 98 checks are mostly published vectors: AES from FIPS-197, SHA-1 from RFC 3174, HMAC from RFC 2202, key wrap from RFC 3394, PBKDF2 from RFC 6070, the keys and the pseudo-random function from the 802.11 standard, and the twelve CCM vectors of RFC 3610 with an eight-byte MIC. The station's 388 checks run the scan, the four-way handshake and each refusal, the reconnection, the power limits, the data path, the rate, the commands and the firmware's files. The rate is chosen over simulated links: one where the share of tries that get through falls with the time on the air, as measured on the iMac ([The rate](#the-rate)); one where only the slow rates get through; one where 5.5 Mbit/s does better than 11 Mbit/s, which gets a third of its tries through; one where 5.5 and 11 Mbit/s get nothing through; one good at every rate; a blackout of 300 frames, right after the join or after 500 frames on the measured link with frames over 1,300 bytes only, followed by that link; the same blackout right after the join followed by the link where only the slow rates get through, and by links where only 1 Mbit/s gets through; a lasting interference in which every step loses most of its tries and the slower steps more, with reports that come 16 frames late, against a driver held at 11 Mbit/s; and changes from one to another, among them a spell of that interference followed by a link that needs 5.5 Mbit/s. On a network that announces the OFDM rates, it is chosen over a link where the share falls with the time on the air for OFDM too, the iMac's link as measured with OFDM ([The rate](#the-rate)), one where 48 and 54 Mbit/s get nothing through, one where no OFDM frame gets through, and a blackout of 300 frames on the first, with the fallback step taking a frame's later tries; other checks build the ladder from the rates and the protection that beacons announce, basic rates among them, choose the fallback, share a report between the two steps, and take reports of frames sent before the ladder shrank. Another 70 run the interrupts, the receive ring, the reports of sent frames, the header of an OFDM frame and of its fallback with their durations, the count of a fallback's tries for its own detector, and the stops of transmission against a mock chip, and 29 the order in which the chip is switched off, with engines that stop and that do not. The address and undefined-behaviour sanitisers are on, and any report of theirs fails the run. The 98, 388, 70 and 29 checks ran with no failure.
 
 The same checks pass, without the sanitisers, on the build machine, a PowerPC Mac, whose processor is big-endian. They test nothing of the chip.
 
@@ -224,18 +240,27 @@ QEMU has no Broadcom Wi-Fi chip. The image, with an earlier version of the drive
 
 The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP.
 
-The driver that darwinbuild builds from the repo was put on the installed partition in place of the image's, and these ran with it, with one access point on channel 5 at about -54 dBm. Leopard's own driver ran in the same place a few minutes later, for comparison:
+The driver that darwinbuild builds from the repo was put on the installed partition in place of the image's, and these ran with it, with one access point on channel 5 at about -56 dBm. Leopard's own driver ran in the same place a few minutes later, for comparison:
 
 | Check | Result | Leopard |
 |---|---|---|
-| the rate | 11 Mbit/s from the join to the end, read 15 times in 5 minutes | 54 Mbit/s |
-| pings of 56, 600, 1,200 and 1,472 bytes to the access point, 500 of each at 10 ms | 19, 1, 7 and 5 lost | 40, 5, 1 and 1 lost |
-| the same, 200 of each at 50 ms | 9, 3, 2 and 2 lost | 3, 13, 1 and 0 lost |
-| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 15 lost; 1,239 of 2,054 tries acknowledged | 1 lost |
-| 100 pings of 1,472 bytes from another Mac | 94 answered, and 100 when run again | 100 answered |
-| 3 MB from the iMac to another Mac over SSH | 13 seconds | 1 second |
+| the rate | read 11 times in 5 minutes: 36 Mbit/s 4 times, then 24 Mbit/s | 24 Mbit/s, then 54 Mbit/s |
+| pings of 56, 600, 1,200 and 1,472 bytes to the access point, 500 of each at 10 ms | 20, 8, 5 and 8 lost | 43, 8, 5 and 0 lost |
+| the same, 200 of each at 50 ms | 6, 3, 0 and 1 lost | 16, 2, 1 and 0 lost |
+| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 27 lost; 910 of 1,913 tries acknowledged | 3 lost |
+| UDP packets of 1,472 bytes to the router for 20 seconds, as fast as they go | 6,260 frames acknowledged, about 3.8 Mbit/s; 10,145 of the 10,192 data frames since the join sent in OFDM | not counted: its driver counts the packets it is given, 1.06 million in 20 seconds |
 
-The checks below ran with a version of the driver that differed from the repo's only in its rate control, which stepped down after 3 frames that needed more than one try ([The rate](#the-rate)). It and `wifi` as it is in the repo were put on the installed partition in place of the image's, and these ran with them:
+In the same hour, the repo's driver before it sent in OFDM stayed at 11 Mbit/s and got 2,222 frames acknowledged in the same 20 seconds, about 1.3 Mbit/s.
+
+A test build of the same driver, which can hold a step and its fallback, held each pair while it sent 200 pings of each size at 50 ms. The power estimates stayed at 2.5 dBm for CCK and for OFDM throughout, against a limit of 10 dBm, and at most 7 frames went without a CCK reading and 3 without an OFDM one:
+
+| Step, over its fallback | Frames | Through within three tries | Through on tries 4 to 7 | Lost |
+|---|---|---|---|---|
+| 54 Mbit/s over 18 Mbit/s | 810 | 0 | 804 | 6 |
+| 54 Mbit/s over 11 Mbit/s, CCK | 809 | 0 | 782 | 27 |
+| 12 Mbit/s over 11 Mbit/s, CCK | 810 | 793 | 17 | 0 |
+
+The checks below ran with an earlier version of the driver, which sent in CCK only, gave every try of a frame the same rate and stepped down after 3 frames that needed more than one try ([The rate](#the-rate)). It and `wifi` as it is in the repo were put on the installed partition in place of the image's, and these ran with them:
 
 | Check | Result |
 |---|---|
@@ -280,13 +305,15 @@ Between 1% and 8% of the pings of each five-minute round were lost. The cause is
 
 ## What is missing
 
-- Not tested: `wifi save` onto `/etc/wifi.conf`; the decryption of a group frame with a changed group key; a run of more than about 75 minutes.
+- Not tested: `wifi save` onto `/etc/wifi.conf`; the decryption of a group frame with a changed group key; a run of more than about 75 minutes; pings from another computer, and a copy over SSH.
 - The power limit's reaction to a real rise in power cannot be tested without exceeding it.
 - Met only in the tests without the chip: a frame in fragments, a group key of index 0, a beacon with several limits or a negative one for its country, more than 64 networks at once, and a driver without memory for the firmware.
-- The radio's local oscillator is not calibrated, the transmit power stays at the lowest the driver can set, and what it reports is an estimate from the chip's detector that no instrument has checked.
+- The radio's local oscillator is not calibrated, the transmit power stays at the lowest the driver can set, and what it reports is an estimate from the chip's detector that no instrument has checked. At that power, 48 and 54 Mbit/s get nothing through on the iMac, so the driver sends at 36 Mbit/s at most where Leopard sends at 54.
 - WPA2 only, with CCMP for pairwise and group keys: no WPA, WPA3, TKIP, WEP, open or hidden networks, and no 802.1X.
 - No reassembly: a frame that comes in fragments is dropped.
 - No roaming between access points of one network: after a loss, the driver scans again and takes the strongest.
+- No protection of OFDM frames by an RTS or a CTS first: on a network that asks for it, the driver sends in CCK only.
+- No case for a network whose beacon announces no CCK rate, as an access point set to 802.11g only does: the driver still starts at 11 Mbit/s there, keeps the CCK steps, and sends key and management frames at 1 Mbit/s.
 - No power save, no 802.11n, no second band, no access point or ad hoc mode.
 - No encryption by the chip, since OpenFWWF has none.
 - No setting of the country: the driver keeps to the network's own announcement, and to 1 to 11 without one.

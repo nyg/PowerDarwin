@@ -98,7 +98,7 @@ bool OpenBCM43::mayTransmit(void)
    return fWirelessOn && fTransmitReady && fChannel >= 1 && fChannel <= kLastPassiveChannel && fChannel == fTarget.channel;
 }
 
-bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step)
+bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step, UInt8 fallbackRate, UInt8 fallbackStep)
 {
    UInt32 index = fTransmitNext;
 
@@ -106,8 +106,12 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 st
       fTransmitRefused++;
       return false;
    }
-   bool ofdm, unicast = !(frame[4] & 1);
+   bool ofdm, fallbackOFDM, unicast = !(frame[4] & 1);
    UInt8 code = rateCode(rate, &ofdm);
+
+   if (!fallbackRate)
+      fallbackRate = rate;
+   rateCode(fallbackRate, &fallbackOFDM);
    UInt8 *header = fTransmitBuffers.bytes + index * kTransmitFrameBytes;
    UInt32 address = fTransmitBuffers.address + index * kTransmitFrameBytes;
 
@@ -118,11 +122,15 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 st
    bcopy(frame, header + kHeaderFrameControl, 2);
    OSWriteLittleInt16(header, kHeaderPHYControl, kTransmitPHYAntennaAuto | (ofdm ? kTransmitPHYOFDM : 0));
    header[kHeaderPHYRate] = code;
-   header[kHeaderFrameTypes] = ofdm ? 1 : 0;
+   header[kHeaderFrameTypes] = fallbackOFDM ? 1 : 0;
    header[kHeaderChannel] = fChannel;
    bcopy(frame + 4, header + kHeaderReceiver, 6);
-   writePLCP(header + kHeaderFallbackPLCP, bytes + 4, rate);
-   bcopy(frame + 2, header + kHeaderFallbackDuration, 2);
+   writePLCP(header + kHeaderFallbackPLCP, bytes + 4, fallbackRate);
+   if (unicast) {
+      OSWriteLittleInt16(header, kTransmitBodyOffset + 2, ofdm ? kOFDMACKDuration : kACKDuration);
+      OSWriteLittleInt16(header, kHeaderFallbackDuration, fallbackOFDM ? kOFDMACKDuration : kACKDuration);
+   } else
+      bcopy(frame + 2, header + kHeaderFallbackDuration, 2);
    OSWriteLittleInt16(header, kHeaderCookie, ((kTransmitEngine + 1) << 12) | (index * 2 + 1));
    writePLCP(header + kHeaderPLCP, bytes + 4, rate);
 
@@ -132,6 +140,9 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 st
    fTransmitBusy[index] = true;
    fTransmitUnicast[index] = unicast;
    fTransmitStep[index] = step;
+   fTransmitOFDM[index] = ofdm;
+   fTransmitFallback[index] = fallbackStep;
+   fTransmitFallbackOFDM[index] = fallbackOFDM;
    fTransmitNext = (index + 1) % kTransmitFrames;
    fTransmitQueued++;
    write32(kTransmitIndex, fTransmitNext * 2 * kDMADescriptorBytes);
@@ -165,8 +176,8 @@ void OpenBCM43::drainTransmitStatus(void)
          fNetworkStats->collisions += ((status >> 12) & 0xF) - 1;
       fTransmitTries += (status >> 12) & 0xF;
       if (fStation == kStationJoined)
-         learnRate(fTransmitStep[index], (status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
-      countSent();
+         learnReport(fTransmitStep[index], fTransmitFallback[index], (status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
+      countReport(fTransmitOFDM[index], fTransmitFallbackOFDM[index], (status >> 12) & 0xF);
       if (fSwitchOff)
          return;
    }

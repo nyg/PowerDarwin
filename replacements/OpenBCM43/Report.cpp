@@ -15,18 +15,18 @@ static void putNumber(OSDictionary *dictionary, const char *key, UInt32 value)
 
 void OpenBCM43::publishStatistics(void)
 {
-   static const UInt8 sRates[4] = { 2, 4, 11, 22 };
    OSDictionary *dictionary = OSDictionary::withCapacity(32);
 
    if (!dictionary)
       return;
    putNumber(dictionary, "Channel", fTarget.channel);
    putNumber(dictionary, "Signal", (UInt32)(fSignal / 16));
-   putNumber(dictionary, "Rate", sRates[fRateStep & 3]);
+   putNumber(dictionary, "Rate", fRateStep < fRateCount ? fRateLadder[fRateStep] : kRateManagement);
    putNumber(dictionary, "Power Estimate", (UInt32)fLastPower);
    putNumber(dictionary, "Power Limit", (UInt32)fPowerLimit);
    putNumber(dictionary, "Power Samples", fPowerSamples);
    putNumber(dictionary, "OFDM Frames", fOFDMFrames);
+   putNumber(dictionary, "OFDM Frames Sent", fOFDMSent);
    putNumber(dictionary, "OFDM Power Samples", fOFDMSamples);
    putNumber(dictionary, "OFDM Power Estimate", (UInt32)fOFDMPower);
    putNumber(dictionary, "Joins", fJoins);

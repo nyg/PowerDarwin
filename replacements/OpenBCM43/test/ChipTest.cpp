@@ -295,6 +295,144 @@ static void testReportsTeachTheirStep(void)
    expect("a frame sent outside the rate control is reported as such", driver.learned == 3 && driver.learnedStep == kRateNone);
 }
 
+static void testOFDMFrames(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   UInt8 frame[64];
+   memset(frame, 0, sizeof(frame));
+   UInt32 index = driver.fTransmitNext;
+   UInt8 *header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   // When
+   driver.sendFrame(frame, sizeof(frame), 108, 9);
+   // Then
+   expect("a frame at 54 Mbit/s gets bwn's OFDM header: encoding, rate code and PLCP",
+      (OSReadLittleInt16(header, kHeaderPHYControl) & kTransmitPHYOFDM) && header[kHeaderPHYRate] == 0xC && header[kHeaderFrameTypes] == 1 &&
+      OSReadLittleInt32(header, kHeaderPLCP) == (0xCu | (68u << 5)) && OSReadLittleInt32(header, kHeaderFallbackPLCP) == (0xCu | (68u << 5)));
+   // When
+   memset((UInt8 *)driver.chip.shared + kSharedTSSIOFDM, 26, 4);
+   driver.chip.samplesCCK = false;
+   reportSlot(driver, index);
+   // Then
+   expect("its report counts as an OFDM frame sent, and the OFDM detector's estimate covers it",
+      driver.learnedStep == 9 && driver.fOFDMSent == 1 && driver.fUnmeasuredOFDM == 0 && driver.fUnmeasuredCCK == 0 && driver.fOFDMSamples == 1 && driver.fTransmitReady);
+   // Given
+   OpenBCM43 unseen;
+   unseen.startTransmit();
+   unseen.chip.samplesCCK = false;
+   // When
+   for (int i = 0; i < kMaxUnmeasured; i++) {
+      UInt32 slot = unseen.fTransmitNext;
+      unseen.sendFrame(frame, sizeof(frame), 108, 9);
+      reportSlot(unseen, slot);
+   }
+   // Then
+   expect("32 OFDM frames sent with no OFDM estimate switch the chip off", !unseen.fWirelessOn && unseen.fTransmitBarred && unseen.fOFDMSent == kMaxUnmeasured);
+}
+
+static void testFallbackHeader(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   UInt8 frame[64];
+   memset(frame, 0, sizeof(frame));
+   UInt32 index = driver.fTransmitNext;
+   UInt8 *header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   // When
+   driver.sendFrame(frame, sizeof(frame), 108, 9, 36, 5);
+   // Then
+   expect("a frame at 54 Mbit/s with 18 Mbit/s as fallback gets both PLCPs, and the OFDM fallback type",
+      OSReadLittleInt32(header, kHeaderPLCP) == (0xCu | (68u << 5)) && OSReadLittleInt32(header, kHeaderFallbackPLCP) == (0xEu | (68u << 5)) &&
+      header[kHeaderFrameTypes] == 1 && (OSReadLittleInt16(header, kHeaderPHYControl) & kTransmitPHYOFDM));
+   expect("both durations cover an OFDM acknowledgement at 6 Mbit/s",
+      OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 60 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 60);
+   // When
+   driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16) | (5 << 12);
+   driver.chip.statuses++;
+   driver.chip.reason |= kInterruptTransmitted;
+   driver.handleInterrupt();
+   // Then
+   expect("its report gives the rate control both steps and the tries", driver.learnedStep == 9 && driver.learnedFallback == 5 && driver.learnedTries == 5);
+   // When
+   index = driver.fTransmitNext;
+   header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   driver.sendFrame(frame, sizeof(frame), 24, 4, 22, 3);
+   // Then
+   expect("a frame at 12 Mbit/s with 11 Mbit/s as fallback keeps OFDM for itself and gets a CCK fallback",
+      (OSReadLittleInt16(header, kHeaderPHYControl) & kTransmitPHYOFDM) && header[kHeaderFrameTypes] == 0 && header[kHeaderFallbackPLCP] == 0x6E);
+   expect("its own duration covers an OFDM acknowledgement, its fallback's a CCK one at 1 Mbit/s",
+      OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 60 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 314);
+   // When
+   index = driver.fTransmitNext;
+   header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   driver.sendFrame(frame, sizeof(frame), 22, 3, 4, 1);
+   // Then
+   expect("a CCK frame keeps a CCK acknowledgement's duration for both", OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 314 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 314);
+   // When
+   UInt8 broadcast[64];
+   memset(broadcast, 0, sizeof(broadcast));
+   memset(broadcast + 4, 0xFF, 6);
+   index = driver.fTransmitNext;
+   header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   driver.sendFrame(broadcast, sizeof(broadcast), 108, 9);
+   // Then
+   expect("a frame nobody acknowledges keeps the duration it was given", OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 0 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 0);
+}
+
+static void reportTries(OpenBCM43 &driver, UInt32 index, UInt32 tries, bool ofdmSampled)
+{
+   if (ofdmSampled)
+      memset((UInt8 *)driver.chip.shared + kSharedTSSIOFDM, 26, 4);
+   driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16) | (tries << 12);
+   driver.chip.statuses++;
+   driver.chip.reason |= kInterruptTransmitted;
+   driver.handleInterrupt();
+}
+
+static void testFallbackTriesCount(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   driver.chip.samplesCCK = false;
+   UInt8 frame[64];
+   memset(frame, 0, sizeof(frame));
+   UInt32 index = driver.fTransmitNext;
+   driver.sendFrame(frame, sizeof(frame), 108, 9, 22, 3);
+   // When
+   reportTries(driver, index, 5, true);
+   // Then
+   expect("an OFDM frame that took tries at its CCK fallback counts for both detectors",
+      driver.fOFDMSent == 1 && driver.fUnmeasuredOFDM == 0 && driver.fUnmeasuredCCK == 1 && driver.fTransmitReady);
+   // When
+   index = driver.fTransmitNext;
+   driver.sendFrame(frame, sizeof(frame), 108, 9, 22, 3);
+   reportTries(driver, index, 3, true);
+   // Then
+   expect("an OFDM frame through within three tries counts for the OFDM detector only",
+      driver.fOFDMSent == 2 && driver.fUnmeasuredOFDM == 0 && driver.fUnmeasuredCCK == 1);
+   // Given
+   OpenBCM43 unseen;
+   unseen.startTransmit();
+   unseen.chip.samplesCCK = false;
+   // When
+   for (int i = 0; i < kMaxUnmeasured - 1; i++) {
+      UInt32 slot = unseen.fTransmitNext;
+      unseen.sendFrame(frame, sizeof(frame), 108, 9, 22, 3);
+      reportTries(unseen, slot, 5, true);
+   }
+   // Then
+   expect("31 of them with OFDM estimates but no CCK one leave the chip on", unseen.fWirelessOn && unseen.fUnmeasuredCCK == kMaxUnmeasured - 1);
+   // When
+   UInt32 slot = unseen.fTransmitNext;
+   unseen.sendFrame(frame, sizeof(frame), 108, 9, 22, 3);
+   reportTries(unseen, slot, 5, true);
+   // Then
+   expect("the 32nd switches the chip off", !unseen.fWirelessOn && unseen.fTransmitBarred);
+}
+
 int main(void)
 {
    testReceiveRing();
@@ -308,6 +446,9 @@ int main(void)
    testUnmeasuredReports();
    testStrangeReports();
    testReportsTeachTheirStep();
+   testOFDMFrames();
+   testFallbackHeader();
+   testFallbackTriesCount();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;
 }

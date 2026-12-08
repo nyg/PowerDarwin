@@ -649,7 +649,7 @@ static void testReplays(void)
    expect("group copies are counted apart", r.driver.fGroupReplays == 1 && r.driver.fDuplicates == 4 && r.packets() == 3);
 }
 
-static UInt32 beaconFrame(UInt8 *frame, const UInt8 *bssid, const char *name, UInt8 channel, const UInt8 *country, UInt32 countryBytes, bool rsn = true)
+static UInt32 beaconFrame(UInt8 *frame, const UInt8 *bssid, const char *name, UInt8 channel, const UInt8 *country, UInt32 countryBytes, bool rsn = true, const UInt8 *elements = 0, UInt32 elementBytes = 0)
 {
    UInt32 offset = 36;
 
@@ -677,16 +677,21 @@ static UInt32 beaconFrame(UInt8 *frame, const UInt8 *bssid, const char *name, UI
       memcpy(frame + offset, sRSN, 20);
       offset += 20;
    }
+   if (elements) {
+      memcpy(frame + offset, elements, elementBytes);
+      offset += elementBytes;
+   }
    return offset;
 }
 
-static void hear(OpenBCM43 &driver, const char *name, UInt8 channel, SInt32 signal, const UInt8 *country = 0, UInt32 countryBytes = 0, UInt8 last = 0x55, bool rsn = true)
+static void hear(OpenBCM43 &driver, const char *name, UInt8 channel, SInt32 signal, const UInt8 *country = 0, UInt32 countryBytes = 0, UInt8 last = 0x55, bool rsn = true,
+   const UInt8 *elements = 0, UInt32 elementBytes = 0)
 {
    UInt8 frame[512], bssid[6];
 
    memcpy(bssid, sAP, 6);
    bssid[5] = last;
-   driver.handleFrame(frame, beaconFrame(frame, bssid, name, channel, country, countryBytes, rsn), signal);
+   driver.handleFrame(frame, beaconFrame(frame, bssid, name, channel, country, countryBytes, rsn, elements, elementBytes), signal);
 }
 
 static void finishScan(OpenBCM43 &driver)
@@ -710,11 +715,11 @@ static void answer(OpenBCM43 &driver, UInt8 type, UInt16 a, UInt16 b, UInt16 c)
    driver.handleFrame(frame, 30, -60);
 }
 
-static void reach(OpenBCM43 &driver, AccessPoint &ap, UInt32 station, bool start)
+static void reach(OpenBCM43 &driver, AccessPoint &ap, UInt32 station, bool start, const UInt8 *elements = 0, UInt32 elementBytes = 0)
 {
    if (start)
       driver.join((const UInt8 *)"net", 3, ap.pmk, false);
-   hear(driver, "net", 2, -60);
+   hear(driver, "net", 2, -60, 0, 0, 0x55, true, elements, elementBytes);
    finishScan(driver);
    if (station == kStationAuthenticating)
       return;
@@ -1445,7 +1450,7 @@ static void testPower(void)
       // When
       for (UInt32 i = 0; i < kMaxUnmeasured - 1; i++) {
          if (kind == 0 || (kind == 2 && i % 2))
-            cck.countSent();
+            cck.countSent(false);
          else
             receiveOFDM(cck, sSelf, false);
       }
@@ -1455,19 +1460,19 @@ static void testPower(void)
       OpenBCM43 again = cck;
       again.fStationTimer = &again.stubTimer;
       samples(again, kSharedTSSICCK, 58, 58, 58, 58);
-      again.countSent();
+      again.countSent(false);
       // Then
       expect("an estimate starts the count again", again.fTransmitReady && again.fUnmeasuredCCK == 0 && again.fPowerSamples == 1);
       // When
       if (kind)
          receiveOFDM(cck, sSelf, false);
       else
-         cck.countSent();
+         cck.countSent(false);
       // Then
       static const char *names[3] = { "the 32nd sent frame turns transmission off", "the 32nd received frame turns it off", "both kinds count together" };
       expect(names[kind], !cck.fTransmitReady && cck.fTransmitBarred && cck.suspends == 1 && cck.fSwitchOff);
       // When
-      cck.countSent();
+      cck.countSent(false);
       receiveOFDM(cck, sSelf, false);
       // Then
       expect("nothing is counted after it", cck.suspends == 1 && cck.fUnmeasuredCCK == kMaxUnmeasured);
@@ -1505,6 +1510,19 @@ static const UInt32 sEdgeOfRange[kRateSteps][4] = { { 100, 100, 100, 100 }, { 0,
 static const UInt32 sNearEdge[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 350, 350, 350, 350 } };
 static const UInt32 sFairSignal[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 900, 900, 900, 900 }, { 250, 250, 250, 250 } };
 
+static const UInt8 sGRates[] = { 1, 8, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x12, 0x18, 0x24, 42, 1, 0x00, 50, 4, 0x30, 0x48, 0x60, 0x6C };
+static const UInt8 sGProtected[] = { 1, 8, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x12, 0x18, 0x24, 42, 1, 0x02, 50, 4, 0x30, 0x48, 0x60, 0x6C };
+static const UInt8 sSomeOFDM[] = { 1, 6, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x18, 50, 1, 0x6C };
+static const UInt8 sSlowOFDM[] = { 1, 6, 0x82, 0x84, 0x8B, 0x96, 0x0C, 0x12 };
+static const UInt8 sGOnly[] = { 1, 8, 0x8C, 0x12, 0x98, 0x24, 0xB0, 0x48, 0x60, 0x6C };
+static const UInt32 sGTimeOnAir[kRateSteps][4] = { { 670, 220, 75, 67 }, { 740, 200, 175, 73 }, { 830, 610, 440, 280 }, { 880, 750, 565, 560 },
+   { 900, 820, 700, 600 }, { 910, 850, 760, 700 }, { 920, 870, 800, 760 }, { 930, 890, 840, 820 }, { 935, 900, 860, 850 }, { 940, 905, 870, 860 } };
+static const UInt32 sGWeakTop[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 940, 940, 930, 930 }, { 930, 920, 910, 900 },
+   { 930, 920, 910, 900 }, { 920, 910, 900, 890 }, { 910, 900, 880, 870 }, { 880, 860, 830, 800 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
+static const UInt32 sMeasuredOFDM[kRateSteps][4] = { { 670, 220, 75, 67 }, { 740, 200, 175, 73 }, { 830, 610, 440, 280 }, { 756, 735, 669, 590 },
+   { 765, 752, 694, 664 }, { 781, 683, 621, 695 }, { 729, 676, 573, 521 }, { 611, 378, 365, 281 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
+static const UInt32 sGUnheard[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 940, 940, 930, 930 }, { 930, 920, 910, 900 } };
+
 struct RateRun {
    UInt32 frames[kRateSteps], delivered;
 };
@@ -1521,7 +1539,7 @@ static UInt32 nextChance(UInt32 *seed)
 }
 
 struct RateReport {
-   UInt32 step, tries;
+   UInt32 step, fallback, tries;
    bool acked;
 };
 
@@ -1546,11 +1564,13 @@ static RateRun sendOver(OpenBCM43 &driver, const UInt32 (*chance)[4], UInt32 pac
          RateReport &report = pending[(head + waiting++) % kTransmitFrames];
          UInt32 size = sizeClass(driver.sentBytes[(driver.sentCount - 1) % 16]);
          report.step = driver.lastStep;
+         report.fallback = driver.lastFallback;
          report.tries = 0;
          report.acked = false;
          while (!report.acked && report.tries < 7) {
             report.tries++;
-            report.acked = nextChance(seed) < chance[report.step][size];
+            UInt32 at = report.tries > kFallbackAfterTries && report.fallback < kRateSteps ? report.fallback : report.step;
+            report.acked = nextChance(seed) < chance[at][size];
          }
          run.frames[report.step]++;
          run.delivered += report.acked;
@@ -1560,7 +1580,7 @@ static RateRun sendOver(OpenBCM43 &driver, const UInt32 (*chance)[4], UInt32 pac
          head = (head + 1) % kTransmitFrames;
          waiting--;
          if (learn)
-            driver.learnRate(report.step, report.acked, report.tries);
+            driver.learnReport(report.step, report.fallback, report.acked, report.tries);
       }
    }
    return run;
@@ -1929,6 +1949,257 @@ static void testRateLearnsPerStep(void)
    expect("key frames go at the management rate, outside the rate control", driver.lastRate == kRateManagement && driver.lastStep == kRateNone);
 }
 
+static void joinWithRates(OpenBCM43 &driver, AccessPoint &ap, const UInt8 *elements, UInt32 bytes)
+{
+   attach(driver);
+   reach(driver, ap, kStationJoined, true, elements, bytes);
+}
+
+static void testRateLadder(void)
+{
+   static const UInt8 sAll[10] = { 2, 4, 11, 22, 24, 36, 48, 72, 96, 108 };
+   static const UInt8 sSome[6] = { 2, 4, 11, 22, 24, 108 };
+   // Given
+   OpenBCM43 g, some, slow, guarded, plain, only;
+   AccessPoint ap;
+   // When
+   joinWithRates(g, ap, sGRates, sizeof(sGRates));
+   joinWithRates(only, ap, sGOnly, sizeof(sGOnly));
+   joinWithRates(some, ap, sSomeOFDM, sizeof(sSomeOFDM));
+   joinWithRates(slow, ap, sSlowOFDM, sizeof(sSlowOFDM));
+   joinWithRates(guarded, ap, sGProtected, sizeof(sGProtected));
+   joinAfresh(plain, ap);
+   // Then
+   expect("a network that announces the OFDM rates gets the four CCK steps and OFDM from 12 to 54 Mbit/s", g.fRateCount == 10 && !memcmp(g.fRateLadder, sAll, 10));
+   expect("and a join there starts at 11 Mbit/s", g.fStation == kStationJoined && g.fRateStep == 3);
+   expect("OFDM rates the beacon marks as basic are used like the others", only.fRateCount == 10 && !memcmp(only.fRateLadder, sAll, 10));
+   expect("only the OFDM rates a network announces are used", some.fRateCount == 6 && !memcmp(some.fRateLadder, sSome, 6));
+   expect("6 and 9 Mbit/s are not used", slow.fRateCount == 4);
+   expect("a network that asks for protection gets CCK only", guarded.fRateCount == 4);
+   expect("a network that announces no rates gets CCK only", plain.fRateCount == 4);
+}
+
+static void testRateFollowsProtection(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinWithRates(driver, ap, sGRates, sizeof(sGRates));
+   UInt32 seed = 71;
+   sendOver(driver, sGTimeOnAir, 1000, &seed);
+   // When
+   hear(driver, "net", 2, -60, 0, 0, 0x55, true, sGProtected, sizeof(sGProtected));
+   // Then
+   expect("when the network's beacon asks for protection, OFDM is dropped and the rate starts again at 11 Mbit/s", driver.fRateCount == 4 && driver.fRateStep == 3);
+   // Given
+   UInt32 tries[kRateSteps], acks[kRateSteps], chances[kRateSteps];
+   memcpy(chances, driver.fRateChance, sizeof(chances));
+   // When
+   driver.learnReport(7, 3, true, 5);
+   memcpy(tries, driver.fRateTries, sizeof(tries));
+   memcpy(acks, driver.fRateAcks, sizeof(acks));
+   // Then
+   expect("a report of a frame sent at an OFDM step before the ladder shrank teaches its CCK fallback its own tries and nothing else",
+      tries[3] == 2 && acks[3] == 1 && tries[7] == 0 && acks[7] == 0 && driver.fRateStep == 3 && !memcmp(chances, driver.fRateChance, sizeof(chances)));
+   // When
+   driver.learnReport(7, 6, false, 7);
+   // Then
+   expect("one whose fallback was an OFDM step teaches nothing",
+      !memcmp(tries, driver.fRateTries, sizeof(tries)) && !memcmp(acks, driver.fRateAcks, sizeof(acks)) && !memcmp(chances, driver.fRateChance, sizeof(chances)));
+   // When
+   RateRun run = sendOver(driver, sGTimeOnAir, 500, &seed);
+   // Then
+   expect("and no frame is sent in OFDM", run.frames[4] + run.frames[5] + run.frames[6] + run.frames[7] + run.frames[8] + run.frames[9] == 0);
+   // When
+   hear(driver, "net", 2, -60, 0, 0, 0x55, true, sGRates, sizeof(sGRates));
+   // Then
+   expect("when it no longer asks, OFDM comes back", driver.fRateCount == 10);
+   // When
+   hear(driver, "net", 2, -60, 0, 0, 0x66, true, sGProtected, sizeof(sGProtected));
+   // Then
+   expect("another network's beacon changes nothing", driver.fRateCount == 10);
+}
+
+static void testRateClimbsToOFDM(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinWithRates(driver, ap, sGRates, sizeof(sGRates));
+   UInt32 seed = 73;
+   // When
+   RateRun first = sendOver(driver, sGTimeOnAir, 50, &seed);
+   // Then
+   expect("where loss grows with time on air, 54 Mbit/s is in use within 50 frames of the join", driver.fRateStep == 9);
+   // When
+   RateRun run = sendOver(driver, sGTimeOnAir, 5000, &seed);
+   // Then
+   expect("and it stays at 48 or 54 Mbit/s and sends most frames at 54", driver.fRateStep >= 8 && run.frames[9] >= 4000);
+   expect("and loses almost no packet", first.delivered + run.delivered >= 5045);
+}
+
+static void testRateWeakHighOrder(void)
+{
+   // Given
+   OpenBCM43 g;
+   AccessPoint ap;
+   joinWithRates(g, ap, sGRates, sizeof(sGRates));
+   UInt32 seed = 79;
+   // When
+   RateRun run = sendOver(g, sGWeakTop, 5000, &seed);
+   // Then
+   expect("where 48 and 54 Mbit/s get nothing through, it settles at 36 Mbit/s", g.fRateStep == 7 && run.frames[7] >= 4900);
+   expect("and loses at most 10 of 5,000 packets, though it keeps measuring 48 and 54 Mbit/s", run.delivered >= 4990);
+}
+
+static void testRateMeasuredOFDM(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinWithRates(driver, ap, sGRates, sizeof(sGRates));
+   UInt32 seed = 101;
+   // When
+   RateRun run = sendOver(driver, sMeasuredOFDM, 5000, &seed);
+   // Then
+   expect("on the iMac's link as measured with OFDM, it sends almost every frame at 18, 24 or 36 Mbit/s", run.frames[5] + run.frames[6] + run.frames[7] >= 4700);
+   expect("and loses at most 30 of 5,000 packets, though nothing gets through at 48 and 54 Mbit/s", run.delivered >= 4970);
+}
+
+static void testRateOFDMUnheard(void)
+{
+   // Given
+   OpenBCM43 driver, held;
+   AccessPoint ap;
+   joinWithRates(driver, ap, sGRates, sizeof(sGRates));
+   joinAfresh(held, ap);
+   UInt32 seed = 83, heldSeed = 89;
+   // When
+   RateRun run = sendOver(driver, sGUnheard, 5000, &seed);
+   RateRun fixed = sendOver(held, sGUnheard, 5000, &heldSeed, false);
+   // Then
+   expect("where no OFDM frame gets through, it settles at 11 Mbit/s", driver.fRateStep == 3);
+   expect("and the OFDM steps it keeps measuring cost at most 10 packets of 5,000 more than a driver held at 11 Mbit/s", 5000 - run.delivered <= 5000 - fixed.delivered + 10);
+}
+
+static void testRateOFDMAfterBlackout(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinWithRates(driver, ap, sGRates, sizeof(sGRates));
+   UInt32 seed = 97;
+   sendOver(driver, sGTimeOnAir, 500, &seed);
+   sendOver(driver, sDark, 300, &seed);
+   // Then
+   expect("300 frames that get nothing through take it down to 1 Mbit/s", driver.fRateStep == 0);
+   // When
+   RateRun run = sendOver(driver, sGTimeOnAir, 3000, &seed);
+   // Then
+   expect("once the link is back, 54 Mbit/s is in use again within 3,000 frames", driver.fRateStep == 9);
+}
+
+static void testRateFallback(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinWithRates(driver, ap, sGRates, sizeof(sGRates));
+   // Then
+   expect("with nothing measured, a frame at the step in use falls back to itself, and one at a faster step to the step in use",
+      driver.fallbackStep(3) == 3 && driver.fallbackStep(9) == 3 && driver.fallbackStep(1) == 1);
+   // When
+   driver.fRateStep = 6;
+   driver.fRateChance[4] = 700;
+   driver.fRateChance[5] = 720;
+   driver.fRateChance[6] = 530;
+   driver.fRateChance[3] = 600;
+   driver.fRateMeasured[3] = driver.fRateMeasured[4] = driver.fRateMeasured[5] = driver.fRateMeasured[6] = driver.fRateClock;
+   // Then
+   expect("a frame falls back to the step at or below its own that gets most of its tries through", driver.fallbackStep(6) == 5 && driver.fallbackStep(9) == 5 && driver.fallbackStep(4) == 4);
+   // When
+   driver.fRateMeasured[5] = driver.fRateClock - 200;
+   // Then
+   expect("an old estimate does not make a step the fallback", driver.fallbackStep(6) == 4);
+   // When
+   driver.fRateTries[6] = driver.fRateAcks[6] = driver.fRateTries[4] = driver.fRateAcks[4] = 0;
+   driver.learnReport(6, 4, true, 2);
+   // Then
+   expect("a frame acknowledged within three tries teaches only its own step", driver.fRateTries[6] == 2 && driver.fRateAcks[6] == 1 && driver.fRateTries[4] == 0);
+   // When
+   driver.learnReport(6, 4, true, 5);
+   // Then
+   expect("after three tries the rest count for the fallback step", driver.fRateTries[6] == 5 && driver.fRateAcks[6] == 1 && driver.fRateTries[4] == 2 && driver.fRateAcks[4] == 1);
+   // When
+   driver.learnReport(6, 6, false, 7);
+   // Then
+   expect("a frame whose fallback is its own step counts all its tries there", driver.fRateTries[6] == 12 && driver.fRateAcks[6] == 1);
+   // When
+   UInt8 payload[64];
+   memset(payload, 0, sizeof(payload));
+   driver.sendProtected(sAP, 0x08, 0x00, sizeof(payload), 9);
+   // Then
+   expect("a probe at 54 Mbit/s carries the fallback's rate in its header", driver.lastRate == 108 && driver.lastFallback == 4 && driver.lastFallbackRate == 24);
+}
+
+static void testPowerOfOFDMFrames(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachPower(driver);
+   samples(driver, kSharedTSSICCK, 58, 58, 58, 58);
+   // When
+   for (UInt32 i = 0; i < kMaxUnmeasured - 1; i++)
+      driver.countSent(true);
+   // Then
+   expect("OFDM frames sent are counted apart, and a CCK estimate does not stand for them", driver.fTransmitReady && driver.fOFDMSent == kMaxUnmeasured - 1 && driver.fUnmeasuredOFDM == kMaxUnmeasured - 1);
+   // When
+   OpenBCM43 again = driver;
+   again.fStationTimer = &again.stubTimer;
+   samples(again, kSharedTSSIOFDM, 26, 26, 26, 26);
+   again.countSent(true);
+   // Then
+   expect("an OFDM estimate starts their count again", again.fTransmitReady && again.fUnmeasuredOFDM == 0 && again.fOFDMSamples == 1);
+   // When
+   driver.countSent(true);
+   // Then
+   expect("the 32nd OFDM frame sent without an OFDM estimate turns transmission off", !driver.fTransmitReady && driver.fTransmitBarred && driver.fSwitchOff);
+}
+
+static void testPowerOfFallbackTries(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachPower(driver);
+   // When
+   driver.countReport(true, false, 5);
+   // Then
+   expect("a frame sent in OFDM whose tries went on at a CCK fallback counts for both detectors", driver.fUnmeasuredOFDM == 1 && driver.fUnmeasuredCCK == 1 && driver.fOFDMSent == 1);
+   // When
+   driver.countReport(true, false, 3);
+   // Then
+   expect("one through within three tries counts for its own modulation only", driver.fUnmeasuredOFDM == 2 && driver.fUnmeasuredCCK == 1);
+   // When
+   driver.countReport(true, true, 7);
+   // Then
+   expect("one whose fallback is OFDM too counts once", driver.fUnmeasuredOFDM == 3 && driver.fUnmeasuredCCK == 1 && driver.fOFDMSent == 3);
+   // Given
+   OpenBCM43 unseen;
+   attachPower(unseen);
+   // When
+   for (UInt32 i = 0; i < kMaxUnmeasured - 1; i++) {
+      samples(unseen, kSharedTSSIOFDM, 26, 26, 26, 26);
+      unseen.countReport(true, false, 5);
+   }
+   // Then
+   expect("31 of them with OFDM estimates but no CCK one leave transmission on", unseen.fTransmitReady && unseen.fUnmeasuredOFDM == 0 && unseen.fUnmeasuredCCK == kMaxUnmeasured - 1);
+   // When
+   samples(unseen, kSharedTSSIOFDM, 26, 26, 26, 26);
+   unseen.countReport(true, false, 5);
+   // Then
+   expect("the 32nd turns transmission off", !unseen.fTransmitReady && unseen.fTransmitBarred && unseen.fSwitchOff);
+}
+
 static void testNoise(void)
 {
    // Given
@@ -2002,6 +2273,16 @@ int main(void)
    testRateStepsDown();
    testRateFarSteps();
    testRateLearnsPerStep();
+   testRateLadder();
+   testRateFollowsProtection();
+   testRateClimbsToOFDM();
+   testRateWeakHighOrder();
+   testRateMeasuredOFDM();
+   testRateOFDMUnheard();
+   testRateOFDMAfterBlackout();
+   testRateFallback();
+   testPowerOfOFDMFrames();
+   testPowerOfFallbackTries();
    testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;
