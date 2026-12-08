@@ -41,7 +41,7 @@ public:
    UInt16 radio[0x80];
    UInt16 mmio[0x800];
    UInt16 shm[0x800];
-   UInt32 tuned, tunes, bursts, burstChannel, burstBaseband, burstRadio, suspends, resumes, powerResets, tunedRunning;
+   UInt32 tuned, tunes, bursts, burstChannel, burstBaseband, burstRadio, suspends, resumes, powerResets, tunedRunning, restarts, strongestRestarts;
    bool running;
    UInt32 reachAt, reachFrom, switchBoost;
    bool fixed;
@@ -58,7 +58,7 @@ public:
    bool fLOReady;
    SInt32 fLoopbackGain, fSwitchGain;
    UInt16 fLNAGain, fPGAGain;
-   bool fBiasMeasured;
+   bool fBiasMeasured, fGainChanged, fMagnitudeChanged;
    UInt32 fBiasSecond, fLOSeconds, fLOCalibrations;
    SInt32 fLOI, fLOQ;
    OpenBCM43LO fLO[kStrongestBaseband + 1][kStrongestRadio + 1];
@@ -157,6 +157,7 @@ public:
    bool suspendMAC(void) { suspends++; running = false; return true; }
    void resumeMAC(void) { resumes++; running = true; }
    void resetPower(void) { powerResets++; }
+   void restartPower(bool strongest) { restarts++; strongestRestarts += strongest; }
    void tuneRadio(UInt32 channel) {
       tuned = channel;
       tunes++;

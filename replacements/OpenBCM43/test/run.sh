@@ -16,7 +16,7 @@ sed -n '/^struct OpenBCM43Beacon/,/^};/p' OpenBCM43.h > "$work/beacon.h"
 for method in forgetSession forgetKeys clearCounters waitsLong countReplay startJoin leave lose endAssociation waitToJoin monitor join parseRSN parseCountry \
    signalOf handleFrame startScan scanStep scanAction reportScan setState buildHeader chooseTarget stationStep stationAction stationFrame \
    sendKeyFrame keyFrameValid installGroupKey takeKeyData takeEAPOL resetRates rateStale learnRate learnReport fallbackStep chooseRateStep buildDataHeader sendProtected sendEAPOL takeData flushInput \
-   barTransmission estimatePower takePower checkPower barUnmeasured countSent countReport countReceived resetPower holdPower adjustPower takeProperties microcodeValid walkInitialValues releaseFirmware keepFirmware; do
+   barTransmission estimatePower takePower checkPower barUnmeasured countSent countReport countReceived clearPowerReadings resetPower restartPower holdPower adjustPower takeProperties microcodeValid walkInitialValues releaseFirmware keepFirmware; do
    grep -E "^   [A-Za-z].*[ *]$method\(" OpenBCM43.h | grep -v "^   virtual"
 done > "$work/methods.h"
 echo "   UInt32 outputPacket(mbuf_t packet, void *param);" >> "$work/methods.h"

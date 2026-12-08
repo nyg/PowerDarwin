@@ -192,12 +192,16 @@ private:
    UInt32 fStepSamplesOFDM;
    SInt32 fStepCCK;
    SInt32 fStepOFDM;
+   UInt32 fStepCCKAt;
+   UInt32 fStepOFDMAt;
    bool fLOReady;
    SInt32 fLoopbackGain;
    SInt32 fSwitchGain;
    UInt16 fLNAGain;
    UInt16 fPGAGain;
    bool fBiasMeasured;
+   bool fGainChanged;
+   bool fMagnitudeChanged;
    UInt32 fBiasSecond;
    UInt32 fLOSeconds;
    UInt32 fLOCalibrations;
@@ -378,7 +382,9 @@ private:
    void countSent(bool ofdm);
    void countReport(bool ofdm, bool fallbackOFDM, UInt32 tries);
    void countReceived(const UInt8 *buffer, const UInt8 *frame);
+   void clearPowerReadings(void);
    void resetPower(void);
+   void restartPower(bool strongest);
    void holdPower(const char *why);
    void adjustPower(void);
    void barUnmeasured(void);

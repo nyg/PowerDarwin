@@ -282,6 +282,7 @@ void OpenBCM43::measureTransmitControl(void)
 {
    SInt32 gain = fLoopbackGain / 2;
    UInt16 radio, pga = 0, least = 0xFFFF;
+   UInt8 oldBias = fBias, oldMagnitude = fMagnitude;
 
    if (gain > 10) {
       radio = 0;
@@ -315,6 +316,8 @@ void OpenBCM43::measureTransmitControl(void)
    }
    fBiasMeasured = true;
    fBiasSecond = fLOSeconds;
+   fGainChanged = fGainChanged || fBias != oldBias || fMagnitude != oldMagnitude;
+   fMagnitudeChanged = fMagnitudeChanged || fMagnitude != oldMagnitude;
 }
 
 void OpenBCM43::selectReceiveGain(SInt32 gain)
@@ -510,6 +513,7 @@ void OpenBCM43::resetLO(void)
    bzero(fLO, sizeof(fLO));
    fLOReady = false;
    fBiasMeasured = false;
+   fGainChanged = fMagnitudeChanged = false;
    fLOSeconds = 0;
    fLOI = fLOQ = 0;
 }
@@ -526,6 +530,11 @@ void OpenBCM43::adjustLO(void)
    writeLO(entry->i, entry->q);
    fLOI = entry->i;
    fLOQ = entry->q;
+   if (fGainChanged) {
+      bool strongest = fMagnitudeChanged;
+      fGainChanged = fMagnitudeChanged = false;
+      restartPower(strongest);
+   }
 }
 
 void OpenBCM43::refreshLO(void)

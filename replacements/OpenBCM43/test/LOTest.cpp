@@ -89,6 +89,8 @@ static void testCalibrationAtJoin(void)
    expect("one calibration, at second 0", driver.fLOCalibrations == 1 && driver.fLO[kStrongestBaseband][kStrongestRadio].valid &&
       driver.fLO[kStrongestBaseband][kStrongestRadio].second == 0);
    expect("the MAC is left alone at bring-up", driver.suspends == 0 && driver.resumes == 0);
+   expect("the first bias differs from the default, so the power readings start again at the same step",
+      driver.restarts == 1 && driver.strongestRestarts == 0);
 }
 
 static void testBiasStopsAtZero(void)
@@ -320,12 +322,23 @@ static void testRefresh(void)
    // Then
    expect("the LO in use is calibrated again every 30 s", driver.fLOCalibrations == calibrations + 4);
    expect("bias is not measured again within 176 s", driver.biasFeeds.count == biasFeeds);
+   expect("calibrations that keep bias and magnitude leave the power readings alone", driver.restarts == 1);
    // When
+   driver.bestMagnitude = 0x70;
+   driver.bestBias = 1;
    for (UInt32 s = 176; s < 180; s++)
       driver.refreshLO();
    // Then
    expect("bias is measured again after 176 s", driver.fLOCalibrations == calibrations + 5 && driver.biasFeeds.count == biasFeeds + 18 &&
-      driver.fBias == 5 && driver.fMagnitude == 0x40);
+      driver.fBias == 1 && driver.fMagnitude == 0x70 && driver.radio[0x52] == 0x71);
+   expect("a new magnitude sends the power back to the strongest attenuation", driver.restarts == 2 && driver.strongestRestarts == 1);
+   // When
+   driver.bestBias = 2;
+   for (UInt32 s = 180; s < 360; s++)
+      driver.refreshLO();
+   // Then
+   expect("a new bias alone starts the readings again without going back", driver.fBias == 2 && driver.fMagnitude == 0x70 &&
+      driver.restarts == 3 && driver.strongestRestarts == 1);
 }
 
 static void testExternalLNA(void)

@@ -26,6 +26,8 @@ void OpenBCM43::publishStatistics(void)
    putNumber(dictionary, "Power Limit", (UInt32)fPowerLimit);
    putNumber(dictionary, "Baseband Attenuation", fBaseband);
    putNumber(dictionary, "Radio Attenuation", fRadio);
+   putNumber(dictionary, "Bias", fBias);
+   putNumber(dictionary, "Magnitude", fMagnitude);
    putNumber(dictionary, "LO Calibrations", fLOCalibrations);
    putNumber(dictionary, "LO I", (UInt32)fLOI);
    putNumber(dictionary, "LO Q", (UInt32)fLOQ);

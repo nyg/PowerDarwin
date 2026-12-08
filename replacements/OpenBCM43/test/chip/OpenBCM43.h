@@ -127,6 +127,7 @@ public:
    UInt32 fPowerStep, fStepSamplesCCK, fStepSamplesOFDM, attenuations;
    bool fPowerHeld;
    SInt32 fStepCCK, fStepOFDM;
+   UInt32 fStepCCKAt, fStepOFDMAt;
 
    OpenBCM43(void) {
       memset((void *)this, 0, sizeof(*this));
@@ -241,10 +242,13 @@ public:
    void countSent(bool ofdm);
    void countReport(bool ofdm, bool fallbackOFDM, UInt32 tries);
    void countReceived(const UInt8 *buffer, const UInt8 *frame);
+   void clearPowerReadings(void);
    void resetPower(void);
+   void restartPower(bool strongest);
    void holdPower(const char *why);
    void adjustPower(void);
    void setTransmitAttenuation(UInt32, UInt32) { attenuations++; }
+   void setAttenuation(UInt32, UInt32) { attenuations++; }
 };
 
 #define OSDynamicCast(type, object) ((type *)(object))

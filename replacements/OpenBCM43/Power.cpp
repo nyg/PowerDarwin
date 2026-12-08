@@ -8,9 +8,9 @@ enum {
    kTSSIUnset = 0x7F,
    kTSSICCKBoost = 13,
    kStrongestStep = 4 * kStrongestRadio + kStrongestBaseband,
-   kBlindStep = 4 * 10 + 2,
+   kQuarterDBPerStep = 2,
    kStepSamples = 4,
-   kStepJump = 12,
+   kJumpMargin = 10,
    kPowerMargin = 4,
    kPowerHysteresis = 4,
    kPowerUnknown = -1000
@@ -125,12 +125,36 @@ void OpenBCM43::countReceived(const UInt8 *buffer, const UInt8 *frame)
    barUnmeasured();
 }
 
+static SInt32 allowedRise(UInt32 from, UInt32 to)
+{
+   return kJumpMargin + (from > to ? kQuarterDBPerStep * (SInt32)(from - to) : 0);
+}
+
+void OpenBCM43::clearPowerReadings(void)
+{
+   for (UInt32 where = kSharedTSSICCK; where <= kSharedTSSICCK + 2; where += 2)
+      writeMemory16(kMemoryShared, where, 0x7F7F);
+   for (UInt32 where = kSharedTSSIOFDM; where <= kSharedTSSIOFDM + 2; where += 2)
+      writeMemory16(kMemoryShared, where, 0x7F7F);
+}
+
 void OpenBCM43::resetPower(void)
 {
    fPowerStep = kStrongestStep;
    fPowerHeld = false;
    fStepSamplesCCK = fStepSamplesOFDM = 0;
    fStepCCK = fStepOFDM = kPowerUnknown;
+}
+
+void OpenBCM43::restartPower(bool strongest)
+{
+   fStepSamplesCCK = fStepSamplesOFDM = 0;
+   fStepCCK = fStepOFDM = kPowerUnknown;
+   if (strongest && fPowerStep != kStrongestStep) {
+      fPowerStep = kStrongestStep;
+      setAttenuation(kStrongestBaseband, kStrongestRadio);
+   }
+   clearPowerReadings();
 }
 
 void OpenBCM43::holdPower(const char *why)
@@ -145,21 +169,25 @@ void OpenBCM43::adjustPower(void)
 {
    bool cck = fStepSamplesCCK > 0, ofdm = fStepSamplesOFDM > 0;
    SInt32 highest = kPowerUnknown, target = fPowerLimit - kPowerMargin;
+   SInt32 idle = fPowerTable[fSPROM.idleTSSI > 63 ? 63 : fSPROM.idleTSSI];
+   SInt32 blind = (SInt32)kStrongestStep - (fPowerLimit - idle) / kQuarterDBPerStep;
    UInt32 step = fPowerStep, baseband, radio;
 
    if (!fTransmitReady || fPowerHeld || fStepSamplesCCK + fStepSamplesOFDM < kStepSamples)
       return;
-   if ((cck && fStepCCK != kPowerUnknown && fLastPower > fStepCCK + kStepJump) ||
-         (ofdm && fStepOFDM != kPowerUnknown && fOFDMPower > fStepOFDM + kStepJump)) {
-      holdPower("an estimate rose more than 3 dB in one step");
+   if ((cck && fStepCCK != kPowerUnknown && fLastPower > fStepCCK + allowedRise(fStepCCKAt, step)) ||
+         (ofdm && fStepOFDM != kPowerUnknown && fOFDMPower > fStepOFDM + allowedRise(fStepOFDMAt, step))) {
+      holdPower("an estimate rose more than 2.5 dB beyond 0.5 dB a step");
       return;
    }
    if (cck) {
       fStepCCK = fLastPower;
+      fStepCCKAt = step;
       highest = fLastPower;
    }
    if (ofdm) {
       fStepOFDM = fOFDMPower;
+      fStepOFDMAt = step;
       if (fOFDMPower > highest)
          highest = fOFDMPower;
    }
@@ -167,8 +195,8 @@ void OpenBCM43::adjustPower(void)
    if (highest > target && step < kStrongestStep)
       step++;
    else if (highest < target - kPowerHysteresis && step > 0) {
-      if (step <= kBlindStep && highest <= fPowerTable[fSPROM.idleTSSI > 63 ? 63 : fSPROM.idleTSSI]) {
-         holdPower("the power detector still reads its idle level");
+      if ((SInt32)step <= blind && highest <= idle) {
+         holdPower("the power detector still reads its idle level where the limit could be reached");
          return;
       }
       step--;
@@ -178,8 +206,5 @@ void OpenBCM43::adjustPower(void)
    fPowerStep = step;
    attenuationAt(step, &baseband, &radio);
    setTransmitAttenuation(baseband, radio);
-   for (UInt32 where = kSharedTSSICCK; where <= kSharedTSSICCK + 2; where += 2)
-      writeMemory16(kMemoryShared, where, 0x7F7F);
-   for (UInt32 where = kSharedTSSIOFDM; where <= kSharedTSSIOFDM + 2; where += 2)
-      writeMemory16(kMemoryShared, where, 0x7F7F);
+   clearPowerReadings();
 }
