@@ -91,6 +91,28 @@ static void testCalibrationAtJoin(void)
    expect("the MAC is left alone at bring-up", driver.suspends == 0 && driver.resumes == 0);
    expect("the first bias differs from the default, so the power readings start again at the same step",
       driver.restarts == 1 && driver.strongestRestarts == 0);
+   expect("the climb starts again from the strongest attenuation at each bring-up", driver.powerResets == 1);
+}
+
+static void testBiasAtAnotherAttenuation(void)
+{
+   // Given
+   OpenBCM43 driver;
+   prepare(driver);
+   driver.calibrateTransmit();
+   driver.running = true;
+   for (UInt32 s = 0; s < 177; s++)
+      driver.refreshLO();
+   UInt32 biasFeeds = driver.biasFeeds.count;
+   driver.radio[0x43] |= 0x10;
+   // When
+   driver.setTransmitAttenuation(3, 7);
+   // Then
+   expect("a calibration that measures bias again at another attenuation", driver.biasFeeds.count == biasFeeds + 18 &&
+      driver.biasFeeds.baseband == 2 && driver.biasFeeds.radio == 1);
+   expect("leaves the pair's attenuation, without the mixer, when the MAC resumes", driver.radio[0x43] == 7 &&
+      driver.phy[kPHYDACControl] == (0x8001 | (3 << 2)) && driver.fBaseband == 3 && driver.fRadio == 7 && driver.running);
+   expect("with the pair's LO and the measured bias and magnitude", near(driver, 3, 7) && driver.radio[0x52] == 0x45 && driver.tuned == 5);
 }
 
 static void testBiasStopsAtZero(void)
@@ -246,6 +268,7 @@ static void testCache(void)
    // Then
    expect("a new bring-up forgets every LO and the bias", ready && driver.fLOCalibrations == 4 && driver.tunes == tunes + 4 &&
       driver.biasFeeds.count == 36 && driver.fLOSeconds == 0);
+   expect("and starts the power's climb again", driver.powerResets == 2);
 }
 
 static void testNotReady(void)
@@ -358,6 +381,7 @@ int main(void)
 {
    testCalibrationAtJoin();
    testBiasStopsAtZero();
+   testBiasAtAnotherAttenuation();
    testReceiveGain();
    testSearchGain();
    testLoopbackGains();

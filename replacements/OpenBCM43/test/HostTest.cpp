@@ -1159,6 +1159,12 @@ static void testMonitor(void)
    AccessPoint ap;
    attach(driver);
    reach(driver, ap, kStationJoined, true);
+   driver.resetPower();
+   driver.fPowerLimit = 40;
+   driver.fPowerTable[driver.fSPROM.idleTSSI > 63 ? 63 : driver.fSPROM.idleTSSI] = -20;
+   driver.fStepSamplesCCK = 4;
+   driver.fLastPower = 10;
+   UInt32 attenuations = driver.attenuations;
    UInt32 refreshes = driver.refreshes;
    // When
    for (int i = 0; i < 60; i++) {
@@ -1169,6 +1175,7 @@ static void testMonitor(void)
    // Then
    expect("a few beacons keep it joined", driver.fStation == kStationJoined && driver.published > 50);
    expect("each second joined gives the LO its check", driver.refreshes - refreshes == 60);
+   expect("and the power its step once 4 readings are in", driver.fPowerStep == 70 && driver.attenuations == attenuations + 1);
    expect("the signal follows the beacons", driver.fSignal / 16 > -60 && driver.fSignal / 16 < -49);
    // When
    UInt32 beacons = driver.fTargetBeacons;
@@ -2313,6 +2320,10 @@ static void testPowerWaitsForReadings(void)
    driver.adjustPower();
    // Then
    expect("the fourth reading lets it take a step", driver.fPowerStep == 70 && driver.attenuations == 1);
+   // When
+   driver.adjustPower();
+   // Then
+   expect("without a new reading since that step, the next check does not move", driver.fPowerStep == 70 && driver.attenuations == 1);
    expect("and the detector's words left from before the step are cleared, so the next readings come from frames sent after it",
       driver.shared[kSharedTSSICCK / 2] == 0x7F7F && driver.shared[kSharedTSSICCK / 2 + 1] == 0x7F7F && driver.shared[kSharedTSSIOFDM / 2] == 0x7F7F && driver.shared[kSharedTSSIOFDM / 2 + 1] == 0x7F7F);
    // When
@@ -2339,9 +2350,11 @@ static void testPowerBlindDetector(void)
    expect("where it goes back to the strongest attenuation and holds", driver.fPowerHeld && driver.fPowerStep == 71 && driver.lastBaseband == 11 && driver.lastRadio == 15);
    // When
    UInt32 applied = driver.attenuations;
-   climb(driver, sloped, 10);
+   for (int r = 0; r < 8; r++)
+      reading(driver, r % 2, 20);
+   driver.adjustPower();
    // Then
-   expect("and stays held whatever it reads", driver.fPowerStep == 71 && driver.attenuations == applied);
+   expect("and stays held whatever it reads", driver.fPowerHeld && driver.fPowerStep == 71 && driver.attenuations == applied);
 
    // Given
    OpenBCM43 country;
@@ -2376,6 +2389,48 @@ static void testPowerJumpOverSteps(void)
          else
             expect("and one more holds the power", step == 40 && driver.fPowerHeld && driver.fPowerStep == 71);
       }
+}
+
+static void testPowerJumpThreshold(void)
+{
+   for (int ofdm = 0; ofdm < 2; ofdm++)
+      for (int rise = 12; rise <= 14; rise += 2) {
+         // Given
+         OpenBCM43 driver;
+         attachSteps(driver);
+         driver.fPowerStep = 50;
+         (ofdm ? driver.fStepOFDM : driver.fStepCCK) = 20;
+         (ofdm ? driver.fStepOFDMAt : driver.fStepCCKAt) = 51;
+         // When
+         for (int r = 0; r < 4; r++)
+            reading(driver, ofdm, 20 + rise);
+         driver.adjustPower();
+         // Then
+         if (rise == 12)
+            expect("3 dB more one step on is within the guard", !driver.fPowerHeld && driver.fPowerStep == 50);
+         else
+            expect("more than 3 dB one step on holds the power", driver.fPowerHeld && driver.fPowerStep == 71);
+      }
+}
+
+static void testPowerReset(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachSteps(driver);
+   climb(driver, sloped, 20);
+   driver.holdPower("test");
+   driver.fStepSamplesCCK = 2;
+   // When
+   driver.resetPower();
+   // Then
+   expect("a new bring-up starts the climb again from the strongest attenuation, the hold cleared",
+      driver.fPowerStep == 71 && !driver.fPowerHeld && driver.fStepSamplesCCK == 0 && driver.fStepSamplesOFDM == 0 &&
+      driver.fStepCCK == -1000 && driver.fStepOFDM == -1000);
+   // When
+   PowerRun run = climb(driver, sloped, 120);
+   // Then
+   expect("and climbs one step at a time from there", run.steps == 41 && run.basebands[0] == 10 && run.radios[0] == 15);
 }
 
 static void testPowerRestart(void)
@@ -2515,6 +2570,8 @@ int main(void)
    testPowerWaitsForReadings();
    testPowerBlindDetector();
    testPowerJumpOverSteps();
+   testPowerJumpThreshold();
+   testPowerReset();
    testPowerRestart();
    testPowerJump();
    testNoise();
