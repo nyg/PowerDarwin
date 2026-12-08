@@ -260,7 +260,7 @@ A test build of the same driver, which can hold a step and its fallback, held ea
 | 54 Mbit/s over 11 Mbit/s, CCK | 809 | 0 | 782 | 27 |
 | 12 Mbit/s over 11 Mbit/s, CCK | 810 | 793 | 17 | 0 |
 
-The checks below ran with a version of the driver that differed from the repo's only in its rate control, which stepped down after 3 frames that needed more than one try ([The rate](#the-rate)). It and `wifi` as it is in the repo were put on the installed partition in place of the image's, and these ran with them:
+The checks below ran with an earlier version of the driver, which sent in CCK only, gave every try of a frame the same rate and stepped down after 3 frames that needed more than one try ([The rate](#the-rate)). It and `wifi` as it is in the repo were put on the installed partition in place of the image's, and these ran with them:
 
 | Check | Result |
 |---|---|
