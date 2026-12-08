@@ -157,6 +157,8 @@ public:
    SInt32 fStepCCK, fStepOFDM;
    UInt32 fStepCCKAt, fStepOFDMAt;
    SInt32 fHighestCCK, fHighestOFDM;
+   SInt32 fPeakCCK[kPowerSteps], fPeakOFDM[kPowerSteps];
+   UInt32 fStrongestAllowed;
    UInt32 fOFDMFrames, fOFDMSent, fUnmeasuredCCK, fUnmeasuredOFDM, fOFDMSamples, fFragments;
    bool fRunning, fKeep, fEnabled, fWirelessOn, fTransmitWanted, fTransmitReady, fTransmitBarred, fSwitchOff;
    UInt32 fStartChannel, fChannel, fScanChannel, fNameLength, fBeacons, fNetworks, fMalformed, fOtherFrames, fReceived, fReceiveErrors, fErrorsBefore, fReportsBefore;

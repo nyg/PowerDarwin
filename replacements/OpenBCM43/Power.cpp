@@ -79,6 +79,8 @@ void OpenBCM43::checkPower(void)
       fStepSamplesCCK++;
       if (fLastPower > fHighestCCK)
          fHighestCCK = fLastPower;
+      if (fLastPower > fPeakCCK[fPowerStep])
+         fPeakCCK[fPowerStep] = fLastPower;
       setProperty("Transmit Power Estimate", (UInt64)(UInt32)fLastPower, 32);
    }
    if (takePower(kSharedTSSIOFDM, &fOFDMPower, &fOFDMTSSI, &fOFDMSamples)) {
@@ -86,6 +88,8 @@ void OpenBCM43::checkPower(void)
       fStepSamplesOFDM++;
       if (fOFDMPower > fHighestOFDM)
          fHighestOFDM = fOFDMPower;
+      if (fOFDMPower > fPeakOFDM[fPowerStep])
+         fPeakOFDM[fPowerStep] = fOFDMPower;
       setProperty("OFDM Power Estimate", (UInt64)(UInt32)fOFDMPower, 32);
    }
 }
@@ -141,6 +145,9 @@ void OpenBCM43::resetPower(void)
    fStepSamplesCCK = fStepSamplesOFDM = 0;
    fStepCCK = fStepOFDM = kPowerUnknown;
    fHighestCCK = fHighestOFDM = kPowerUnknown;
+   for (UInt32 i = 0; i < kPowerSteps; i++)
+      fPeakCCK[i] = fPeakOFDM[i] = kPowerUnknown;
+   fStrongestAllowed = 0;
 }
 
 void OpenBCM43::holdPower(const char *why)
@@ -154,38 +161,39 @@ void OpenBCM43::holdPower(const char *why)
 void OpenBCM43::adjustPower(void)
 {
    bool cck = fStepSamplesCCK > 0, ofdm = fStepSamplesOFDM > 0;
-   SInt32 highest = kPowerUnknown, target = fPowerLimit - kPowerMargin;
+   SInt32 target = fPowerLimit - kPowerMargin;
    SInt32 idle = fPowerTable[fSPROM.idleTSSI > 63 ? 63 : fSPROM.idleTSSI];
    SInt32 blind = (SInt32)kStrongestStep - (fPowerLimit - idle) / kQuarterDBPerStep;
    UInt32 step = fPowerStep, baseband, radio;
+   SInt32 peakCCK = fPeakCCK[step], peakOFDM = fPeakOFDM[step];
+   SInt32 highest = peakCCK > peakOFDM ? peakCCK : peakOFDM;
 
-   if (!fTransmitReady || fPowerHeld || fStepSamplesCCK + fStepSamplesOFDM < kStepSamples)
+   if (!fTransmitReady || fPowerHeld || fStepSamplesCCK + fStepSamplesOFDM < (highest > target ? 1 : kStepSamples))
       return;
    if ((cck && fStepCCK != kPowerUnknown && fLastPower > fStepCCK + kJumpMargin + riseSince(fStepCCKAt, step)) ||
          (ofdm && fStepOFDM != kPowerUnknown && fOFDMPower > fStepOFDM + kJumpMargin + riseSince(fStepOFDMAt, step))) {
       holdPower("an estimate rose more than 2.5 dB beyond 0.5 dB a step");
       return;
    }
-   if (cck) {
-      fStepCCK = fLastPower;
+   if (peakCCK != kPowerUnknown) {
+      fStepCCK = peakCCK;
       fStepCCKAt = step;
-      highest = fLastPower;
    }
-   if (ofdm) {
-      fStepOFDM = fOFDMPower;
+   if (peakOFDM != kPowerUnknown) {
+      fStepOFDM = peakOFDM;
       fStepOFDMAt = step;
-      if (fOFDMPower > highest)
-         highest = fOFDMPower;
    }
    fStepSamplesCCK = fStepSamplesOFDM = 0;
    SInt32 cckBound = fStepCCK + riseSince(fStepCCKAt, step), ofdmBound = fStepOFDM + riseSince(fStepOFDMAt, step);
-   if (!cck && (fStepCCK == kPowerUnknown || ofdmBound + kModulationGap < cckBound))
+   if (peakCCK == kPowerUnknown && (fStepCCK == kPowerUnknown || ofdmBound + kModulationGap < cckBound))
       cckBound = ofdmBound + kModulationGap;
-   if (!ofdm && (fStepOFDM == kPowerUnknown || cckBound + kModulationGap < ofdmBound))
+   if (peakOFDM == kPowerUnknown && (fStepOFDM == kPowerUnknown || cckBound + kModulationGap < ofdmBound))
       ofdmBound = cckBound + kModulationGap;
-   if (highest > target && step < kStrongestStep)
+   if (highest > target && step < kStrongestStep) {
       step++;
-   else if (cckBound < target - kPowerHysteresis && ofdmBound < target - kPowerHysteresis && step > 0) {
+      if (step > fStrongestAllowed)
+         fStrongestAllowed = step;
+   } else if (cckBound < target - kPowerHysteresis && ofdmBound < target - kPowerHysteresis && step > fStrongestAllowed) {
       if ((SInt32)step <= blind && highest <= idle) {
          holdPower("the power detector still reads its idle level where the limit could be reached");
          return;

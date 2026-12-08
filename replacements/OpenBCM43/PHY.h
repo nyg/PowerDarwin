@@ -75,7 +75,8 @@ enum {
 
 enum {
    kStrongestBaseband = 11,
-   kStrongestRadio = 15
+   kStrongestRadio = 15,
+   kPowerSteps = 4 * kStrongestRadio + kStrongestBaseband + 1
 };
 
 enum {

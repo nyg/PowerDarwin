@@ -2581,6 +2581,121 @@ static void testNoise(void)
    expect("random frames change nothing", driver.fStation == kStationJoined && driver.fPairwiseInstalled && driver.stubInterface.packets == 0);
 }
 
+static void topOfTable(OpenBCM43 &driver)
+{
+   static const SInt32 sTop[5] = { 41, 39, 36, 34, 31 };
+
+   for (int i = 0; i < 5; i++)
+      driver.fPowerTable[47 + i] = sTop[i];
+}
+
+static SInt32 indexOf(OpenBCM43 &driver, SInt32 power)
+{
+   for (SInt32 i = 63; i >= 0; i--)
+      if (driver.fPowerTable[i] == power)
+         return i;
+   return 63;
+}
+
+static void readingOf(OpenBCM43 &driver, bool ofdm, SInt32 power)
+{
+   UInt8 tssi = (UInt8)(indexOf(driver, power) + 2);
+
+   if (ofdm)
+      tssi = (UInt8)((tssi - 32) & 0x3F);
+   samples(driver, ofdm ? kSharedTSSIOFDM : kSharedTSSICCK, tssi, tssi, tssi, tssi);
+   driver.checkPower();
+}
+
+static void round(OpenBCM43 &driver, SInt32 cck, SInt32 ofdm)
+{
+   readingOf(driver, false, cck);
+   readingOf(driver, true, ofdm);
+   readingOf(driver, false, cck);
+   readingOf(driver, true, ofdm);
+   driver.adjustPower();
+}
+
+static void atStep(OpenBCM43 &driver, UInt32 step)
+{
+   attachSteps(driver);
+   topOfTable(driver);
+   driver.fPowerStep = step;
+}
+
+static void testPowerDipDoesNotClimb(void)
+{
+   // Given
+   OpenBCM43 driver;
+   atStep(driver, 42);
+   round(driver, 34, 36);
+   // When
+   for (int i = 0; i < 5; i++)
+      round(driver, 31, 31);
+   // Then
+   expect("readings that dip at a step where 8 dBm was read do not take the power a step stronger", driver.fPowerStep == 42 && driver.attenuations == 0);
+   // Given
+   OpenBCM43 once;
+   atStep(once, 42);
+   round(once, 30, 32);
+   // When
+   for (int i = 0; i < 10; i++)
+      round(once, 30, 30);
+   // Then
+   expect("one reading of 8 dBm at a step is enough", once.fPowerStep == 42 && once.attenuations == 0);
+}
+
+static void testPowerStepsBackAtOnce(void)
+{
+   // Given
+   OpenBCM43 driver;
+   atStep(driver, 42);
+   round(driver, 31, 31);
+   UInt32 attenuations = driver.attenuations;
+   // When
+   readingOf(driver, false, 39);
+   driver.adjustPower();
+   // Then
+   expect("the readings under 8 dBm took it a step stronger", attenuations == 1);
+   expect("one reading above the target takes it back without waiting for 4", driver.fPowerStep == 42 && driver.attenuations == 2);
+}
+
+static void testPowerAboveTargetBansStep(void)
+{
+   // Given
+   OpenBCM43 driver;
+   atStep(driver, 43);
+   round(driver, 31, 31);
+   round(driver, 34, 36);
+   round(driver, 36, 36);
+   bool climbed = driver.fPowerStep == 42;
+   // When
+   readingOf(driver, false, 39);
+   driver.adjustPower();
+   UInt32 attenuations = driver.attenuations;
+   for (int i = 0; i < 10; i++)
+      round(driver, i % 2 ? 31 : 28, 31);
+   // Then
+   expect("43 at 31 lets it reach 42, where 34 and 36 keep it", climbed);
+   expect("after 39 at 42 the loop stays at 43 whatever 43 reads", driver.fPowerStep == 43 && driver.fStrongestAllowed == 43 && driver.attenuations == attenuations);
+}
+
+static void testPowerMemoryClearedAtBringUp(void)
+{
+   // Given
+   OpenBCM43 driver;
+   atStep(driver, 43);
+   round(driver, 31, 31);
+   round(driver, 36, 39);
+   for (int i = 47; i < 52; i++)
+      driver.fPowerTable[i] = 100 - i * 2;
+   // When
+   driver.resetPower();
+   PowerRun run = climb(driver, sloped, 120);
+   // Then
+   expect("a bring-up forgets the estimates of each step and the strongest step allowed", driver.fStrongestAllowed == 0 && driver.fPowerStep == 30 && run.steps == 41);
+}
+
 int main(void)
 {
    gTrue.kind = gFalse.kind = OSBoolean::kKind;
@@ -2646,6 +2761,10 @@ int main(void)
    testPowerClimbAfterJoin();
    testPowerUnreadModulationAboveLimit();
    testPowerJump();
+   testPowerDipDoesNotClimb();
+   testPowerStepsBackAtOnce();
+   testPowerAboveTargetBansStep();
+   testPowerMemoryClearedAtBringUp();
    testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;

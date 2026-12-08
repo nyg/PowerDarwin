@@ -180,6 +180,9 @@ private:
    UInt32 fStepOFDMAt;
    SInt32 fHighestCCK;
    SInt32 fHighestOFDM;
+   SInt32 fPeakCCK[kPowerSteps];
+   SInt32 fPeakOFDM[kPowerSteps];
+   UInt32 fStrongestAllowed;
    UInt32 fStation;
    UInt32 fTries;
    UInt32 fMessages;
