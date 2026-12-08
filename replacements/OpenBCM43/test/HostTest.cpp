@@ -1498,6 +1498,10 @@ static const UInt32 sWeakSignal[kRateSteps][4] = { { 950, 950, 940, 930 }, { 900
 static const UInt32 sGoodLink[kRateSteps][4] = { { 970, 960, 950, 950 }, { 970, 960, 950, 950 }, { 960, 950, 940, 930 }, { 950, 940, 930, 920 } };
 static const UInt32 sInterference[kRateSteps][4] = { { 20, 20, 20, 20 }, { 30, 30, 30, 30 }, { 60, 60, 60, 60 }, { 120, 120, 120, 120 } };
 static const UInt32 sSlowOnly[kRateSteps][4] = { { 930, 930, 930, 930 }, { 850, 850, 850, 850 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
+static const UInt32 sDark[kRateSteps][4] = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
+static const UInt32 sLargeFrames[kRateSteps][4] = { { 67, 67, 67, 67 }, { 73, 73, 73, 73 }, { 280, 280, 280, 280 }, { 560, 560, 560, 560 } };
+static const UInt32 sSlowestOnly[kRateSteps][4] = { { 200, 200, 200, 200 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
+static const UInt32 sEdgeOfRange[kRateSteps][4] = { { 100, 100, 100, 100 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
 static const UInt32 sNearEdge[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 350, 350, 350, 350 } };
 static const UInt32 sFairSignal[kRateSteps][4] = { { 950, 950, 950, 950 }, { 950, 950, 950, 950 }, { 900, 900, 900, 900 }, { 250, 250, 250, 250 } };
 
@@ -1566,6 +1570,12 @@ static void joinAfresh(OpenBCM43 &driver, AccessPoint &ap)
 {
    attach(driver);
    reach(driver, ap, kStationJoined, true);
+}
+
+static void age(OpenBCM43 &driver, UInt32 frames)
+{
+   for (UInt32 i = 0; i < frames; i++)
+      driver.chooseRateStep();
 }
 
 static void testRateStart(void)
@@ -1692,6 +1702,105 @@ static void testRateWalksDown(void)
    expect("and settles at 2 Mbit/s", driver.fRateStep == 1 && rest.frames[1] >= 4600 && rest.delivered >= 4650);
 }
 
+static void testRateClimbsAfterBlackout(void)
+{
+   // Given
+   OpenBCM43 driver, held;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   joinAfresh(held, ap);
+   UInt32 seed = 43, heldSeed = 47;
+   sendOver(driver, sDark, 300, &seed);
+   // Then
+   expect("300 frames that get nothing through take it down to 1 Mbit/s", driver.fRateStep == 0);
+   // When
+   RateRun first = sendOver(driver, sLargeFrames, 150, &seed);
+   // Then
+   expect("on the measured link with large frames only, 11 Mbit/s is in use again within 150 frames", driver.fRateStep == 3);
+   // When
+   RateRun rest = sendOver(driver, sLargeFrames, 4850, &seed);
+   RateRun fixed = sendOver(held, sLargeFrames, 5000, &heldSeed, false);
+   // Then
+   expect("and it loses at most 100 packets more than a driver held at 11 Mbit/s", 5000 - first.delivered - rest.delivered <= 5000 - fixed.delivered + 100);
+}
+
+static void testRateBlackoutThenWeakSignal(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 53;
+   sendOver(driver, sDark, 300, &seed);
+   // When
+   RateRun run = sendOver(driver, sWeakSignal, 5000, &seed);
+   // Then
+   expect("after the same blackout, where only slow rates get through, it settles at 2 Mbit/s", driver.fRateStep == 1);
+   expect("and loses at most 1 % of 5,000 packets", run.delivered >= 4950);
+}
+
+static void testRateProbesCostLittle(void)
+{
+   // Given
+   OpenBCM43 slowest, edge;
+   AccessPoint ap;
+   joinAfresh(slowest, ap);
+   joinAfresh(edge, ap);
+   UInt32 seed = 59, edgeSeed = 61;
+   sendOver(slowest, sDark, 300, &seed);
+   sendOver(edge, sDark, 300, &edgeSeed);
+   // When
+   RateRun run = sendOver(slowest, sSlowestOnly, 5000, &seed);
+   RateRun edgeRun = sendOver(edge, sEdgeOfRange, 5000, &edgeSeed);
+   // Then
+   expect("where only 1 Mbit/s gets through, at a fifth of its tries, it loses at most 1,200 of 5,000 packets, about 1,050 at 1 Mbit/s alone", slowest.fRateStep == 0 && 5000 - run.delivered <= 1200);
+   expect("at a tenth of its tries, where it measures the faster steps on one frame in eight, at most 2,850, about 2,400 at 1 Mbit/s alone", edge.fRateStep == 0 && 5000 - edgeRun.delivered <= 2850);
+}
+
+static UInt32 countProbes(OpenBCM43 &driver, UInt32 frames, UInt32 *target)
+{
+   UInt32 probes = 0;
+   for (UInt32 i = 0; i < frames; i++) {
+      UInt32 step = driver.chooseRateStep();
+      if (step != driver.fRateStep) {
+         probes++;
+         *target = step;
+      }
+   }
+   return probes;
+}
+
+static void testRateProbesFasterSteps(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   age(driver, 200);
+   driver.fRateStep = 0;
+   driver.fRateChance[0] = 100;
+   driver.fRateChance[1] = driver.fRateChance[2] = 0;
+   driver.fRateMeasured[0] = driver.fRateClock;
+   driver.fRateMeasured[1] = driver.fRateClock - 10;
+   driver.fRateMeasured[2] = driver.fRateClock - 50;
+   driver.fRateMeasured[3] = driver.fRateClock - 30;
+   UInt32 target = kRateNone;
+   // When
+   UInt32 poor = countProbes(driver, 64, &target);
+   // Then
+   expect("while the step in use gets under an eighth of its tries through, a faster step is measured on one frame in eight", poor == 8);
+   expect("the one measured longest ago", target == 2);
+   // When
+   driver.fRateChance[0] = 200;
+   UInt32 fair = countProbes(driver, 64, &target);
+   // Then
+   expect("above an eighth, on one frame in 16", fair == 4);
+   // When
+   driver.learnRate(3, false, 16);
+   // Then
+   expect("and a window at a faster step that does not win makes it half as often", driver.fRateStep == 0 && driver.fRateProbeEvery == 32);
+}
+
 static void testRateUnderInterference(void)
 {
    // Given
@@ -1712,12 +1821,6 @@ static void testRateUnderInterference(void)
    // Then
    expect("once the interference ends, it keeps 11 Mbit/s and loses almost no packet", driver.fRateStep == 3 && run.delivered >= 3960);
    expect("and spends almost no frame on 5.5 Mbit/s, which cannot beat 11 Mbit/s there", run.frames[2] <= 40);
-}
-
-static void age(OpenBCM43 &driver, UInt32 frames)
-{
-   for (UInt32 i = 0; i < frames; i++)
-      driver.chooseRateStep();
 }
 
 static void testRateStepsDown(void)
@@ -1867,6 +1970,10 @@ int main(void)
    testRateMeasuresTheSlowerStep();
    testRateLeavesInterference();
    testRateWalksDown();
+   testRateClimbsAfterBlackout();
+   testRateBlackoutThenWeakSignal();
+   testRateProbesCostLittle();
+   testRateProbesFasterSteps();
    testRateUnderInterference();
    testRateStepsDown();
    testRateFarSteps();

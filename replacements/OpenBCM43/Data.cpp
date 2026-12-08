@@ -16,6 +16,7 @@ enum {
    kRefreshEvery = 4,
    kProbeFirst = 16,
    kProbeLast = 128,
+   kProbePoor = 8,
    kChanceUnit = 1024,
    kChanceUnknown = 0xFFFFFFFF
 };
@@ -50,10 +51,16 @@ UInt32 OpenBCM43::chooseRateStep(void)
    if (fRateStep > 0 && rateStale(fRateStep - 1) && !(fRateClock % kRefreshEvery) &&
          rateThroughput(fRateChance, fRateStep) < sRateSteps[fRateStep - 1] * kChanceUnit)
       return fRateStep - 1;
-   if (fRateStep + 1 >= kRateSteps || ++fRateFrames < fRateProbeEvery)
+   UInt32 every = fRateChance[fRateStep] < kChanceUnit / 8 ? (UInt32)kProbePoor : fRateProbeEvery;
+   if (fRateStep + 1 >= kRateSteps || ++fRateFrames < every)
       return fRateStep;
    fRateFrames = 0;
-   return fRateStep + 1;
+   UInt32 probe = fRateStep + 1;
+   for (UInt32 i = probe + 1; i < kRateSteps; i++) {
+      if (fRateClock - fRateMeasured[i] > fRateClock - fRateMeasured[probe])
+         probe = i;
+   }
+   return probe;
 }
 
 void OpenBCM43::learnRate(UInt32 step, bool acked, UInt32 tries)
@@ -83,7 +90,7 @@ void OpenBCM43::learnRate(UInt32 step, bool acked, UInt32 tries)
       fRateStep = best;
       fRateFrames = 0;
       fRateProbeEvery = kProbeFirst;
-   } else if (step == fRateStep + 1 && fRateProbeEvery < kProbeLast) {
+   } else if (step > fRateStep && fRateProbeEvery < kProbeLast) {
       fRateProbeEvery *= 2;
    }
 }
