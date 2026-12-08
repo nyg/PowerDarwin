@@ -131,6 +131,7 @@ public:
    OpenBCM43(void) { memset((void *)this, 0, sizeof(*this)); }
 
    UInt8 sent[16][2400];
+   UInt8 lastRate, lastStep;
    UInt32 sentBytes[16], sentCount, linkActive, linkChanges, powerUps, tearDowns, channelSwitches, published;
    bool powerFails, transmitFails, suspendFails, firmwareLoaded;
    UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue;
@@ -165,15 +166,17 @@ public:
    CryptoAES fPairwise, fGroup[4];
    UInt8 fGroupBytes[4][16], fPendingGTK[16], fPendingGTKIndex;
    bool fGroupValid[4];
-   UInt32 fRateStep, fRateGood, fRateBad, fTransmitNext;
+   UInt32 fRateStep, fRateChance[kRateSteps], fRateTries[kRateSteps], fRateAcks[kRateSteps], fRateFrames, fRateProbeEvery, fTransmitNext;
    bool fTransmitBusy[kTransmitFrames];
    UInt8 fKeyFrame[kEAPOLHeaderBytes + kEAPOLKeyBytes + kMaxKeyData];
    UInt8 fFrame[kTransmitMaxBody];
 
    bool mayTransmit(void) { return fWirelessOn && fTransmitReady && fChannel == fTarget.channel; }
-   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8) {
+   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone) {
       if (!mayTransmit())
          return false;
+      lastRate = rate;
+      lastStep = step;
       memcpy(sent[sentCount % 16], frame, bytes);
       sentBytes[sentCount % 16] = bytes;
       sentCount++;

@@ -102,7 +102,7 @@ public:
    IOInterruptEventSource source;
    IONetworkStats stats;
    IOGatedOutputQueue queue;
-   UInt32 handled, left, tornDown, lastCookie;
+   UInt32 handled, left, tornDown, lastCookie, learned, learnedStep;
    char why[64];
 
    IOPCIDevice *fPCI;
@@ -116,6 +116,7 @@ public:
    UInt32 fReceiveSlot, fReceived, fReceiveErrors, fInterrupts, fStrayInterrupts, fTransmitErrors;
    UInt32 fTransmitNext, fTransmitQueued, fTransmitReports, fTransmitAcked, fTransmitTries, fTransmitRefused, fTransmitStrange;
    bool fTransmitBusy[kTransmitFrames], fTransmitUnicast[kTransmitFrames];
+   UInt8 fTransmitStep[kTransmitFrames];
    bool fWirelessOn, fTransmitReady, fTransmitBarred, fSwitchOff, fOutputStalled, fPowerTableValid;
    UInt32 fStation, fChannel, fOFDMFrames, fUnmeasuredCCK, fUnmeasuredOFDM, fPowerSamples, fOFDMSamples;
    SInt32 fPowerLimit, fLastPower, fLastTSSI, fOFDMPower, fOFDMTSSI, fPowerTable[64];
@@ -183,7 +184,7 @@ public:
    void writeMemory16(UInt32, UInt32 offset, UInt16 value) { chip.shared[offset / 2] = value; }
    bool selectCore(UInt32) { return true; }
    void setProperty(const char *, UInt64, int) {}
-   void learnRate(bool, UInt32) {}
+   void learnRate(UInt32 step, bool, UInt32) { learned++; learnedStep = step; }
    void flushInput(void) {}
    static SInt32 signalOf(const UInt8 *) { return -50; }
    void handleFrame(const UInt8 *, UInt32, SInt32) { handled++; }
@@ -223,7 +224,7 @@ public:
    bool startTransmit(void);
    void writeTransmitDescriptor(UInt32 slot, UInt32 address, UInt32 bytes, UInt32 flags);
    bool mayTransmit(void);
-   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate);
+   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone);
    void drainTransmitStatus(void);
    void write16(UInt32, UInt16) {}
    void barTransmission(void);

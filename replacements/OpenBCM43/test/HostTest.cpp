@@ -1493,22 +1493,159 @@ static void testPower(void)
    expect("a strong answer ends the association for good", joined.fStation == kStationIdle && !joined.fHasPMK && !joined.stubTimer.armed && joined.suspends == suspends + 1);
 }
 
-static void testRates(void)
+static const UInt32 sTimeOnAir[kRateSteps][4] = { { 670, 220, 75, 67 }, { 740, 200, 175, 73 }, { 830, 610, 440, 280 }, { 880, 750, 565, 560 } };
+static const UInt32 sWeakSignal[kRateSteps][4] = { { 950, 950, 940, 930 }, { 900, 880, 860, 850 }, { 100, 60, 30, 20 }, { 0, 0, 0, 0 } };
+static const UInt32 sGoodLink[kRateSteps][4] = { { 970, 960, 950, 950 }, { 970, 960, 950, 950 }, { 960, 950, 940, 930 }, { 950, 940, 930, 920 } };
+
+struct RateRun {
+   UInt32 frames[kRateSteps], delivered;
+};
+
+static UInt32 sizeClass(UInt32 bytes)
+{
+   return bytes <= 200 ? 0 : bytes <= 700 ? 1 : bytes <= 1300 ? 2 : 3;
+}
+
+static UInt32 nextChance(UInt32 *seed)
+{
+   *seed = *seed * 1103515245 + 12345;
+   return (*seed >> 16) % 1000;
+}
+
+static RateRun sendOver(OpenBCM43 &driver, const UInt32 (*chance)[4], UInt32 packets, UInt32 *seed)
+{
+   static const UInt32 sLengths[4] = { 1500, 80, 1500, 628 };
+   RateRun run;
+   mbuf_stub packet;
+
+   memset(&run, 0, sizeof(run));
+   memset(&packet, 0, sizeof(packet));
+   memcpy(packet.bytes, sAP, 6);
+   memcpy(packet.bytes + 6, sSelf, 6);
+   packet.bytes[12] = 0x08;
+   for (UInt32 i = 0; i < packets; i++) {
+      packet.length = 14 + sLengths[i % 4];
+      if (driver.outputPacket(&packet, 0) != kIOReturnOutputSuccess)
+         continue;
+      UInt32 step = driver.lastStep, size = sizeClass(driver.sentBytes[(driver.sentCount - 1) % 16]), tries = 0;
+      bool acked = false;
+      while (!acked && tries < 7) {
+         tries++;
+         acked = nextChance(seed) < chance[step][size];
+      }
+      run.frames[step]++;
+      run.delivered += acked;
+      driver.learnRate(step, acked, tries);
+   }
+   return run;
+}
+
+static void joinAfresh(OpenBCM43 &driver, AccessPoint &ap)
+{
+   attach(driver);
+   reach(driver, ap, kStationJoined, true);
+}
+
+static void testRateStart(void)
 {
    // Given
    OpenBCM43 driver;
-   attach(driver);
-   driver.resetRates();
+   AccessPoint ap;
    // When
-   for (int i = 0; i < 13; i++)
-      driver.learnRate(true, 1);
+   joinAfresh(driver, ap);
    // Then
-   expect("the rate goes up", driver.fRateStep == 2);
+   expect("a join starts at 11 Mbit/s", driver.fRateStep == 3);
+}
+
+static void testRateTimeOnAir(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 7;
    // When
-   for (int i = 0; i < 3; i++)
-      driver.learnRate(false, 7);
+   RateRun run = sendOver(driver, sTimeOnAir, 4000, &seed);
    // Then
-   expect("the rate goes down", driver.fRateStep == 1);
+   expect("where loss grows with time on air, it settles at 11 Mbit/s", driver.fRateStep == 3);
+   expect("and sends almost every frame at it", run.frames[3] >= 3800);
+   expect("and loses almost no packet", run.delivered >= 3960);
+}
+
+static void testRateWeakSignal(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 11;
+   // When
+   RateRun run = sendOver(driver, sWeakSignal, 4000, &seed);
+   // Then
+   expect("where only slow rates get through, it settles at 2 Mbit/s", driver.fRateStep == 1);
+   expect("and sends at most one frame in eight at 5.5 or 11 Mbit/s", run.frames[2] + run.frames[3] <= 500);
+   expect("and loses almost no packet", run.delivered >= 3900);
+}
+
+static void testRateFollowsTheChannel(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 13;
+   sendOver(driver, sTimeOnAir, 2000, &seed);
+   // When
+   sendOver(driver, sWeakSignal, 2000, &seed);
+   // Then
+   expect("it moves down when the signal weakens", driver.fRateStep == 1);
+   // When
+   sendOver(driver, sTimeOnAir, 3000, &seed);
+   // Then
+   expect("and up again when it comes back", driver.fRateStep == 3);
+}
+
+static void testRateClimbsBack(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 19;
+   sendOver(driver, sWeakSignal, 8000, &seed);
+   // When
+   RateRun run = sendOver(driver, sGoodLink, 3000, &seed);
+   // Then
+   expect("after a weak spell, a good link brings it back to 11 Mbit/s", driver.fRateStep == 3);
+   expect("trying faster steps costs almost no packet", run.delivered >= 2990);
+}
+
+static void testRateLearnsPerStep(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinAfresh(driver, ap);
+   UInt32 seed = 17;
+   sendOver(driver, sTimeOnAir, 1000, &seed);
+   UInt32 chances[kRateSteps];
+   memcpy(chances, driver.fRateChance, sizeof(chances));
+   // When
+   for (int i = 0; i < 40; i++)
+      driver.learnRate(kRateNone, false, 7);
+   // Then
+   expect("frames sent at the management rate teach nothing", driver.fRateStep == 3 && !memcmp(chances, driver.fRateChance, sizeof(chances)));
+   // When
+   for (int i = 0; i < 40; i++)
+      driver.learnRate(0, false, 7);
+   // Then
+   expect("failures at 1 Mbit/s do not move 11 Mbit/s", driver.fRateStep == 3 && driver.fRateChance[3] == chances[3] && driver.fRateChance[0] == 0);
+   // When
+   UInt8 eapol[16];
+   memset(eapol, 0, sizeof(eapol));
+   driver.sendEAPOL(eapol, sizeof(eapol), true);
+   // Then
+   expect("key frames go at the management rate, outside the rate control", driver.lastRate == kRateManagement && driver.lastStep == kRateNone);
 }
 
 static void testNoise(void)
@@ -1567,7 +1704,12 @@ int main(void)
    testBadBeacons();
    testSignal();
    testPower();
-   testRates();
+   testRateStart();
+   testRateTimeOnAir();
+   testRateWeakSignal();
+   testRateFollowsTheChannel();
+   testRateClimbsBack();
+   testRateLearnsPerStep();
    testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;

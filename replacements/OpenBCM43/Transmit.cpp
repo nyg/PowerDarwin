@@ -98,7 +98,7 @@ bool OpenBCM43::mayTransmit(void)
    return fWirelessOn && fTransmitReady && fChannel >= 1 && fChannel <= kLastPassiveChannel && fChannel == fTarget.channel;
 }
 
-bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate)
+bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step)
 {
    UInt32 index = fTransmitNext;
 
@@ -131,6 +131,7 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate)
    OSSynchronizeIO();
    fTransmitBusy[index] = true;
    fTransmitUnicast[index] = unicast;
+   fTransmitStep[index] = step;
    fTransmitNext = (index + 1) % kTransmitFrames;
    fTransmitQueued++;
    write32(kTransmitIndex, fTransmitNext * 2 * kDMADescriptorBytes);
@@ -164,7 +165,7 @@ void OpenBCM43::drainTransmitStatus(void)
          fNetworkStats->collisions += ((status >> 12) & 0xF) - 1;
       fTransmitTries += (status >> 12) & 0xF;
       if (fStation == kStationJoined)
-         learnRate((status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
+         learnRate(fTransmitStep[index], (status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
       countSent();
       if (fSwitchOff)
          return;

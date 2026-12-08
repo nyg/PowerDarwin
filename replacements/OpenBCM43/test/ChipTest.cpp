@@ -262,6 +262,39 @@ static void testStrangeReports(void)
    expect("reports of unknown frames leave the ring full", driver.fTransmitStrange == 100 && driver.fTransmitQueued == kTransmitFrames);
 }
 
+static void reportSlot(OpenBCM43 &driver, UInt32 index)
+{
+   driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16);
+   driver.chip.statuses++;
+   driver.chip.reason |= kInterruptTransmitted;
+   driver.handleInterrupt();
+}
+
+static void testReportsTeachTheirStep(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   UInt8 frame[64];
+   memset(frame, 0, sizeof(frame));
+   UInt32 first = driver.fTransmitNext;
+   driver.sendFrame(frame, sizeof(frame), 22, 3);
+   driver.sendFrame(frame, sizeof(frame), 2, 0);
+   driver.sendFrame(frame, sizeof(frame), 2);
+   // When
+   reportSlot(driver, first + 1);
+   // Then
+   expect("a report teaches the step its frame was sent at", driver.learned == 1 && driver.learnedStep == 0);
+   // When
+   reportSlot(driver, first);
+   // Then
+   expect("whatever was sent after it", driver.learned == 2 && driver.learnedStep == 3);
+   // When
+   reportSlot(driver, first + 2);
+   // Then
+   expect("a frame sent outside the rate control is reported as such", driver.learned == 3 && driver.learnedStep == kRateNone);
+}
+
 int main(void)
 {
    testReceiveRing();
@@ -274,6 +307,7 @@ int main(void)
    testBarWhileReceiving();
    testUnmeasuredReports();
    testStrangeReports();
+   testReportsTeachTheirStep();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;
 }

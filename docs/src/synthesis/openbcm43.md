@@ -4,6 +4,7 @@
 
 - Which Wi-Fi chip an iMac G5 (`PowerMac12,1`) has, what Leopard runs on it, and why none of that can be on the image.
 - How OpenBCM43, the project's own driver, reaches the chip, loads an open firmware into it, and stays within its limits when it transmits.
+- How it chooses the rate it sends at, from what it measures.
 - How it joins a WPA2 network by itself: the scan, the association, the four-way handshake and the encryption of each frame.
 - What the `wifi` command does, how a network is joined at boot, and where the keys are kept.
 - How the driver and the firmware are built, where each piece of knowledge came from and under which licence, what the tests in QEMU and on the iMac showed, and what no test has covered.
@@ -85,7 +86,22 @@ The microcode answers any frame that is sent to the address in the chip's filter
 
 The power the driver reports is the value the SPROM's table gives for the detector's reading. It is an estimate. At this attenuation the detector mostly reads its idle level, so the estimate does not say how far below the limit the power is, only that the reading is no higher. No instrument measured it.
 
-The driver sends at 1, 2, 5.5 and 11 Mbit/s, with CCK, and steps up after 12 frames acknowledged at their first try, and down after 3 that were not. It never sends a frame of its own in OFDM.
+## The rate
+
+The driver sends at 1, 2, 5.5 and 11 Mbit/s, with CCK. It never sends a frame of its own in OFDM.
+
+It chooses among the four steps by what it measures. For each step it counts the tries of the frames it sent at that step and those the access point acknowledged, and over each window of 16 tries it takes the share that got through. It sends at the step whose rate times that share is highest. A step not yet measured counts as getting half its tries through, so a join starts at 11 Mbit/s. Each report from the chip counts for the step its frame was sent at, not for the one in use when the report comes in, since up to 32 frames are on their way. Key and management frames go at 1 Mbit/s and count for no step. One frame in 16 goes at the next faster step, to measure it; each time that step's window does not beat the one in use, it is tried half as often, down to one frame in 128, and again one in 16 when the step changes.
+
+A rule that steps down when tries are lost assumes that a slower rate gets through better. That holds when the access point hears the station weakly. It does not hold when a try is lost because something else is on the air during it: a frame of 1,500 bytes takes 12.6 ms at 1 Mbit/s and 1.3 ms at 11 Mbit/s, so a slower rate leaves more time for that. On the iMac, with one access point on channel 5 at about -52 dBm, a test build of the driver held each step in turn while it sent pings of four sizes to the access point, 200 of each at 50 ms:
+
+| Step | Tries acknowledged, frames up to 200 bytes | Tries acknowledged, frames over 1,300 bytes | Pings of 56, 600, 1,200 and 1,472 bytes lost |
+|---|---|---|---|
+| 1 Mbit/s | 67% | 6.7% | 5%, 26%, 60%, 73% |
+| 2 Mbit/s | 74% | 7.3% | 4%, 26%, 31%, 60% |
+| 5.5 Mbit/s | 83% | 28% | 5%, 0%, 7%, 18% |
+| 11 Mbit/s | 88% | 56% | 5%, 0%, 1%, 0% |
+
+There, each faster step got more of its tries through, for frames of every size. A rule that stepped down after 3 frames that needed more than one try, and up after 12 that did not, stayed at 1 Mbit/s and lost most large frames.
 
 ## Joining a network
 
@@ -188,11 +204,11 @@ OpenBCM43 is the project's own code under the MIT licence, with parts that follo
 
 ### The build
 
-OpenBCM43 builds in 14 seconds with the release's `gcc` 4.0, with no warning under `-Werror`. `check-image` found that of the image's 29,606 files only those that `make-test-image` writes, and the documents, came from outside the Roots.
+OpenBCM43 builds in 14 seconds with the release's `gcc` 4.0, with no warning under `-Werror`. The driver tested on the iMac below was built from the same Makefile by the build machine's Xcode `gcc` 4.0, also with no warning. `check-image` found that of the image's 29,606 files only those that `make-test-image` writes, and the documents, came from outside the Roots.
 
 ### Without the chip
 
-`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, which need no header of Apple's. The cryptography's 98 checks are mostly published vectors: AES from FIPS-197, SHA-1 from RFC 3174, HMAC from RFC 2202, key wrap from RFC 3394, PBKDF2 from RFC 6070, the keys and the pseudo-random function from the 802.11 standard, and the twelve CCM vectors of RFC 3610 with an eight-byte MIC. The station's 307 checks run the scan, the four-way handshake and each refusal, the reconnection, the power limits, the data path, the commands and the firmware's files. Another 53 run the interrupts, the receive ring and the stops of transmission against a mock chip, and 29 the order in which the chip is switched off, with engines that stop and that do not. The address and undefined-behaviour sanitisers are on, and any report of theirs fails the run. The 98 and 307 checks ran with no failure.
+`replacements/OpenBCM43/test/run.sh` builds the cryptography, and the station with a mock chip under it, as ordinary programs, which need no header of Apple's. The cryptography's 98 checks are mostly published vectors: AES from FIPS-197, SHA-1 from RFC 3174, HMAC from RFC 2202, key wrap from RFC 3394, PBKDF2 from RFC 6070, the keys and the pseudo-random function from the 802.11 standard, and the twelve CCM vectors of RFC 3610 with an eight-byte MIC. The station's 319 checks run the scan, the four-way handshake and each refusal, the reconnection, the power limits, the data path, the rate, the commands and the firmware's files. The rate is chosen over simulated links: one where the share of tries that get through falls with the time on the air, as measured on the iMac ([The rate](#the-rate)), one where only the slow rates get through, one good at every rate, and changes from one to another. Another 56 run the interrupts, the receive ring, the reports of sent frames and the stops of transmission against a mock chip, and 29 the order in which the chip is switched off, with engines that stop and that do not. The address and undefined-behaviour sanitisers are on, and any report of theirs fails the run. The 98, 319, 56 and 29 checks ran with no failure.
 
 The same checks pass, without the sanitisers, on the build machine, a PowerPC Mac, whose processor is big-endian. They test nothing of the chip.
 
@@ -202,7 +218,20 @@ QEMU has no Broadcom Wi-Fi chip. The image, with an earlier version of the drive
 
 ### On the iMac
 
-The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP. The image held an earlier version of the driver; the driver and `wifi` as they are in the repo were put on the installed partition in its place, and these ran with them:
+The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP.
+
+The driver as it is in the repo was put on the installed partition in place of the image's, and these ran with it, with one access point on channel 5 at about -54 dBm. Leopard's own driver ran in the same place a few minutes later, for comparison:
+
+| Check | Result | Leopard |
+|---|---|---|
+| the rate | 11 Mbit/s from the join to the end, read 9 times in 6 minutes | 54 Mbit/s |
+| pings of 56, 600, 1,200 and 1,472 bytes to the access point, 500 of each at 10 ms | 9%, 0%, 0% and 6% lost | 15%, 4%, 0% and 1% lost |
+| the same, 200 of each at 50 ms | 9%, 3%, 1% and 1% lost | 12%, 5%, 4% and 3% lost |
+| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 3% lost; 1,157 of 2,080 tries acknowledged | |
+| 100 pings of 1,472 bytes from another Mac | 99 answered | 99 answered |
+| 3 MB from the iMac to another Mac over SSH | 15 seconds | 5 seconds |
+
+The checks below ran with a version of the driver that differed from the repo's only in its rate control, which stepped down after 3 frames that needed more than one try ([The rate](#the-rate)). It and `wifi` as it is in the repo were put on the installed partition in place of the image's, and these ran with them:
 
 | Check | Result |
 |---|---|
