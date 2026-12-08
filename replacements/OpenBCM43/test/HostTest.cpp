@@ -2643,6 +2643,61 @@ static void testPowerDipDoesNotClimb(void)
       round(once, 30, 30);
    // Then
    expect("one reading of 8 dBm at a step is enough", once.fPowerStep == 42 && once.attenuations == 0);
+   // Given
+   OpenBCM43 cck;
+   atStep(cck, 42);
+   round(cck, 32, 30);
+   // When
+   for (int i = 0; i < 10; i++)
+      round(cck, 30, 30);
+   // Then
+   expect("one reading of 8 dBm at a step is enough, CCK's too", cck.fPowerStep == 42 && cck.attenuations == 0);
+}
+
+static void roundOf(OpenBCM43 &driver, bool ofdm, SInt32 power)
+{
+   for (int i = 0; i < 4; i++)
+      readingOf(driver, ofdm, power);
+   driver.adjustPower();
+}
+
+static void testPowerOneModulationKeepsOtherPeak(void)
+{
+   for (int ofdm = 0; ofdm < 2; ofdm++) {
+      // Given
+      OpenBCM43 driver;
+      atStep(driver, 42);
+      round(driver, ofdm ? 26 : 34, ofdm ? 34 : 26);
+      // When
+      for (int i = 0; i < 10; i++)
+         roundOf(driver, !ofdm, 26);
+      // Then
+      expect(ofdm ? "rounds of CCK alone at 6.5 dBm do not bring OFDM's bound under its 8.5 dBm at the step"
+            : "rounds of OFDM alone at 6.5 dBm do not bring CCK's bound under its 8.5 dBm at the step",
+         driver.fPowerStep == 42 && driver.attenuations == 0);
+   }
+}
+
+static void testPowerJumpJudgedAtStepReturnedTo(void)
+{
+   for (int ofdm = 0; ofdm < 2; ofdm++) {
+      // Given
+      OpenBCM43 driver;
+      atStep(driver, 43);
+      round(driver, 24, 24);
+      round(driver, 26, 26);
+      readingOf(driver, ofdm, 38);
+      driver.adjustPower();
+      roundOf(driver, !ofdm, 26);
+      bool back = driver.fPowerStep == 42 && driver.fStrongestAllowed == 42 && !driver.fPowerHeld;
+      // When
+      readingOf(driver, ofdm, 38);
+      driver.adjustPower();
+      // Then
+      expect("back at 42 after 9.5 dBm at 41, with only the other modulation read since", back);
+      expect("9.5 dBm there is judged against the 6.5 dBm that 42 read, not the 9.5 dBm of 41, and holds the power",
+         driver.fPowerHeld && driver.fPowerStep == 71);
+   }
 }
 
 static void testPowerStepsBackAtOnce(void)
@@ -2762,6 +2817,8 @@ int main(void)
    testPowerUnreadModulationAboveLimit();
    testPowerJump();
    testPowerDipDoesNotClimb();
+   testPowerOneModulationKeepsOtherPeak();
+   testPowerJumpJudgedAtStepReturnedTo();
    testPowerStepsBackAtOnce();
    testPowerAboveTargetBansStep();
    testPowerMemoryClearedAtBringUp();
