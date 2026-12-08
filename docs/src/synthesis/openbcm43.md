@@ -228,12 +228,12 @@ The driver as it is in the repo was put on the installed partition in place of t
 
 | Check | Result | Leopard |
 |---|---|---|
-| the rate | 11 Mbit/s from the join to the end, read 9 times in 6 minutes | 54 Mbit/s |
-| pings of 56, 600, 1,200 and 1,472 bytes to the access point, 500 of each at 10 ms | 9%, 0%, 0% and 6% lost | 15%, 4%, 0% and 1% lost |
-| the same, 200 of each at 50 ms | 9%, 3%, 1% and 1% lost | 12%, 5%, 4% and 3% lost |
-| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 3% lost; 1,157 of 2,080 tries acknowledged | |
-| 100 pings of 1,472 bytes from another Mac | 99 answered | 99 answered |
-| 3 MB from the iMac to another Mac over SSH | 15 seconds | 5 seconds |
+| the rate | 11 Mbit/s from the join to the end, read 10 times in 5 minutes | 54 Mbit/s |
+| pings of 56, 600, 1,200 and 1,472 bytes to the access point, 500 of each at 10 ms | 1%, 0%, 1% and 2% lost | 3%, 3%, 0% and 2% lost |
+| the same, 200 of each at 50 ms | 2%, 0%, 0% and 2% lost | 2%, 2%, 1% and 0% lost |
+| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 1% lost; 1,275 of 2,169 tries acknowledged | 0% lost |
+| 100 pings of 1,472 bytes from another Mac | 98 answered | 100 answered |
+| 3 MB from the iMac to another Mac over SSH | 15 seconds | 2 seconds |
 
 The checks below ran with a version of the driver that differed from the repo's only in its rate control, which stepped down after 3 frames that needed more than one try ([The rate](#the-rate)). It and `wifi` as it is in the repo were put on the installed partition in place of the image's, and these ran with them:
 
