@@ -163,7 +163,7 @@ Every part is proved on the iMac where it has the hardware, and QEMU tests what 
 | FireWire | not tested | the bus comes up; no device tested |
 | Wi-Fi | no Broadcom chip: the kext loads and nothing attaches | tested |
 | X11: servers, programs, OpenGL, xdm, and X11 over SSH from the image to itself | tested, on Xvfb, Xephyr, Xnest and Xfake | not tested |
-| X11 over SSH, to a Mac with XQuartz | tested, through QEMU's forwarded port | tested, over its Wi-Fi; a click and typing in Xephyr, and xdm in Xephyr, not tested |
+| X11 over SSH, to a Mac with XQuartz | tested, through QEMU's forwarded port | tested, over its Wi-Fi, with a person at the Mac clicking and typing in Xephyr and logging in to xdm there, with XQuartz's keymap loaded into Xephyr; Xephyr with `-kb`, under `-Y` and `-X`, not tested |
 | X11 on the machine's own screen: XDarwin, its keyboard and mouse, `startx`, and xdm, by hand and at boot | tested, on QEMU's framebuffer, USB keyboard and USB mouse | tested, on the GPU's framebuffer, with a USB keyboard and a USB mouse |
 
 ## Where to look
