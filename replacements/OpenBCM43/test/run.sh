@@ -37,7 +37,7 @@ cp Teardown.cpp Backplane.h MAC.h DMA.h Transmit.h test/TeardownTest.cpp test/te
 "$work/stop"
 cp Calibration.cpp MAC.h PHY.h test/LOTest.cpp "$work/lo"
 sed -n -e '/^struct OpenBCM43LO {/,/^};/p' -e '/^struct OpenBCM43LOSearch {/,/^};/p' OpenBCM43.h > "$work/lo.h"
-for method in writeRAM setBaseband setAttenuation setTransmitAttenuation dummyTransmission buildPowerTable calibrateTransmit loopbackReaches \
+for method in writeRAM setBaseband setAttenuation setTransmitAttenuation dummyTransmission buildPowerTable calibrateTransmit idleBurst loopbackReaches \
    measureLoopbackGain measureFeed measureTransmitControl selectReceiveGain writeLO probeLO searchLO calibrateLO resetLO adjustLO refreshLO; do
    grep -E "^   [A-Za-z].*[ *]$method\(" OpenBCM43.h
 done > "$work/lo-methods.h"

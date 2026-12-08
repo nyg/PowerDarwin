@@ -56,10 +56,15 @@ static void testCalibrationAtJoin(void)
    // Given
    OpenBCM43 driver;
    prepare(driver);
+   driver.phy[kPHYLOControl] = 0x0303;
+   driver.burstTSSI[2] = 61;
    // When
    bool ready = driver.calibrateTransmit();
    // Then
    expect("transmission is ready", ready && driver.fLOReady && driver.fPowerTableValid);
+   expect("the first burst goes out without an LO", driver.burstLO[0] == 0);
+   expect("the idle level is read on the last burst, with the LO found and the bias in place, as bwn does",
+      driver.fIdleTSSI == 61 && driver.burstLO[2] == driver.phy[kPHYLOControl] && driver.burstLO[2] != 0);
    expect("the loopback gain is where the leakage is first reached", driver.fLoopbackGain == 5 * 6 - 11 && driver.fSwitchGain == 0x18 * 2);
    expect("bias and magnitude are those with the least feedthrough", driver.fBias == 5 && driver.fMagnitude == 0x40 && driver.radio[0x52] == 0x45);
    expect("bias goes to the CCK register too", driver.phy[0x36] == 0x5ABC);
@@ -78,8 +83,8 @@ static void testCalibrationAtJoin(void)
    expect("the search starts at no LO and tries the 8 neighbours 3 steps away in bwn's order", first);
    expect("the search starts at the receive gain for the attenuation and the loopback gain",
       driver.searchFeeds.lna == 2 && driver.searchFeeds.pga == 2);
-   expect("two bursts, both on the network's channel at the strongest attenuation",
-      driver.bursts == 2 && driver.burstChannel == 5 && driver.burstBaseband == kStrongestBaseband && driver.burstRadio == kStrongestRadio);
+   expect("three bursts, all on the network's channel at the strongest attenuation",
+      driver.bursts == 3 && driver.burstChannel == 5 && driver.burstBaseband == kStrongestBaseband && driver.burstRadio == kStrongestRadio);
    expect("the radio goes to channel 6 and back", driver.tunes == 2 && driver.tuned == 5 && driver.fChannel == 5);
    expect("saved registers are restored", kept(driver));
    expect("attenuation is back at the strongest", ((driver.phy[kPHYDACControl] >> 2) & 0xF) == kStrongestBaseband &&
@@ -293,6 +298,16 @@ static void testNotReady(void)
    // Then
    expect("a burst above the idle level stops before the LO", !ready && !idle.fLOReady && idle.tunes == 0 && idle.bursts == 1 &&
       idle.biasFeeds.count == 0 && idle.searchFeeds.count == 0);
+
+   // Given
+   OpenBCM43 shifted;
+   prepare(shifted);
+   shifted.burstTSSI[2] = 30;
+   // When
+   ready = shifted.calibrateTransmit();
+   // Then
+   expect("a burst above the idle level after the LO stops the bring-up and the LO", !ready && !shifted.fLOReady &&
+      shifted.bursts == 3 && shifted.fIdleTSSI == 30);
 
    // Given
    OpenBCM43 noTable;

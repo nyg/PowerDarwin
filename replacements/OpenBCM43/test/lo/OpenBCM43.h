@@ -42,6 +42,7 @@ public:
    UInt16 mmio[0x800];
    UInt16 shm[0x800];
    UInt32 tuned, tunes, bursts, burstChannel, burstBaseband, burstRadio, suspends, resumes, powerResets, tunedRunning, restarts, strongestRestarts;
+   UInt16 burstTSSI[8], burstLO[8];
    bool running;
    UInt32 reachAt, reachFrom, switchBoost;
    bool fixed;
@@ -148,6 +149,11 @@ public:
          burstChannel = tuned;
          burstBaseband = (phy[kPHYDACControl] >> 2) & 0xF;
          burstRadio = radio[0x43] & 0xF;
+         if (bursts <= 8) {
+            burstLO[bursts - 1] = phy[kPHYLOControl];
+            if (burstTSSI[bursts - 1])
+               phy[kPHYTSSI] = burstTSSI[bursts - 1];
+         }
       }
    }
    UInt32 read32(UInt32) { return 0; }

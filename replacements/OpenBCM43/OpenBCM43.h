@@ -435,6 +435,7 @@ private:
    void dummyTransmission(void);
    void buildPowerTable(void);
    bool calibrateTransmit(void);
+   bool idleBurst(void);
    bool loopbackReaches(UInt32 gain);
    void measureLoopbackGain(void);
    UInt16 measureFeed(UInt16 lna, UInt16 pga, UInt16 trsw);

@@ -144,29 +144,41 @@ bool OpenBCM43::calibrateTransmit(void)
    writePHY(0x28, 0x8018);
    write16(kPHYAnalog, read16(kPHYAnalog) & 0xFFDF);
    writePHY(kPHYOFDM | 0x7A, 0xC111);
+   writePHY(kPHYLOControl, 0);
    dummyTransmission();
    fIdleTSSI = readPHY(kPHYTSSI) & 0xFF;
-   writePHY(kPHYLOControl, 0);
-   for (UInt32 reg = kSharedTSSICCK; reg <= kSharedTSSICCK + 2; reg += 2)
-      writeMemory16(kMemoryShared, reg, 0x7F7F);
-   for (UInt32 reg = kSharedTSSIOFDM; reg <= kSharedTSSIOFDM + 2; reg += 2)
-      writeMemory16(kMemoryShared, reg, 0x7F7F);
-   fUnmeasuredCCK = fUnmeasuredOFDM = 0;
    IOLog("OpenBCM43: %u burst on channel %u at baseband %u, radio %u: TSSI %u, idle %u in the SPROM, power table %d at 0, %d at 31, %d at 62\n",
       (unsigned)fBursts, (unsigned)fChannel, (unsigned)fBaseband, (unsigned)fRadio, fIdleTSSI, fSPROM.idleTSSI,
       (int)fPowerTable[0], (int)fPowerTable[31], (int)fPowerTable[62]);
-   if (magnitude((SInt32)fIdleTSSI - (SInt32)fSPROM.idleTSSI) > kIdleTSSITolerance) {
-      IOLog("OpenBCM43: the burst is not at the idle level, no transmission\n");
+   if (!idleBurst())
       return false;
-   }
    measureLoopbackGain();
    fLOReady = true;
    adjustLO();
    setMaskPHY(0x36, 0x0FFF, fBias << 12);
    writePHY(kPHYLOMask, 0x8078);
-   IOLog("OpenBCM43: loopback gain %d, TR switch gain %d, bias %u, magnitude 0x%02x, LO at baseband %u, radio %u: I %d, Q %d\n",
-      (int)fLoopbackGain, (int)fSwitchGain, (unsigned)fBias, (unsigned)fMagnitude, (unsigned)fBaseband, (unsigned)fRadio, (int)fLOI, (int)fLOQ);
-   return true;
+   dummyTransmission();
+   fIdleTSSI = readPHY(kPHYTSSI) & 0xFF;
+   for (UInt32 reg = kSharedTSSICCK; reg <= kSharedTSSICCK + 2; reg += 2)
+      writeMemory16(kMemoryShared, reg, 0x7F7F);
+   for (UInt32 reg = kSharedTSSIOFDM; reg <= kSharedTSSIOFDM + 2; reg += 2)
+      writeMemory16(kMemoryShared, reg, 0x7F7F);
+   fUnmeasuredCCK = fUnmeasuredOFDM = 0;
+   IOLog("OpenBCM43: loopback gain %d, TR switch gain %d, bias %u, magnitude 0x%02x, LO at baseband %u, radio %u: I %d, Q %d, idle TSSI %u\n",
+      (int)fLoopbackGain, (int)fSwitchGain, (unsigned)fBias, (unsigned)fMagnitude, (unsigned)fBaseband, (unsigned)fRadio, (int)fLOI, (int)fLOQ,
+      fIdleTSSI);
+   if (idleBurst())
+      return true;
+   fLOReady = false;
+   return false;
+}
+
+bool OpenBCM43::idleBurst(void)
+{
+   if (magnitude((SInt32)fIdleTSSI - (SInt32)fSPROM.idleTSSI) <= kIdleTSSITolerance)
+      return true;
+   IOLog("OpenBCM43: the burst is not at the idle level, no transmission\n");
+   return false;
 }
 
 bool OpenBCM43::loopbackReaches(UInt32 gain)
