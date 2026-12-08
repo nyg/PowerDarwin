@@ -2148,6 +2148,40 @@ static void testPowerOfOFDMFrames(void)
    expect("the 32nd OFDM frame sent without an OFDM estimate turns transmission off", !driver.fTransmitReady && driver.fTransmitBarred && driver.fSwitchOff);
 }
 
+static void testPowerOfFallbackTries(void)
+{
+   // Given
+   OpenBCM43 driver;
+   attachPower(driver);
+   // When
+   driver.countReport(true, false, 5);
+   // Then
+   expect("a frame sent in OFDM whose tries went on at a CCK fallback counts for both detectors", driver.fUnmeasuredOFDM == 1 && driver.fUnmeasuredCCK == 1 && driver.fOFDMSent == 1);
+   // When
+   driver.countReport(true, false, 3);
+   // Then
+   expect("one through within three tries counts for its own modulation only", driver.fUnmeasuredOFDM == 2 && driver.fUnmeasuredCCK == 1);
+   // When
+   driver.countReport(true, true, 7);
+   // Then
+   expect("one whose fallback is OFDM too counts once", driver.fUnmeasuredOFDM == 3 && driver.fUnmeasuredCCK == 1 && driver.fOFDMSent == 3);
+   // Given
+   OpenBCM43 unseen;
+   attachPower(unseen);
+   // When
+   for (UInt32 i = 0; i < kMaxUnmeasured - 1; i++) {
+      samples(unseen, kSharedTSSIOFDM, 26, 26, 26, 26);
+      unseen.countReport(true, false, 5);
+   }
+   // Then
+   expect("31 of them with OFDM estimates but no CCK one leave transmission on", unseen.fTransmitReady && unseen.fUnmeasuredOFDM == 0 && unseen.fUnmeasuredCCK == kMaxUnmeasured - 1);
+   // When
+   samples(unseen, kSharedTSSIOFDM, 26, 26, 26, 26);
+   unseen.countReport(true, false, 5);
+   // Then
+   expect("the 32nd turns transmission off", !unseen.fTransmitReady && unseen.fTransmitBarred && unseen.fSwitchOff);
+}
+
 static void testNoise(void)
 {
    // Given
@@ -2230,6 +2264,7 @@ int main(void)
    testRateOFDMAfterBlackout();
    testRateFallback();
    testPowerOfOFDMFrames();
+   testPowerOfFallbackTries();
    testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;

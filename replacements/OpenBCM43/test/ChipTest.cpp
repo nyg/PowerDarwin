@@ -381,6 +381,58 @@ static void testFallbackHeader(void)
    expect("a frame nobody acknowledges keeps the duration it was given", OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 0 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 0);
 }
 
+static void reportTries(OpenBCM43 &driver, UInt32 index, UInt32 tries, bool ofdmSampled)
+{
+   if (ofdmSampled)
+      memset((UInt8 *)driver.chip.shared + kSharedTSSIOFDM, 26, 4);
+   driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16) | (tries << 12);
+   driver.chip.statuses++;
+   driver.chip.reason |= kInterruptTransmitted;
+   driver.handleInterrupt();
+}
+
+static void testFallbackTriesCount(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   driver.chip.samplesCCK = false;
+   UInt8 frame[64];
+   memset(frame, 0, sizeof(frame));
+   UInt32 index = driver.fTransmitNext;
+   driver.sendFrame(frame, sizeof(frame), 108, 9, 22, 3);
+   // When
+   reportTries(driver, index, 5, true);
+   // Then
+   expect("an OFDM frame that took tries at its CCK fallback counts for both detectors",
+      driver.fOFDMSent == 1 && driver.fUnmeasuredOFDM == 0 && driver.fUnmeasuredCCK == 1 && driver.fTransmitReady);
+   // When
+   index = driver.fTransmitNext;
+   driver.sendFrame(frame, sizeof(frame), 108, 9, 22, 3);
+   reportTries(driver, index, 3, true);
+   // Then
+   expect("an OFDM frame through within three tries counts for the OFDM detector only",
+      driver.fOFDMSent == 2 && driver.fUnmeasuredOFDM == 0 && driver.fUnmeasuredCCK == 1);
+   // Given
+   OpenBCM43 unseen;
+   unseen.startTransmit();
+   unseen.chip.samplesCCK = false;
+   // When
+   for (int i = 0; i < kMaxUnmeasured - 1; i++) {
+      UInt32 slot = unseen.fTransmitNext;
+      unseen.sendFrame(frame, sizeof(frame), 108, 9, 22, 3);
+      reportTries(unseen, slot, 5, true);
+   }
+   // Then
+   expect("31 of them with OFDM estimates but no CCK one leave the chip on", unseen.fWirelessOn && unseen.fUnmeasuredCCK == kMaxUnmeasured - 1);
+   // When
+   UInt32 slot = unseen.fTransmitNext;
+   unseen.sendFrame(frame, sizeof(frame), 108, 9, 22, 3);
+   reportTries(unseen, slot, 5, true);
+   // Then
+   expect("the 32nd switches the chip off", !unseen.fWirelessOn && unseen.fTransmitBarred);
+}
+
 int main(void)
 {
    testReceiveRing();
@@ -396,6 +448,7 @@ int main(void)
    testReportsTeachTheirStep();
    testOFDMFrames();
    testFallbackHeader();
+   testFallbackTriesCount();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;
 }

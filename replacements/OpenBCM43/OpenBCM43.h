@@ -154,6 +154,7 @@ private:
    UInt8 fTransmitStep[kTransmitFrames];
    bool fTransmitOFDM[kTransmitFrames];
    UInt8 fTransmitFallback[kTransmitFrames];
+   bool fTransmitFallbackOFDM[kTransmitFrames];
    UInt32 fTransmitQueued;
    UInt32 fTransmitAcked;
    UInt32 fTransmitTries;
@@ -341,6 +342,7 @@ private:
    bool takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples);
    void checkPower(void);
    void countSent(bool ofdm);
+   void countReport(bool ofdm, bool fallbackOFDM, UInt32 tries);
    void countReceived(const UInt8 *buffer, const UInt8 *frame);
    void barUnmeasured(void);
    void barTransmission(void);
