@@ -2429,6 +2429,78 @@ static void testPowerReset(void)
    expect("and climbs one step at a time from there", run.steps == 41 && run.basebands[0] == 10 && run.radios[0] == 15);
 }
 
+static SInt32 flat(UInt32) { return 14; }
+
+static void testPowerBoundOfUnreadModulation(void)
+{
+   for (int ofdm = 0; ofdm < 2; ofdm++)
+      for (SInt32 power = 26; power <= 28; power += 2) {
+         // Given
+         OpenBCM43 driver;
+         attachSteps(driver);
+         // When
+         for (int r = 0; r < 4; r++)
+            reading(driver, ofdm, power);
+         driver.adjustPower();
+         // Then
+         if (power == 26)
+            expect("a modulation unread since the join takes the other's estimate plus 1 dB, under 8 dBm here, so the power steps",
+               driver.fPowerStep == 70);
+         else
+            expect("and at 8 dBm it does not", driver.fPowerStep == 71 && !driver.fPowerHeld);
+      }
+
+   // Given
+   OpenBCM43 both;
+   attachSteps(both);
+   // When
+   for (int r = 0; r < 4; r++)
+      reading(both, r % 2, 30);
+   both.adjustPower();
+   // Then
+   expect("a modulation's own reading takes no gap", both.fPowerStep == 70);
+}
+
+static void testPowerClimbOnOneModulation(void)
+{
+   for (int ofdm = 0; ofdm < 2; ofdm++) {
+      // Given
+      OpenBCM43 driver;
+      attachSteps(driver);
+      driver.fPowerStep = 63;
+      for (int r = 0; r < 4; r++)
+         reading(driver, !ofdm, 14);
+      driver.adjustPower();
+      // When
+      PowerRun run = climb(driver, flat, 30, 4, ofdm);
+      // Then
+      expect("a climb on one modulation stops where the other's last reading plus 0.5 dB a step since reaches 8 dBm",
+         driver.fPowerStep == 54 && run.lowestStep == 54 && !driver.fPowerHeld && driver.fTransmitReady);
+      // When
+      for (int r = 0; r < 4; r++)
+         reading(driver, !ofdm, 20);
+      driver.adjustPower();
+      // Then
+      expect("and goes on once the other is read again", driver.fPowerStep == 53);
+   }
+}
+
+static void testPowerUnreadModulationAboveLimit(void)
+{
+   for (int ofdm = 0; ofdm < 2; ofdm++) {
+      // Given
+      OpenBCM43 driver;
+      attachSteps(driver);
+      climb(driver, flat, 10, 4, ofdm);
+      UInt32 step = driver.fPowerStep;
+      // When
+      reading(driver, !ofdm, 42);
+      // Then
+      expect("the first reading of the modulation not read during the climb, above the limit, switches transmission off",
+         step == 61 && !driver.fTransmitReady && driver.fTransmitBarred && driver.fSwitchOff);
+   }
+}
+
 static void testPowerJump(void)
 {
    // Given
@@ -2542,6 +2614,9 @@ int main(void)
    testPowerJumpOverSteps();
    testPowerJumpThreshold();
    testPowerReset();
+   testPowerBoundOfUnreadModulation();
+   testPowerClimbOnOneModulation();
+   testPowerUnreadModulationAboveLimit();
    testPowerJump();
    testNoise();
    printf("%d checks, %d failures\n", sChecks, sFailures);

@@ -11,6 +11,7 @@ enum {
    kQuarterDBPerStep = 2,
    kStepSamples = 4,
    kJumpMargin = 10,
+   kModulationGap = 4,
    kPowerMargin = 4,
    kPowerHysteresis = 4,
    kPowerUnknown = -1000
@@ -125,9 +126,9 @@ void OpenBCM43::countReceived(const UInt8 *buffer, const UInt8 *frame)
    barUnmeasured();
 }
 
-static SInt32 allowedRise(UInt32 from, UInt32 to)
+static SInt32 riseSince(UInt32 from, UInt32 to)
 {
-   return kJumpMargin + (from > to ? kQuarterDBPerStep * (SInt32)(from - to) : 0);
+   return from > to ? kQuarterDBPerStep * (SInt32)(from - to) : 0;
 }
 
 void OpenBCM43::resetPower(void)
@@ -156,8 +157,8 @@ void OpenBCM43::adjustPower(void)
 
    if (!fTransmitReady || fPowerHeld || fStepSamplesCCK + fStepSamplesOFDM < kStepSamples)
       return;
-   if ((cck && fStepCCK != kPowerUnknown && fLastPower > fStepCCK + allowedRise(fStepCCKAt, step)) ||
-         (ofdm && fStepOFDM != kPowerUnknown && fOFDMPower > fStepOFDM + allowedRise(fStepOFDMAt, step))) {
+   if ((cck && fStepCCK != kPowerUnknown && fLastPower > fStepCCK + kJumpMargin + riseSince(fStepCCKAt, step)) ||
+         (ofdm && fStepOFDM != kPowerUnknown && fOFDMPower > fStepOFDM + kJumpMargin + riseSince(fStepOFDMAt, step))) {
       holdPower("an estimate rose more than 2.5 dB beyond 0.5 dB a step");
       return;
    }
@@ -173,9 +174,14 @@ void OpenBCM43::adjustPower(void)
          highest = fOFDMPower;
    }
    fStepSamplesCCK = fStepSamplesOFDM = 0;
+   SInt32 cckBound = fStepCCK + riseSince(fStepCCKAt, step), ofdmBound = fStepOFDM + riseSince(fStepOFDMAt, step);
+   if (fStepCCK == kPowerUnknown)
+      cckBound = ofdmBound + kModulationGap;
+   if (fStepOFDM == kPowerUnknown)
+      ofdmBound = cckBound + kModulationGap;
    if (highest > target && step < kStrongestStep)
       step++;
-   else if (highest < target - kPowerHysteresis && step > 0) {
+   else if (cckBound < target - kPowerHysteresis && ofdmBound < target - kPowerHysteresis && step > 0) {
       if ((SInt32)step <= blind && highest <= idle) {
          holdPower("the power detector still reads its idle level where the limit could be reached");
          return;
