@@ -2462,28 +2462,54 @@ static void testPowerBoundOfUnreadModulation(void)
    expect("a modulation's own reading takes no gap", both.fPowerStep == 70);
 }
 
+static SInt32 near8(UInt32) { return 28; }
+static SInt32 slotA(UInt32 step) { return step >= 66 ? 10 : 10 + (66 - (SInt32)step) * 4 / 5; }
+
 static void testPowerClimbOnOneModulation(void)
 {
-   for (int ofdm = 0; ofdm < 2; ofdm++) {
-      // Given
-      OpenBCM43 driver;
-      attachSteps(driver);
-      driver.fPowerStep = 63;
-      for (int r = 0; r < 4; r++)
-         reading(driver, !ofdm, 14);
-      driver.adjustPower();
-      // When
-      PowerRun run = climb(driver, flat, 30, 4, ofdm);
-      // Then
-      expect("a climb on one modulation stops where the other's last reading plus 0.5 dB a step since reaches 8 dBm",
-         driver.fPowerStep == 54 && run.lowestStep == 54 && !driver.fPowerHeld && driver.fTransmitReady);
-      // When
-      for (int r = 0; r < 4; r++)
-         reading(driver, !ofdm, 20);
-      driver.adjustPower();
-      // Then
-      expect("and goes on once the other is read again", driver.fPowerStep == 53);
-   }
+   for (int ofdm = 0; ofdm < 2; ofdm++)
+      for (int low = 0; low < 2; low++) {
+         // Given
+         OpenBCM43 driver;
+         attachSteps(driver);
+         driver.fPowerStep = 63;
+         for (int r = 0; r < 4; r++)
+            reading(driver, !ofdm, 14);
+         driver.adjustPower();
+         // When
+         PowerRun run = climb(driver, low ? flat : near8, 30, 4, ofdm);
+         // Then
+         if (!low) {
+            expect("a climb on one modulation near 8 dBm stops where the other's last reading plus 0.5 dB a step since reaches 8 dBm",
+               driver.fPowerStep == 54 && run.lowestStep == 54 && !driver.fPowerHeld && driver.fTransmitReady);
+            // When
+            for (int r = 0; r < 4; r++)
+               reading(driver, !ofdm, 20);
+            driver.adjustPower();
+            // Then
+            expect("and goes on once the other is read again", driver.fPowerStep == 53);
+         } else
+            expect("a climb on one modulation well under 8 dBm takes the other at its estimate plus 1 dB, the lower bound, and goes on",
+               driver.fPowerStep == 32 && run.steps == 30 && !driver.fPowerHeld);
+      }
+}
+
+static void testPowerClimbAfterJoin(void)
+{
+   // Given
+   OpenBCM43 both, joined;
+   attachSteps(both);
+   attachSteps(joined);
+   both.fPowerTable[60] = joined.fPowerTable[60] = 10;
+   // When
+   PowerRun run = climb(both, slotA, 600);
+   climb(joined, slotA, 3, 4, 0);
+   PowerRun after = climb(joined, slotA, 600, 4, 1);
+   // Then
+   expect("with both modulations read every second, a detector like the iMac's takes the climb to 8 dBm",
+      both.fPowerStep == 42 && both.fOFDMPower == 32 && run.settledAt == 28 && !both.fPowerHeld);
+   expect("with CCK read during the join only and OFDM alone after it, the climb goes on to 1 dB under that, CCK counted at OFDM's estimate plus 1 dB",
+      joined.fPowerStep == 47 && joined.fOFDMPower == 28 && after.settledAt == 20 && !joined.fPowerHeld && joined.fTransmitReady);
 }
 
 static void testPowerUnreadModulationAboveLimit(void)
@@ -2617,6 +2643,7 @@ int main(void)
    testPowerReset();
    testPowerBoundOfUnreadModulation();
    testPowerClimbOnOneModulation();
+   testPowerClimbAfterJoin();
    testPowerUnreadModulationAboveLimit();
    testPowerJump();
    testNoise();

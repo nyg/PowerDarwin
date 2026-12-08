@@ -180,9 +180,9 @@ void OpenBCM43::adjustPower(void)
    }
    fStepSamplesCCK = fStepSamplesOFDM = 0;
    SInt32 cckBound = fStepCCK + riseSince(fStepCCKAt, step), ofdmBound = fStepOFDM + riseSince(fStepOFDMAt, step);
-   if (fStepCCK == kPowerUnknown)
+   if (!cck && (fStepCCK == kPowerUnknown || ofdmBound + kModulationGap < cckBound))
       cckBound = ofdmBound + kModulationGap;
-   if (fStepOFDM == kPowerUnknown)
+   if (!ofdm && (fStepOFDM == kPowerUnknown || cckBound + kModulationGap < ofdmBound))
       ofdmBound = cckBound + kModulationGap;
    if (highest > target && step < kStrongestStep)
       step++;
