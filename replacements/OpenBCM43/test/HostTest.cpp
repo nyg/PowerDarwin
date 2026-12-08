@@ -2285,6 +2285,7 @@ static void testPowerClimbs(void)
    expect("bwn's own first setting, baseband 2 and radio 10, is on the way", run.basebands[28] == 2 && run.radios[28] == 10);
    expect("it settles with the higher estimate, OFDM here, between 8 and 9 dBm, and never above 9 dBm", run.highest == 32 && driver.fOFDMPower == 32 && driver.fLastPower == 30 && driver.fPowerStep == 30 && !driver.fPowerHeld);
    expect("within 41 steps of a second each, and stays there", run.steps == 41 && run.settledAt == 40 && run.seconds == 120 && driver.fTransmitReady);
+   expect("the highest estimate of each modulation is kept", driver.fHighestCCK == 30 && driver.fHighestOFDM == 32);
 }
 
 static void testPowerStepsBack(void)
@@ -2422,7 +2423,7 @@ static void testPowerReset(void)
    // Then
    expect("a new bring-up starts the climb again from the strongest attenuation, the hold cleared",
       driver.fPowerStep == 71 && !driver.fPowerHeld && driver.fStepSamplesCCK == 0 && driver.fStepSamplesOFDM == 0 &&
-      driver.fStepCCK == -1000 && driver.fStepOFDM == -1000);
+      driver.fStepCCK == -1000 && driver.fStepOFDM == -1000 && driver.fHighestCCK == -1000 && driver.fHighestOFDM == -1000);
    // When
    PowerRun run = climb(driver, sloped, 120);
    // Then

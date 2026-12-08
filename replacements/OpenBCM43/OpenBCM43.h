@@ -178,6 +178,8 @@ private:
    SInt32 fStepOFDM;
    UInt32 fStepCCKAt;
    UInt32 fStepOFDMAt;
+   SInt32 fHighestCCK;
+   SInt32 fHighestOFDM;
    UInt32 fStation;
    UInt32 fTries;
    UInt32 fMessages;

@@ -78,11 +78,15 @@ void OpenBCM43::checkPower(void)
    if (takePower(kSharedTSSICCK, &fLastPower, &fLastTSSI, &fPowerSamples)) {
       fUnmeasuredCCK = 0;
       fStepSamplesCCK++;
+      if (fLastPower > fHighestCCK)
+         fHighestCCK = fLastPower;
       setProperty("Transmit Power Estimate", (UInt64)(UInt32)fLastPower, 32);
    }
    if (takePower(kSharedTSSIOFDM, &fOFDMPower, &fOFDMTSSI, &fOFDMSamples)) {
       fUnmeasuredOFDM = 0;
       fStepSamplesOFDM++;
+      if (fOFDMPower > fHighestOFDM)
+         fHighestOFDM = fOFDMPower;
       setProperty("OFDM Power Estimate", (UInt64)(UInt32)fOFDMPower, 32);
    }
 }
@@ -137,6 +141,7 @@ void OpenBCM43::resetPower(void)
    fPowerHeld = false;
    fStepSamplesCCK = fStepSamplesOFDM = 0;
    fStepCCK = fStepOFDM = kPowerUnknown;
+   fHighestCCK = fHighestOFDM = kPowerUnknown;
 }
 
 void OpenBCM43::holdPower(const char *why)

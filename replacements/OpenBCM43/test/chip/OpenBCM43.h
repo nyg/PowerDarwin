@@ -128,6 +128,7 @@ public:
    bool fPowerHeld;
    SInt32 fStepCCK, fStepOFDM;
    UInt32 fStepCCKAt, fStepOFDMAt;
+   SInt32 fHighestCCK, fHighestOFDM;
 
    OpenBCM43(void) {
       memset((void *)this, 0, sizeof(*this));
