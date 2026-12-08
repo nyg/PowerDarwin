@@ -148,6 +148,7 @@ private:
    UInt32 fTransmitNext;
    bool fTransmitBusy[kTransmitFrames];
    bool fTransmitUnicast[kTransmitFrames];
+   UInt8 fTransmitStep[kTransmitFrames];
    UInt32 fTransmitQueued;
    UInt32 fTransmitAcked;
    UInt32 fTransmitTries;
@@ -213,8 +214,13 @@ private:
    UInt32 fPlaintextDropped;
    UInt32 fFragments;
    UInt32 fRateStep;
-   UInt32 fRateGood;
-   UInt32 fRateBad;
+   UInt32 fRateChance[kRateSteps];
+   UInt32 fRateTries[kRateSteps];
+   UInt32 fRateAcks[kRateSteps];
+   UInt32 fRateMeasured[kRateSteps];
+   UInt32 fRateClock;
+   UInt32 fRateFrames;
+   UInt32 fRateProbeEvery;
    bool fInputQueued;
    UInt8 fKeyFrame[kEAPOLHeaderBytes + kEAPOLKeyBytes + kMaxKeyData];
    UInt8 fFrame[kTransmitMaxBody];
@@ -321,7 +327,7 @@ private:
    bool stopTransmit(void);
    void writeTransmitDescriptor(UInt32 slot, UInt32 address, UInt32 bytes, UInt32 flags);
    bool mayTransmit(void);
-   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate);
+   bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone);
    void drainTransmitStatus(void);
    bool estimatePower(UInt32 where, SInt32 *quarterDBm, SInt32 *tssi);
    bool takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples);
@@ -346,9 +352,11 @@ private:
    bool takeKeyData(const UInt8 *wrapped, UInt32 bytes, bool pairwise, UInt64 packetNumber);
    void takeEAPOL(const UInt8 *eapol, UInt32 bytes, bool encrypted);
    void resetRates(void);
-   void learnRate(bool acked, UInt32 tries);
+   void learnRate(UInt32 step, bool acked, UInt32 tries);
+   bool rateStale(UInt32 step);
+   UInt32 chooseRateStep(void);
    void buildDataHeader(UInt8 *frame, const UInt8 *destination, bool protect);
-   bool sendProtected(const UInt8 *destination, UInt8 typeHigh, UInt8 typeLow, UInt32 payload, UInt8 rate);
+   bool sendProtected(const UInt8 *destination, UInt8 typeHigh, UInt8 typeLow, UInt32 payload, UInt32 step);
    bool sendEAPOL(const UInt8 *eapol, UInt32 bytes, bool protect);
    void takeData(UInt8 *frame, UInt32 length);
    void flushInput(void);
