@@ -126,7 +126,11 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 st
    header[kHeaderChannel] = fChannel;
    bcopy(frame + 4, header + kHeaderReceiver, 6);
    writePLCP(header + kHeaderFallbackPLCP, bytes + 4, fallbackRate);
-   bcopy(frame + 2, header + kHeaderFallbackDuration, 2);
+   if (unicast) {
+      OSWriteLittleInt16(header, kTransmitBodyOffset + 2, ofdm ? kOFDMACKDuration : kACKDuration);
+      OSWriteLittleInt16(header, kHeaderFallbackDuration, fallbackOFDM ? kOFDMACKDuration : kACKDuration);
+   } else
+      bcopy(frame + 2, header + kHeaderFallbackDuration, 2);
    OSWriteLittleInt16(header, kHeaderCookie, ((kTransmitEngine + 1) << 12) | (index * 2 + 1));
    writePLCP(header + kHeaderPLCP, bytes + 4, rate);
 

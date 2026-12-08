@@ -40,6 +40,7 @@ enum {
    kFrameFragment = 0x0F,
    kManagementHeaderBytes = 24,
    kACKDuration = 314,
+   kOFDMACKDuration = 60,
    kCapabilityESS = 0x0001,
    kCapabilityPrivacy = 0x0010,
    kCapabilityShortSlot = 0x0400,

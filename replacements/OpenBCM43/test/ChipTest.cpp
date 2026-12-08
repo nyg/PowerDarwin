@@ -346,6 +346,8 @@ static void testFallbackHeader(void)
    expect("a frame at 54 Mbit/s with 18 Mbit/s as fallback gets both PLCPs, and the OFDM fallback type",
       OSReadLittleInt32(header, kHeaderPLCP) == (0xCu | (68u << 5)) && OSReadLittleInt32(header, kHeaderFallbackPLCP) == (0xEu | (68u << 5)) &&
       header[kHeaderFrameTypes] == 1 && (OSReadLittleInt16(header, kHeaderPHYControl) & kTransmitPHYOFDM));
+   expect("both durations cover an OFDM acknowledgement at 6 Mbit/s",
+      OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 60 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 60);
    // When
    driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16) | (5 << 12);
    driver.chip.statuses++;
@@ -360,6 +362,23 @@ static void testFallbackHeader(void)
    // Then
    expect("a frame at 12 Mbit/s with 11 Mbit/s as fallback keeps OFDM for itself and gets a CCK fallback",
       (OSReadLittleInt16(header, kHeaderPHYControl) & kTransmitPHYOFDM) && header[kHeaderFrameTypes] == 0 && header[kHeaderFallbackPLCP] == 0x6E);
+   expect("its own duration covers an OFDM acknowledgement, its fallback's a CCK one at 1 Mbit/s",
+      OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 60 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 314);
+   // When
+   index = driver.fTransmitNext;
+   header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   driver.sendFrame(frame, sizeof(frame), 22, 3, 4, 1);
+   // Then
+   expect("a CCK frame keeps a CCK acknowledgement's duration for both", OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 314 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 314);
+   // When
+   UInt8 broadcast[64];
+   memset(broadcast, 0, sizeof(broadcast));
+   memset(broadcast + 4, 0xFF, 6);
+   index = driver.fTransmitNext;
+   header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   driver.sendFrame(broadcast, sizeof(broadcast), 108, 9);
+   // Then
+   expect("a frame nobody acknowledges keeps the duration it was given", OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 0 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 0);
 }
 
 int main(void)
