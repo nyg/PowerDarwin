@@ -194,6 +194,7 @@ void OpenBCM43::monitor(void)
       return;
    }
    adjustPower();
+   refreshLO();
    if (++fJoinedSeconds >= kSettledSeconds)
       fWaitSeconds = kFirstWaitSeconds;
    if (fJoinedSeconds % kTransmitErrorSeconds == 0)

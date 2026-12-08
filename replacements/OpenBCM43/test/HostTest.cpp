@@ -1159,6 +1159,7 @@ static void testMonitor(void)
    AccessPoint ap;
    attach(driver);
    reach(driver, ap, kStationJoined, true);
+   UInt32 refreshes = driver.refreshes;
    // When
    for (int i = 0; i < 60; i++) {
       if (i % kBeaconLossSeconds == 0)
@@ -1167,6 +1168,7 @@ static void testMonitor(void)
    }
    // Then
    expect("a few beacons keep it joined", driver.fStation == kStationJoined && driver.published > 50);
+   expect("each second joined gives the LO its check", driver.refreshes - refreshes == 60);
    expect("the signal follows the beacons", driver.fSignal / 16 > -60 && driver.fSignal / 16 < -49);
    // When
    UInt32 beacons = driver.fTargetBeacons;
@@ -1186,9 +1188,11 @@ static void testMonitor(void)
    driver.fTransmitReady = false;
    driver.fTransmitBarred = true;
    UInt32 sent = driver.sentCount;
+   refreshes = driver.refreshes;
    driver.stationStep();
    // Then
    expect("transmission turned off ends it for good", driver.fStation == kStationIdle && !driver.fHasPMK && driver.sentCount == sent && !driver.stubTimer.armed);
+   expect("no LO check once transmission is off", driver.refreshes == refreshes);
 
    // Given
    OpenBCM43 other;

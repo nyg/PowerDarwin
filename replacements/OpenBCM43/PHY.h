@@ -18,7 +18,10 @@ enum {
 enum {
    kPHYOFDM = 0x400,
    kPHYExtension = 0x800,
+   kPHYCCKBasebandConfig = 0x01,
    kPHYPGAControl = 0x15,
+   kPHYLOLeakage = 0x2D,
+   kPHYSyncControl = 0x35,
    kPHYDACControl = 0x60,
    kPHYTableControl = kPHYOFDM | 0x72,
    kPHYTableLow = kPHYOFDM | 0x73,
@@ -46,7 +49,9 @@ enum {
    kPHYGTableData = kPHYExtension | 0x04,
    kPHYAnalogOver = kPHYExtension | 0x14,
    kPHYAnalogOverValue = kPHYExtension | 0x15,
+   kPHYClassControl = kPHYExtension | 0x02,
    kPHYRFOver = kPHYExtension | 0x11,
+   kPHYRFOverValue = kPHYExtension | 0x12,
    kPHYLOMask = kPHYExtension | 0x0F,
    kPHYLOControl = kPHYExtension | 0x10,
    kPHYTSSI = 0x29

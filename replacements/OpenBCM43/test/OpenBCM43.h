@@ -134,7 +134,7 @@ public:
    UInt8 lastRate, lastStep, lastFallbackRate, lastFallback;
    UInt32 sentBytes[16], sentCount, linkActive, linkChanges, powerUps, tearDowns, channelSwitches, published;
    bool powerFails, transmitFails, suspendFails, firmwareLoaded;
-   UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue, attenuations, lastBaseband, lastRadio;
+   UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue, attenuations, lastBaseband, lastRadio, refreshes;
    UInt8 stubFirmware[sizeof(OSData)];
    UInt16 shared[0x80];
    IOTimerEventSource stubTimer, stubScanTimer;
@@ -210,6 +210,7 @@ public:
    bool suspendMAC(void) { suspends++; return !suspendFails; }
    void haltMicrocode(void) { halts++; }
    void setTransmitAttenuation(UInt32 baseband, UInt32 radio) { attenuations++; lastBaseband = baseband; lastRadio = radio; }
+   void refreshLO(void) { refreshes++; }
    UInt16 readMemory16(UInt32, UInt32 offset) { return shared[offset / 2]; }
    void writeMemory16(UInt32, UInt32 offset, UInt16 value) { shared[offset / 2] = value; }
    void resumeMAC(void) {}

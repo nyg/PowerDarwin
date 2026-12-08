@@ -65,6 +65,22 @@ struct OpenBCM43Core {
    UInt16 vendor;
 };
 
+struct OpenBCM43LO {
+   bool valid;
+   SInt8 i;
+   SInt8 q;
+   UInt32 second;
+};
+
+struct OpenBCM43LOSearch {
+   SInt32 i;
+   SInt32 q;
+   SInt32 position;
+   SInt32 multiplier;
+   UInt32 measured;
+   UInt16 feed;
+};
+
 struct OpenBCM43SPROM {
    UInt8 revision;
    UInt8 address[6];
@@ -176,6 +192,18 @@ private:
    UInt32 fStepSamplesOFDM;
    SInt32 fStepCCK;
    SInt32 fStepOFDM;
+   bool fLOReady;
+   SInt32 fLoopbackGain;
+   SInt32 fSwitchGain;
+   UInt16 fLNAGain;
+   UInt16 fPGAGain;
+   bool fBiasMeasured;
+   UInt32 fBiasSecond;
+   UInt32 fLOSeconds;
+   UInt32 fLOCalibrations;
+   SInt32 fLOI;
+   SInt32 fLOQ;
+   OpenBCM43LO fLO[kStrongestBaseband + 1][kStrongestRadio + 1];
    UInt32 fStation;
    UInt32 fTries;
    UInt32 fMessages;
@@ -395,11 +423,24 @@ private:
    void stationFrame(const UInt8 *frame, UInt32 length);
    void writeRAM(UInt32 offset, UInt32 value);
    void tuneRadio(UInt32 channel);
+   void setBaseband(UInt32 baseband);
    void setAttenuation(UInt32 baseband, UInt32 radio);
    void setTransmitAttenuation(UInt32 baseband, UInt32 radio);
    void dummyTransmission(void);
    void buildPowerTable(void);
    bool calibrateTransmit(void);
+   bool loopbackReaches(UInt32 gain);
+   void measureLoopbackGain(void);
+   UInt16 measureFeed(UInt16 lna, UInt16 pga, UInt16 trsw);
+   void measureTransmitControl(void);
+   void selectReceiveGain(SInt32 gain);
+   void writeLO(SInt32 i, SInt32 q);
+   bool probeLO(OpenBCM43LOSearch *search, SInt32 *i, SInt32 *q);
+   void searchLO(SInt32 *i, SInt32 *q, SInt32 *gain);
+   void calibrateLO(UInt32 baseband, UInt32 radio);
+   void resetLO(void);
+   void adjustLO(void);
+   void refreshLO(void);
    bool attachNetwork(IOService *provider);
    void detachNetwork(void);
 

@@ -10,7 +10,7 @@ include=$PWD/test/include
 cc -O2 -g -std=gnu99 -Wall -Wextra $check -I. -o "$work/crypto" Crypto.c test/CryptoTest.c
 "$work/crypto"
 cc -O1 -g $check -c -o "$work/Crypto.o" Crypto.c
-mkdir "$work/station" "$work/chip" "$work/teardown"
+mkdir "$work/station" "$work/chip" "$work/teardown" "$work/lo"
 cp Supplicant.cpp Data.cpp Station.cpp Scan.cpp Power.cpp Command.cpp Firmware.cpp PHY.h Station.h Supplicant.h Transmit.h MAC.h DMA.h Crypto.h test/HostTest.cpp "$work/station"
 sed -n '/^struct OpenBCM43Beacon/,/^};/p' OpenBCM43.h > "$work/beacon.h"
 for method in forgetSession forgetKeys clearCounters waitsLong countReplay startJoin leave lose endAssociation waitToJoin monitor join parseRSN parseCountry \
@@ -35,3 +35,18 @@ cp Interrupt.cpp Receive.cpp Transmit.cpp Power.cpp Backplane.h MAC.h DMA.h PHY.
 cp Teardown.cpp Backplane.h MAC.h DMA.h Transmit.h test/TeardownTest.cpp test/teardown/OpenBCM43.h "$work/teardown"
 (cd "$work/teardown" && c++ -O1 -g -Wall -Wno-unused $check -I"$include" -I. -o ../stop Teardown.cpp TeardownTest.cpp)
 "$work/stop"
+cp Calibration.cpp MAC.h PHY.h test/LOTest.cpp "$work/lo"
+sed -n -e '/^struct OpenBCM43LO {/,/^};/p' -e '/^struct OpenBCM43LOSearch {/,/^};/p' OpenBCM43.h > "$work/lo.h"
+for method in writeRAM setBaseband setAttenuation setTransmitAttenuation dummyTransmission buildPowerTable calibrateTransmit loopbackReaches \
+   measureLoopbackGain measureFeed measureTransmitControl selectReceiveGain writeLO probeLO searchLO calibrateLO resetLO adjustLO refreshLO; do
+   grep -E "^   [A-Za-z].*[ *]$method\(" OpenBCM43.h
+done > "$work/lo-methods.h"
+sed -e "/@LO@/{
+r $work/lo.h
+d
+}" -e "/@METHODS@/{
+s/@METHODS@//
+r $work/lo-methods.h
+}" test/lo/OpenBCM43.h > "$work/lo/OpenBCM43.h"
+(cd "$work/lo" && c++ -O1 -g -Wall -Wno-unused $check -I"$include" -I. -o ../calibrate Calibration.cpp LOTest.cpp)
+"$work/calibrate"
