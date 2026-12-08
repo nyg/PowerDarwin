@@ -13,8 +13,7 @@ enum {
    kJumpMargin = 10,
    kModulationGap = 4,
    kPowerMargin = 4,
-   kPowerHysteresis = 4,
-   kPowerUnknown = -1000
+   kPowerHysteresis = 4
 };
 
 static void attenuationAt(UInt32 step, UInt32 *baseband, UInt32 *radio)

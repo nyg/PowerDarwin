@@ -412,15 +412,25 @@ static int startNetwork(void)
    return status ? status : awaitJoin(name);
 }
 
-static long number(CFDictionaryRef dictionary, const char *key)
+static int numberOf(CFDictionaryRef dictionary, const char *key, long *number)
 {
    CFStringRef name = CFStringCreateWithCString(NULL, key, kCFStringEncodingASCII);
    CFTypeRef value = CFDictionaryGetValue(dictionary, name);
    SInt32 result = 0;
+   int found = value && CFGetTypeID(value) == CFNumberGetTypeID();
 
    CFRelease(name);
-   if (value && CFGetTypeID(value) == CFNumberGetTypeID())
+   if (found)
       CFNumberGetValue(value, kCFNumberSInt32Type, &result);
+   *number = result;
+   return found;
+}
+
+static long number(CFDictionaryRef dictionary, const char *key)
+{
+   long result;
+
+   numberOf(dictionary, key, &result);
    return result;
 }
 
@@ -436,6 +446,7 @@ static int printStatus(int verbose)
    CFDictionaryRef statistics;
    char state[64];
    size_t i;
+   long value;
 
    if (!service) {
       fprintf(stderr, "wifi: no Wi-Fi interface\n");
@@ -455,7 +466,8 @@ static int printStatus(int verbose)
       printf("\n");
    }
    for (i = 0; verbose && i < sizeof(names) / sizeof(names[0]); i++)
-      printf("%-22s %ld\n", names[i], number(statistics, names[i]));
+      if (numberOf(statistics, names[i], &value))
+         printf("%-22s %ld\n", names[i], value);
    CFRelease(statistics);
    return 0;
 }
