@@ -282,19 +282,23 @@ QEMU has no Broadcom Wi-Fi chip. The image, with an earlier version of the drive
 
 The image was installed on an internal partition with `install-image`, and the network was one with WPA2, a pre-shared key and CCMP.
 
-The driver that darwinbuild builds from the repo was put on the installed partition in place of the image's, and these ran with it, with one access point on channel 5 at about -56 dBm. Leopard's own driver ran in the same place a few minutes later, for comparison:
+The driver that darwinbuild builds from the repo was put on the installed partition in place of the image's, with one access point on channel 5 at about -55 dBm. A launchd job started each run at the join: two minutes of pings of 56 and 1,472 bytes together, then the other checks below. The same driver without the climb, which stays at baseband 11 and radio 15, ran in the same place within the half hour after it, and Leopard's own driver on the same day, for comparison:
 
-| Check | Result | Leopard |
-|---|---|---|
-| the rate | read 11 times in 5 minutes: 36 Mbit/s 4 times, then 24 Mbit/s | 24 Mbit/s, then 54 Mbit/s |
-| pings of 56, 600, 1,200 and 1,472 bytes to the access point, 500 of each at 10 ms | 20, 8, 5 and 8 lost | 43, 8, 5 and 0 lost |
-| the same, 200 of each at 50 ms | 6, 3, 0 and 1 lost | 16, 2, 1 and 0 lost |
-| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 27 lost; 910 of 1,913 tries acknowledged | 3 lost |
-| UDP packets of 1,472 bytes to the router for 20 seconds, as fast as they go | 6,260 frames acknowledged, about 3.8 Mbit/s; 10,145 of the 10,192 data frames since the join sent in OFDM | not counted: its driver counts the packets it is given, 1.06 million in 20 seconds |
+| Check | Result | At baseband 11 and radio 15 | Leopard |
+|---|---|---|---|
+| the attenuation | baseband 2 and radio 10 from 47 seconds after the join to the end, 7 minutes later; estimates of 7.75 to 9 dBm there, the highest 9 dBm for CCK and 8.5 dBm for OFDM | estimates of 2.5 dBm | not reported |
+| the rate | read 16 times in 7 minutes: 36 Mbit/s 4 times in the first minute, then 48 and 54 Mbit/s, and 36 Mbit/s once | 11 to 36 Mbit/s, mostly 24 Mbit/s, and 12 Mbit/s for 2 minutes | 24 Mbit/s, then 54 Mbit/s |
+| pings of 56 and 1,472 bytes to the access point together, 2,400 of each at 50 ms, from the join | 161 and 81 lost | 45 and 29 lost | not run |
+| pings of 56, 600, 1,200 and 1,472 bytes, 500 of each at 10 ms | 60, 29, 13 and 16 lost | 14, 4, 2 and 5 lost | 43, 8, 5 and 0 lost |
+| the same, 200 of each at 50 ms | 19, 19, 13 and 9 lost | 5, 4, 1 and 1 lost | 16, 2, 1 and 0 lost |
+| 900 pings of 1,472 bytes at 200 ms, over 3 minutes | 31 lost | 72 lost | 3 lost |
+| UDP packets of 1,472 bytes to the router for 20 seconds, as fast as they go | 13,507 frames acknowledged, 88% of the tries, about 7.9 Mbit/s; 22,673 of the 22,721 data frames since the join sent in OFDM | 6,110 frames acknowledged, 67% of the tries, about 3.6 Mbit/s | not counted: its driver counts the packets it is given, 1.06 million in 20 seconds |
 
-In the same hour, the repo's driver before it sent in OFDM stayed at 11 Mbit/s and got 2,222 frames acknowledged in the same 20 seconds, about 1.3 Mbit/s.
+In the same hour, the driver before it sent in OFDM stayed at 11 Mbit/s and got 3,241 frames acknowledged in the same 20 seconds, about 1.9 Mbit/s.
 
-A test build of the same driver, which can hold a step and its fallback, held each pair while it sent 200 pings of each size at 50 ms. The power estimates stayed at 2.5 dBm for CCK and for OFDM throughout, against a limit of 10 dBm, and at most 7 frames went without a CCK reading and 3 without an OFDM one:
+With the power raised, the driver sent at 48 and 54 Mbit/s and got more of its tries through, but more short pings went unanswered. Its own frames were nearly all acknowledged, 22,675 of 22,721 since the join, so the pings lost are replies that did not come back.
+
+A test build of the driver without the climb, at baseband 11 and radio 15, which can hold a step and its fallback, held each pair while it sent 200 pings of each size at 50 ms. The power estimates stayed at 2.5 dBm for CCK and for OFDM throughout, against a limit of 10 dBm, and at most 7 frames went without a CCK reading and 3 without an OFDM one:
 
 | Step, over its fallback | Frames | Through within three tries | Through on tries 4 to 7 | Lost |
 |---|---|---|---|---|
@@ -351,6 +355,7 @@ Between 1% and 8% of the pings of each five-minute round were lost. The cause is
 - The power limit's reaction to a real rise in power cannot be tested without exceeding it.
 - Met only in the tests without the chip: a frame in fragments, a group key of index 0, a beacon with several limits or a negative one for its country, more than 64 networks at once, and a driver without memory for the firmware.
 - The radio's local oscillator is not calibrated, which bwn and b43 do at each attenuation for a cleaner signal. What the driver reports of its power is an estimate from the chip's detector that no instrument has checked.
+- With the power raised, more short pings to the access point go unanswered than at baseband 11 and radio 15, though the driver's own frames are acknowledged; why the replies are lost is not known.
 - WPA2 only, with CCMP for pairwise and group keys: no WPA, WPA3, TKIP, WEP, open or hidden networks, and no 802.1X.
 - No reassembly: a frame that comes in fragments is dropped.
 - No roaming between access points of one network: after a loss, the driver scans again and takes the strongest.
