@@ -35,7 +35,9 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, SInt32 signal)
       fSignal += signal - fSignal / 16;
    }
    const UInt8 *name = 0, *rsn = 0, *country = 0;
-   UInt32 rsnLength = 0, countryLength = 0;
+   UInt32 rsnLength = 0, countryLength = 0, rateCount = 0;
+   UInt8 rates[16];
+   bool protection = false;
    UInt32 offset = kBeaconElementsOffset;
    while (offset + 2 <= length && offset + 2 + frame[offset + 1] <= length) {
       if (frame[offset] == kElementName && frame[offset + 1] <= 32) {
@@ -52,6 +54,12 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, SInt32 signal)
       }
       if (frame[offset] == kElementChannel && frame[offset + 1] == 1)
          channel = frame[offset + 2];
+      if (frame[offset] == kElementRates || frame[offset] == kElementExtendedRates) {
+         for (UInt32 i = 0; i < frame[offset + 1] && rateCount < sizeof(rates); i++)
+            rates[rateCount++] = frame[offset + 2 + i];
+      }
+      if (frame[offset] == kElementERP && frame[offset + 1] >= 1)
+         protection = (frame[offset + 2] & kERPUseProtection) != 0;
       offset += 2 + frame[offset + 1];
    }
    if (length < kBeaconElementsOffset || offset != length || nameLength == 0xFF || channel < 1 || channel > 14) {
@@ -59,6 +67,10 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, SInt32 signal)
       return;
    }
    fBeacons++;
+   if (fStation >= kStationAuthenticating && !memcmp(frame + 16, fTarget.bssid, 6) && protection != fTarget.protection) {
+      fTarget.protection = protection;
+      resetRates();
+   }
    if (fStation == kStationScanning && (nameLength != fNameLength || memcmp(name, fName, fNameLength)))
       return;
    for (UInt32 i = 0; i < kRecordedBeacons; i++) {
@@ -78,6 +90,9 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, SInt32 signal)
          beacon->signal = kWeakestSignal;
          beacon->interval = OSReadLittleInt16(frame, 32);
          beacon->capabilities = OSReadLittleInt16(frame, 34);
+         bcopy(rates, beacon->rates, rateCount);
+         beacon->rateCount = rateCount;
+         beacon->protection = protection;
          fNetworks++;
       }
       beacon->beacons++;

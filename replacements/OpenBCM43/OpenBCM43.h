@@ -53,6 +53,9 @@ struct OpenBCM43Beacon {
    SInt32 signal;
    UInt16 interval;
    UInt16 capabilities;
+   UInt8 rates[16];
+   UInt8 rateCount;
+   bool protection;
    UInt32 beacons;
 };
 
@@ -149,6 +152,7 @@ private:
    bool fTransmitBusy[kTransmitFrames];
    bool fTransmitUnicast[kTransmitFrames];
    UInt8 fTransmitStep[kTransmitFrames];
+   bool fTransmitOFDM[kTransmitFrames];
    UInt32 fTransmitQueued;
    UInt32 fTransmitAcked;
    UInt32 fTransmitTries;
@@ -158,6 +162,7 @@ private:
    SInt32 fLastPower;
    SInt32 fLastTSSI;
    UInt32 fOFDMFrames;
+   UInt32 fOFDMSent;
    UInt32 fUnmeasuredCCK;
    UInt32 fUnmeasuredOFDM;
    UInt32 fOFDMSamples;
@@ -214,6 +219,8 @@ private:
    UInt32 fPlaintextDropped;
    UInt32 fFragments;
    UInt32 fRateStep;
+   UInt32 fRateCount;
+   UInt8 fRateLadder[kRateSteps];
    UInt32 fRateChance[kRateSteps];
    UInt32 fRateTries[kRateSteps];
    UInt32 fRateAcks[kRateSteps];
@@ -332,7 +339,7 @@ private:
    bool estimatePower(UInt32 where, SInt32 *quarterDBm, SInt32 *tssi);
    bool takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples);
    void checkPower(void);
-   void countSent(void);
+   void countSent(bool ofdm);
    void countReceived(const UInt8 *buffer, const UInt8 *frame);
    void barUnmeasured(void);
    void barTransmission(void);

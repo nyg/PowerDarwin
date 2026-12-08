@@ -45,6 +45,8 @@ enum {
    kCapabilityShortSlot = 0x0400,
    kElementRates = 1,
    kElementCountry = 7,
+   kElementERP = 42,
+   kERPUseProtection = 0x02,
    kElementRSN = 48,
    kElementExtendedRates = 50,
    kReasonLeaving = 3,

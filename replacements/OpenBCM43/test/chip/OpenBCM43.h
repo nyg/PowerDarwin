@@ -117,8 +117,9 @@ public:
    UInt32 fTransmitNext, fTransmitQueued, fTransmitReports, fTransmitAcked, fTransmitTries, fTransmitRefused, fTransmitStrange;
    bool fTransmitBusy[kTransmitFrames], fTransmitUnicast[kTransmitFrames];
    UInt8 fTransmitStep[kTransmitFrames];
+   bool fTransmitOFDM[kTransmitFrames];
    bool fWirelessOn, fTransmitReady, fTransmitBarred, fSwitchOff, fOutputStalled, fPowerTableValid;
-   UInt32 fStation, fChannel, fOFDMFrames, fUnmeasuredCCK, fUnmeasuredOFDM, fPowerSamples, fOFDMSamples;
+   UInt32 fStation, fChannel, fOFDMFrames, fOFDMSent, fUnmeasuredCCK, fUnmeasuredOFDM, fPowerSamples, fOFDMSamples;
    SInt32 fPowerLimit, fLastPower, fLastTSSI, fOFDMPower, fOFDMTSSI, fPowerTable[64];
    UInt16 fIdleTSSI;
 
@@ -232,7 +233,7 @@ public:
    bool takePower(UInt32 where, SInt32 *power, SInt32 *tssi, UInt32 *samples);
    void checkPower(void);
    void barUnmeasured(void);
-   void countSent(void);
+   void countSent(bool ofdm);
    void countReceived(const UInt8 *buffer, const UInt8 *frame);
 };
 

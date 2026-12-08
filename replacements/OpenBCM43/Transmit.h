@@ -23,7 +23,7 @@ enum {
    kTransmitHeaderBytes = 110,
    kTransmitBodyOffset = 128,
    kTransmitMaxBody = 2304,
-   kRateSteps = 4,
+   kRateSteps = 10,
    kRateNone = 0xFF
 };
 

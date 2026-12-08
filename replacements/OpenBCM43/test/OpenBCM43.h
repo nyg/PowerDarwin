@@ -152,7 +152,7 @@ public:
    UInt32 fStation, fTries, fMessages, fWaitSeconds, fJoinedSeconds, fSilentSeconds, fTargetBeacons, fTargetBeaconsSeen, fJoins, fLosses;
    SInt32 fSignal, fPowerLimit, fLastPower, fLastTSSI, fOFDMPower, fOFDMTSSI, fPowerTable[64];
    UInt16 fIdleTSSI;
-   UInt32 fOFDMFrames, fUnmeasuredCCK, fUnmeasuredOFDM, fOFDMSamples, fFragments;
+   UInt32 fOFDMFrames, fOFDMSent, fUnmeasuredCCK, fUnmeasuredOFDM, fOFDMSamples, fFragments;
    bool fRunning, fKeep, fEnabled, fWirelessOn, fTransmitWanted, fTransmitReady, fTransmitBarred, fSwitchOff;
    UInt32 fStartChannel, fChannel, fScanChannel, fNameLength, fBeacons, fNetworks, fMalformed, fOtherFrames, fReceived, fReceiveErrors, fErrorsBefore, fReportsBefore;
    UInt32 fInterrupts, fStrayInterrupts, fTransmitReports, fTransmitErrors;
@@ -166,8 +166,9 @@ public:
    CryptoAES fPairwise, fGroup[4];
    UInt8 fGroupBytes[4][16], fPendingGTK[16], fPendingGTKIndex;
    bool fGroupValid[4];
-   UInt32 fRateStep, fRateChance[kRateSteps], fRateTries[kRateSteps], fRateAcks[kRateSteps], fRateMeasured[kRateSteps], fRateClock, fRateFrames, fRateProbeEvery, fTransmitNext;
+   UInt32 fRateStep, fRateCount, fRateChance[kRateSteps], fRateTries[kRateSteps], fRateAcks[kRateSteps], fRateMeasured[kRateSteps], fRateClock, fRateFrames, fRateProbeEvery, fTransmitNext;
    bool fTransmitBusy[kTransmitFrames];
+   UInt8 fRateLadder[kRateSteps];
    UInt8 fKeyFrame[kEAPOLHeaderBytes + kEAPOLKeyBytes + kMaxKeyData];
    UInt8 fFrame[kTransmitMaxBody];
 

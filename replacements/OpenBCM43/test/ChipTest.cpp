@@ -295,6 +295,42 @@ static void testReportsTeachTheirStep(void)
    expect("a frame sent outside the rate control is reported as such", driver.learned == 3 && driver.learnedStep == kRateNone);
 }
 
+static void testOFDMFrames(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   UInt8 frame[64];
+   memset(frame, 0, sizeof(frame));
+   UInt32 index = driver.fTransmitNext;
+   UInt8 *header = driver.fTransmitBuffers.bytes + index * kTransmitFrameBytes;
+   // When
+   driver.sendFrame(frame, sizeof(frame), 108, 9);
+   // Then
+   expect("a frame at 54 Mbit/s gets bwn's OFDM header: encoding, rate code and PLCP",
+      (OSReadLittleInt16(header, kHeaderPHYControl) & kTransmitPHYOFDM) && header[kHeaderPHYRate] == 0xC && header[kHeaderFrameTypes] == 1 &&
+      OSReadLittleInt32(header, kHeaderPLCP) == (0xCu | (68u << 5)) && OSReadLittleInt32(header, kHeaderFallbackPLCP) == (0xCu | (68u << 5)));
+   // When
+   memset((UInt8 *)driver.chip.shared + kSharedTSSIOFDM, 26, 4);
+   driver.chip.samplesCCK = false;
+   reportSlot(driver, index);
+   // Then
+   expect("its report counts as an OFDM frame sent, and the OFDM detector's estimate covers it",
+      driver.learnedStep == 9 && driver.fOFDMSent == 1 && driver.fUnmeasuredOFDM == 0 && driver.fUnmeasuredCCK == 0 && driver.fOFDMSamples == 1 && driver.fTransmitReady);
+   // Given
+   OpenBCM43 unseen;
+   unseen.startTransmit();
+   unseen.chip.samplesCCK = false;
+   // When
+   for (int i = 0; i < kMaxUnmeasured; i++) {
+      UInt32 slot = unseen.fTransmitNext;
+      unseen.sendFrame(frame, sizeof(frame), 108, 9);
+      reportSlot(unseen, slot);
+   }
+   // Then
+   expect("32 OFDM frames sent with no OFDM estimate switch the chip off", !unseen.fWirelessOn && unseen.fTransmitBarred && unseen.fOFDMSent == kMaxUnmeasured);
+}
+
 int main(void)
 {
    testReceiveRing();
@@ -308,6 +344,7 @@ int main(void)
    testUnmeasuredReports();
    testStrangeReports();
    testReportsTeachTheirStep();
+   testOFDMFrames();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;
 }

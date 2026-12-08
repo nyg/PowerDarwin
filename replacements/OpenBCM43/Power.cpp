@@ -78,11 +78,13 @@ void OpenBCM43::barUnmeasured(void)
    barTransmission();
 }
 
-void OpenBCM43::countSent(void)
+void OpenBCM43::countSent(bool ofdm)
 {
    if (!fTransmitReady)
       return;
-   fUnmeasuredCCK++;
+   if (ofdm)
+      fOFDMSent++;
+   ++(ofdm ? fUnmeasuredOFDM : fUnmeasuredCCK);
    checkPower();
    barUnmeasured();
 }

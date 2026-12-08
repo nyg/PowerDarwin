@@ -132,6 +132,7 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 st
    fTransmitBusy[index] = true;
    fTransmitUnicast[index] = unicast;
    fTransmitStep[index] = step;
+   fTransmitOFDM[index] = ofdm;
    fTransmitNext = (index + 1) % kTransmitFrames;
    fTransmitQueued++;
    write32(kTransmitIndex, fTransmitNext * 2 * kDMADescriptorBytes);
@@ -166,7 +167,7 @@ void OpenBCM43::drainTransmitStatus(void)
       fTransmitTries += (status >> 12) & 0xF;
       if (fStation == kStationJoined)
          learnRate(fTransmitStep[index], (status & kTransmitStatusAcked) != 0, (status >> 12) & 0xF);
-      countSent();
+      countSent(fTransmitOFDM[index]);
       if (fSwitchOff)
          return;
    }
