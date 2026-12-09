@@ -75,7 +75,7 @@ bool OpenBCM43::startTransmit(void)
       IOLog("OpenBCM43: no transmit memory\n");
       return false;
    }
-   fTransmitNext = 0;
+   fTransmitNext = fTransmitOutstanding = 0;
    bzero(fTransmitBusy, sizeof(fTransmitBusy));
    UInt32 ring = fTransmitRing.address;
    write32(kTransmitControl, kTransmitEnable | kDMAParityDisable | ((ring >> 30) << kDMAAddressExtensionShift));
@@ -102,7 +102,7 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 st
 {
    UInt32 index = fTransmitNext;
 
-   if (!mayTransmit() || bytes < 24 || bytes > kTransmitMaxBody || fTransmitBusy[index]) {
+   if (!mayTransmit() || bytes < 24 || bytes > kTransmitMaxBody || fTransmitBusy[index] || fTransmitOutstanding >= kTransmitOutstanding) {
       fTransmitRefused++;
       return false;
    }
@@ -145,6 +145,7 @@ bool OpenBCM43::sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 st
    fTransmitFallbackOFDM[index] = fallbackOFDM;
    fTransmitNext = (index + 1) % kTransmitFrames;
    fTransmitQueued++;
+   fTransmitOutstanding++;
    write32(kTransmitIndex, fTransmitNext * 2 * kDMADescriptorBytes);
    return true;
 }
@@ -168,6 +169,7 @@ void OpenBCM43::drainTransmitStatus(void)
          continue;
       }
       fTransmitBusy[index] = false;
+      fTransmitOutstanding--;
       if (status & kTransmitStatusAcked)
          fTransmitAcked++;
       else if (fTransmitUnicast[index])

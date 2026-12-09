@@ -36,11 +36,27 @@ void OpenBCM43::finish(bool known)
    memset(frame, 0, sizeof(frame));
    UInt32 index = fTransmitNext;
    sendFrame(frame, sizeof(frame), 2);
-   lastCookie = ((kTransmitEngine + 1) << 28) | (((known ? index : 40) * 2 + 1) << 16);
-   chip.statuses++;
-   chip.reason |= kInterruptTransmitted;
+   push(known ? index : 40);
    if (chip.samplesCCK)
       memset((UInt8 *)chip.shared + kSharedTSSICCK, 58, 4);
+}
+
+void OpenBCM43::push(UInt32 index, UInt32 tries)
+{
+   chip.fifo[chip.statuses % kTestStatusDepth] = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16) | (tries << 12) | kTransmitStatusAcked | kTransmitStatusValid;
+   chip.statuses++;
+   chip.reason |= kInterruptTransmitted;
+}
+
+void OpenBCM43::complete(UInt32 frames)
+{
+   for (UInt32 i = 0; i < frames && chip.pending; i++) {
+      push(chip.done);
+      chip.done = (chip.done + 1) % kTransmitFrames;
+      chip.pending--;
+      if (chip.samplesCCK)
+         memset((UInt8 *)chip.shared + kSharedTSSICCK, 58, 4);
+   }
 }
 
 void OpenBCM43::report(bool known)
@@ -259,14 +275,96 @@ static void testStrangeReports(void)
    for (int i = 0; i < 100; i++)
       driver.report(false);
    // Then
-   expect("reports of unknown frames leave the ring full", driver.fTransmitStrange == 100 && driver.fTransmitQueued == kTransmitFrames);
+   expect("reports of unknown frames leave as many frames out as the chip keeps reports for", driver.fTransmitStrange == 100 &&
+      driver.fTransmitQueued == kTransmitOutstanding && driver.fTransmitOutstanding == kTransmitOutstanding);
+}
+
+static UInt32 queueFrames(OpenBCM43 &driver)
+{
+   UInt8 frame[64];
+   UInt32 queued = 0;
+
+   memset(frame, 0, sizeof(frame));
+   while (driver.sendFrame(frame, sizeof(frame), 2))
+      queued++;
+   return queued;
+}
+
+static void testHeldDrains(void)
+{
+   static const UInt32 sHolds[] = { 1, 4, 15, 16, 17, 22, 32, 100 };
+
+   for (UInt32 h = 0; h < sizeof(sHolds) / sizeof(sHolds[0]); h++) {
+      // Given
+      OpenBCM43 driver;
+      driver.startTransmit();
+      UInt32 queued = 0;
+      // When
+      for (int round = 0; round < 40; round++) {
+         queued += queueFrames(driver);
+         for (UInt32 i = 0; i < sHolds[h]; i++) {
+            driver.complete(1);
+            queued += queueFrames(driver);
+         }
+         driver.handleInterrupt();
+      }
+      driver.complete(kTransmitFrames);
+      driver.handleInterrupt();
+      // Then
+      expect("a held drain of any length leaves no more frames out than the chip keeps reports for", driver.chip.mostPending == kTransmitOutstanding);
+      expect("and loses no report", driver.fTransmitStrange == 0 && driver.fTransmitReports == queued && driver.fTransmitAcked == queued &&
+         driver.fTransmitOutstanding == 0 &&
+         queued >= 40 * (sHolds[h] < kTransmitOutstanding ? sHolds[h] : kTransmitOutstanding));
+   }
+}
+
+static void testReplyAtTheCap(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   driver.startReceive();
+   driver.replyToFrames = true;
+   queueFrames(driver);
+   UInt32 refused = driver.fTransmitRefused;
+   driver.complete(1);
+   driver.receiveOne(false, false);
+   // When
+   driver.handleInterrupt();
+   // Then
+   expect("an interrupt drains the reports before it takes the frames, so a reply to a frame finds the room a report freed",
+      driver.handled == 1 && driver.replies == 1 && driver.fTransmitOutstanding == kTransmitOutstanding && driver.fTransmitRefused == refused);
+   // When
+   driver.receiveOne(false, false);
+   driver.handleInterrupt();
+   // Then
+   expect("a frame that comes alone while the cap is reached gets no room for its reply", driver.handled == 2 && driver.replies == 1 &&
+      driver.fTransmitRefused == refused + 1);
+}
+
+static void testOverflow(void)
+{
+   // Given
+   OpenBCM43 driver;
+   driver.startTransmit();
+   UInt32 first = 15;
+   for (UInt32 i = 0; i <= kTestStatusDepth; i++) {
+      UInt32 slot = (first + i) % kTransmitFrames;
+      driver.fTransmitBusy[slot] = true;
+      driver.push(slot);
+   }
+   driver.fTransmitOutstanding = kTestStatusDepth + 1;
+   driver.fTransmitNext = (first + kTestStatusDepth + 1) % kTransmitFrames;
+   // When
+   driver.handleInterrupt();
+   // Then
+   expect("17 reports held lose the oldest and give the newest twice, as the chip does", driver.fTransmitReports == kTestStatusDepth + 1 &&
+      driver.fTransmitAcked == kTestStatusDepth && driver.fTransmitStrange == 1 && driver.fTransmitBusy[first] && driver.fTransmitOutstanding == 1);
 }
 
 static void reportSlot(OpenBCM43 &driver, UInt32 index)
 {
-   driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16);
-   driver.chip.statuses++;
-   driver.chip.reason |= kInterruptTransmitted;
+   driver.push(index);
    driver.handleInterrupt();
 }
 
@@ -349,9 +447,7 @@ static void testFallbackHeader(void)
    expect("both durations cover an OFDM acknowledgement at 6 Mbit/s",
       OSReadLittleInt16(header, kTransmitBodyOffset + 2) == 60 && OSReadLittleInt16(header, kHeaderFallbackDuration) == 60);
    // When
-   driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16) | (5 << 12);
-   driver.chip.statuses++;
-   driver.chip.reason |= kInterruptTransmitted;
+   driver.push(index, 5);
    driver.handleInterrupt();
    // Then
    expect("its report gives the rate control both steps and the tries", driver.learnedStep == 9 && driver.learnedFallback == 5 && driver.learnedTries == 5);
@@ -385,9 +481,7 @@ static void reportTries(OpenBCM43 &driver, UInt32 index, UInt32 tries, bool ofdm
 {
    if (ofdmSampled)
       memset((UInt8 *)driver.chip.shared + kSharedTSSIOFDM, 26, 4);
-   driver.lastCookie = ((kTransmitEngine + 1) << 28) | ((index * 2 + 1) << 16) | (tries << 12);
-   driver.chip.statuses++;
-   driver.chip.reason |= kInterruptTransmitted;
+   driver.push(index, tries);
    driver.handleInterrupt();
 }
 
@@ -445,6 +539,9 @@ int main(void)
    testBarWhileReceiving();
    testUnmeasuredReports();
    testStrangeReports();
+   testHeldDrains();
+   testReplyAtTheCap();
+   testOverflow();
    testReportsTeachTheirStep();
    testOFDMFrames();
    testFallbackHeader();

@@ -30,7 +30,7 @@ inline void IOSleep(unsigned) {}
 inline void OSSynchronizeIO(void) {}
 
 enum { kIOReturnSuccess = 0, kIODirectionInOut = 3, kIOMemoryPhysicallyContiguous = 16, kIODMACommandOutputHost32 = 1, PAGE_SIZE = 4096,
-   kLastPassiveChannel = 11, kTestRingAddress = 0x100000 };
+   kLastPassiveChannel = 11, kTestRingAddress = 0x100000, kTestStatusDepth = 16 };
 
 struct OSObject {};
 struct IOInterruptEventSource {
@@ -91,6 +91,7 @@ struct OpenBCM43Beacon { UInt8 channel; };
 
 struct Chip {
    UInt32 control, reason, dmaReason, receiveIndex, receiveSlot, statuses, taken, touchedOff;
+   UInt32 fifo[kTestStatusDepth], transmitIndex, done, pending, mostPending;
    bool gone, deaf, on, samplesCCK;
    UInt16 shared[0x100];
 };
@@ -102,7 +103,8 @@ public:
    IOInterruptEventSource source;
    IONetworkStats stats;
    IOGatedOutputQueue queue;
-   UInt32 handled, left, tornDown, lastCookie, learned, learnedStep, learnedFallback, learnedTries;
+   UInt32 handled, left, tornDown, learned, learnedStep, learnedFallback, learnedTries, replies;
+   bool replyToFrames;
    char why[64];
 
    IOPCIDevice *fPCI;
@@ -114,7 +116,7 @@ public:
    OpenBCM43Beacon fTarget;
    OpenBCM43Buffer fReceiveRing, fReceiveBuffers, fTransmitRing, fTransmitBuffers;
    UInt32 fReceiveSlot, fReceived, fReceiveErrors, fInterrupts, fStrayInterrupts, fTransmitErrors;
-   UInt32 fTransmitNext, fTransmitQueued, fTransmitReports, fTransmitAcked, fTransmitTries, fTransmitRefused, fTransmitStrange;
+   UInt32 fTransmitNext, fTransmitQueued, fTransmitReports, fTransmitAcked, fTransmitTries, fTransmitRefused, fTransmitStrange, fTransmitOutstanding;
    bool fTransmitBusy[kTransmitFrames], fTransmitUnicast[kTransmitFrames];
    UInt8 fTransmitStep[kTransmitFrames];
    bool fTransmitOFDM[kTransmitFrames];
@@ -158,6 +160,8 @@ public:
    bool receiveOne(bool mine, bool ofdm);
    void finish(bool known);
    void report(bool known);
+   void push(UInt32 index, UInt32 tries = 1);
+   void complete(UInt32 frames);
 
    UInt32 read32(UInt32 reg) {
       if (!chip.on)
@@ -173,7 +177,7 @@ public:
       if (reg == kDMAReceiveStatus)
          return chip.receiveSlot * kDMADescriptorBytes;
       if (reg == kTransmitStatus0)
-         return chip.taken < chip.statuses ? lastCookie | kTransmitStatusValid | kTransmitStatusAcked | (1 << 12) : 0;
+         return chip.taken < chip.statuses ? chip.fifo[chip.taken % kTestStatusDepth] : 0;
       if (reg == kTransmitStatus1)
          chip.taken++;
       return 0;
@@ -189,6 +193,13 @@ public:
          chip.dmaReason &= ~value;
       else if (reg == kDMAReceiveIndex)
          chip.receiveIndex = value;
+      else if (reg == kTransmitIndex) {
+         UInt32 slots = kTransmitFrames * 2 * kDMADescriptorBytes;
+         chip.pending += (value + slots - chip.transmitIndex) % slots / (2 * kDMADescriptorBytes);
+         chip.transmitIndex = value;
+         if (chip.pending > chip.mostPending)
+            chip.mostPending = chip.pending;
+      }
    }
    UInt16 readMemory16(UInt32, UInt32 offset) { return chip.shared[offset / 2]; }
    void writeMemory16(UInt32, UInt32 offset, UInt16 value) { chip.shared[offset / 2] = value; }
@@ -197,7 +208,14 @@ public:
    void learnReport(UInt32 step, UInt32 fallback, bool, UInt32 tries) { learned++; learnedStep = step; learnedFallback = fallback; learnedTries = tries; }
    void flushInput(void) {}
    static SInt32 signalOf(const UInt8 *) { return -50; }
-   void handleFrame(const UInt8 *, UInt32, SInt32) { handled++; }
+   void handleFrame(const UInt8 *, UInt32, SInt32) {
+      handled++;
+      if (replyToFrames) {
+         UInt8 reply[64];
+         memset(reply, 0, sizeof(reply));
+         replies += sendFrame(reply, sizeof(reply), 2);
+      }
+   }
    void leave(const char *reason) {
       if (fStation == kStationIdle)
          return;

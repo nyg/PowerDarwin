@@ -37,6 +37,7 @@ void OpenBCM43::publishStatistics(void)
       putNumber(dictionary, "Highest OFDM Estimate", (UInt32)fHighestOFDM);
    putNumber(dictionary, "Joins", fJoins);
    putNumber(dictionary, "Losses", fLosses);
+   putNumber(dictionary, "Transmit Stalls", fTransmitStalls);
    putNumber(dictionary, "Seconds", fJoinedSeconds);
    putNumber(dictionary, "Beacons", fTargetBeacons);
    putNumber(dictionary, "Frames Queued", fTransmitQueued);
