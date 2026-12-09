@@ -2813,6 +2813,68 @@ static void testPowerMemoryClearedAtBringUp(void)
    expect("a bring-up forgets the estimates of each step and the strongest step allowed", driver.fStrongestAllowed == 0 && driver.fPowerStep == 30 && run.steps == 41);
 }
 
+static void slotBeacon(OpenBCM43 &driver, UInt8 last, UInt16 capabilities)
+{
+   UInt8 frame[512], bssid[6];
+
+   memcpy(bssid, sAP, 6);
+   bssid[5] = last;
+   UInt32 bytes = beaconFrame(frame, bssid, "net", 2, 0, 0);
+   OSWriteLittleInt16(frame, 34, capabilities);
+   driver.handleFrame(frame, bytes, -50);
+}
+
+static void testSlotTime(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   attach(driver);
+   // When
+   reach(driver, ap, kStationAssociating, true);
+   slotBeacon(driver, 0x55, 0x0411);
+   // Then
+   expect("the slot stays at the chip's 20 us until the association", driver.slotWrites == 0 && !driver.fShortSlot);
+   // When
+   answer(driver, kManagementAssociationResponse, 0x0411, 0, 0xC001);
+   // Then
+   expect("an association answered with Short Slot sets 9 us", driver.slotWrites == 1 && driver.slotValue == kMACSlotTimeBase + kShortSlot &&
+      driver.fShortSlot);
+   // When
+   sendMessage1(driver, ap, 1);
+   sendMessage3(driver, ap, 2);
+   slotBeacon(driver, 0x55, 0x0411);
+   // Then
+   expect("beacons that keep it change nothing", driver.fStation == kStationJoined && driver.slotWrites == 1);
+   // When
+   slotBeacon(driver, 0x55, 0x0011);
+   // Then
+   expect("a beacon of the network without Short Slot sets 20 us while joined", driver.slotWrites == 2 &&
+      driver.slotValue == kMACSlotTimeBase + kLongSlot && !driver.fShortSlot);
+   // When
+   slotBeacon(driver, 0x99, 0x0411);
+   // Then
+   expect("another network's beacons change nothing", driver.slotWrites == 2 && !driver.fShortSlot);
+   // When
+   slotBeacon(driver, 0x55, 0x0411);
+   slotBeacon(driver, 0x55, 0x0411);
+   // Then
+   expect("Short Slot back sets 9 us once", driver.slotWrites == 3 && driver.slotValue == kMACSlotTimeBase + kShortSlot);
+   // When
+   answer(driver, kManagementDeauthentication, 6, 0, 0);
+   driver.stationStep();
+   for (int i = 0; i < 32; i++)
+      ap.aNonce[i] += 3;
+   reach(driver, ap, kStationAssociating, false);
+   // Then
+   expect("a join starts again from the chip's 20 us", !driver.fShortSlot && driver.slotWrites == 3);
+   // When
+   answer(driver, kManagementAssociationResponse, 0x0011, 0, 0xC001);
+   slotBeacon(driver, 0x55, 0x0011);
+   // Then
+   expect("an association answered without Short Slot keeps 20 us", !driver.fShortSlot && driver.slotWrites == 3);
+}
+
 int main(void)
 {
    gTrue.kind = gFalse.kind = OSBoolean::kKind;
@@ -2886,6 +2948,7 @@ int main(void)
    testPowerAboveTargetBansStep();
    testPowerMemoryClearedAtBringUp();
    testNoise();
+   testSlotTime();
    printf("%d checks, %d failures\n", sChecks, sFailures);
    return sFailures != 0;
 }

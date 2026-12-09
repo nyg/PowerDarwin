@@ -38,6 +38,7 @@ void OpenBCM43::publishStatistics(void)
    putNumber(dictionary, "Joins", fJoins);
    putNumber(dictionary, "Losses", fLosses);
    putNumber(dictionary, "Transmit Stalls", fTransmitStalls);
+   putNumber(dictionary, "Slot Time", fShortSlot ? kShortSlot : kLongSlot);
    putNumber(dictionary, "Seconds", fJoinedSeconds);
    putNumber(dictionary, "Beacons", fTargetBeacons);
    putNumber(dictionary, "Frames Queued", fTransmitQueued);
