@@ -33,6 +33,8 @@ void OpenBCM43::handleFrame(const UInt8 *frame, UInt32 length, SInt32 signal)
    if (fStation >= kStationAuthenticating && length >= kBeaconElementsOffset && !memcmp(frame + 16, fTarget.bssid, 6)) {
       fTargetBeacons++;
       fSignal += signal - fSignal / 16;
+      if (fStation >= kStationHandshake)
+         setSlot(OSReadLittleInt16(frame, 34) & kCapabilityShortSlot);
    }
    const UInt8 *name = 0, *rsn = 0, *country = 0;
    UInt32 rsnLength = 0, countryLength = 0, rateCount = 0;

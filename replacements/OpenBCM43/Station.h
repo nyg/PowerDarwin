@@ -23,6 +23,8 @@ enum {
    kFirstWaitSeconds = 2,
    kLongestWaitSeconds = 60,
    kSettledSeconds = 10,
+   kLongSlot = 20,
+   kShortSlot = 9,
    kTransmitErrorSeconds = 15
 };
 

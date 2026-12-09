@@ -13,7 +13,7 @@ cc -O1 -g $check -c -o "$work/Crypto.o" Crypto.c
 mkdir "$work/station" "$work/chip" "$work/teardown"
 cp Supplicant.cpp Data.cpp Station.cpp Scan.cpp Power.cpp Command.cpp Firmware.cpp PHY.h Station.h Supplicant.h Transmit.h MAC.h DMA.h Crypto.h test/HostTest.cpp "$work/station"
 sed -n '/^struct OpenBCM43Beacon/,/^};/p' OpenBCM43.h > "$work/beacon.h"
-for method in forgetSession forgetKeys clearCounters waitsLong countReplay startJoin leave lose endAssociation waitToJoin monitor join parseRSN parseCountry \
+for method in forgetSession forgetKeys clearCounters waitsLong countReplay startJoin leave lose endAssociation waitToJoin monitor setSlot join parseRSN parseCountry \
    signalOf handleFrame startScan scanStep scanAction reportScan setState buildHeader chooseTarget stationStep stationAction stationFrame \
    sendKeyFrame keyFrameValid installGroupKey takeKeyData takeEAPOL resetRates rateStale learnRate learnReport fallbackStep chooseRateStep buildDataHeader sendProtected sendEAPOL takeData flushInput \
    barTransmission estimatePower takePower checkPower barUnmeasured countSent countReport countReceived resetPower holdPower adjustPower takeProperties microcodeValid walkInitialValues releaseFirmware keepFirmware; do

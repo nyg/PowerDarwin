@@ -134,7 +134,7 @@ public:
    UInt8 lastRate, lastStep, lastFallbackRate, lastFallback;
    UInt32 sentBytes[16], sentCount, linkActive, linkChanges, powerUps, tearDowns, channelSwitches, published;
    bool powerFails, transmitFails, suspendFails, firmwareLoaded;
-   UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue, attenuations, lastBaseband, lastRadio;
+   UInt32 suspends, halts, writes32, writes16, lastRegister, lastValue, attenuations, lastBaseband, lastRadio, slotValue, slotWrites;
    UInt8 stubFirmware[sizeof(OSData)];
    UInt16 shared[0x80];
    IOTimerEventSource stubTimer, stubScanTimer;
@@ -160,7 +160,7 @@ public:
    SInt32 fPeakCCK[kPowerSteps], fPeakOFDM[kPowerSteps];
    UInt32 fStrongestAllowed;
    UInt32 fOFDMFrames, fOFDMSent, fUnmeasuredCCK, fUnmeasuredOFDM, fOFDMSamples, fFragments;
-   bool fRunning, fKeep, fEnabled, fWirelessOn, fTransmitWanted, fTransmitReady, fTransmitBarred, fSwitchOff;
+   bool fRunning, fKeep, fEnabled, fWirelessOn, fTransmitWanted, fTransmitReady, fTransmitBarred, fSwitchOff, fShortSlot;
    UInt32 fStartChannel, fChannel, fScanChannel, fNameLength, fBeacons, fNetworks, fMalformed, fOtherFrames, fReceived, fReceiveErrors, fErrorsBefore, fReportsBefore;
    UInt32 fInterrupts, fStrayInterrupts, fTransmitReports, fTransmitErrors;
    UInt8 fName[32];
@@ -224,7 +224,15 @@ public:
    void writeRAM(UInt32, UInt32) {}
    UInt32 read32(UInt32) { return 0; }
    void write32(UInt32 reg, UInt32 value) { writes32++; lastRegister = reg; lastValue = value; }
-   void write16(UInt32 reg, UInt16 value) { writes16++; lastRegister = reg; lastValue = value; }
+   void write16(UInt32 reg, UInt16 value) {
+      writes16++;
+      lastRegister = reg;
+      lastValue = value;
+      if (reg == kMACSlotTime) {
+         slotValue = value;
+         slotWrites++;
+      }
+   }
    void drainTransmitStatus(void) {}
    void publishStatistics(void) { published++; }
    void publishNetworks(void) {}
