@@ -26,6 +26,8 @@ enum {
    kMACTimeHigh = 0x188,
    kMACTimeConfigStart = 0x18C,
    kMACCFPPreTBTT = 0x612,
+   kMACSlotTime = 0x684,
+   kMACSlotTimeBase = 510,
    kMACPowerUpDelay = 0x6A8,
    kMACCommand = 0x124,
    kRAMControl = 0x130,

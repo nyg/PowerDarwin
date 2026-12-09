@@ -436,7 +436,7 @@ static long number(CFDictionaryRef dictionary, const char *key)
 
 static int printStatus(int verbose)
 {
-   static const char *names[] = { "Joins", "Losses", "Seconds", "Beacons", "Frames Queued", "Frames Reported", "Frames Acknowledged",
+   static const char *names[] = { "Joins", "Losses", "Slot Time", "Seconds", "Beacons", "Frames Queued", "Frames Reported", "Frames Acknowledged",
       "Frame Tries", "Frames Refused", "Transmit Errors", "Packets Dropped", "Data Sent", "Data Received", "Receive Errors",
       "Decryption Errors", "Replays", "Duplicates", "Duplicates With Retry", "Out Of Order", "Group Replays", "Missing",
       "Plaintext Dropped", "Fragments Dropped", "Group Rekeys", "Power Samples", "Power Estimate", "OFDM Frames", "OFDM Frames Sent", "OFDM Power Samples",

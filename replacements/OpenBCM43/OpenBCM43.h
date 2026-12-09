@@ -190,6 +190,7 @@ private:
    UInt32 fWaitSeconds;
    UInt32 fJoinedSeconds;
    UInt32 fSilentSeconds;
+   bool fShortSlot;
    UInt32 fTargetBeacons;
    UInt32 fTargetBeaconsSeen;
    SInt32 fSignal;
@@ -393,6 +394,7 @@ private:
    void endAssociation(const char *why);
    void waitToJoin(void);
    void monitor(void);
+   void setSlot(bool shortSlot);
    void publishStatistics(void);
    void publishNetworks(void);
    void buildHeader(UInt8 *frame, UInt8 type);

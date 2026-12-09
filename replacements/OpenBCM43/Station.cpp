@@ -202,6 +202,15 @@ void OpenBCM43::monitor(void)
    fStationTimer->setTimeoutMS(kMonitorMilliseconds);
 }
 
+void OpenBCM43::setSlot(bool shortSlot)
+{
+   if (shortSlot == fShortSlot || !fWirelessOn)
+      return;
+   fShortSlot = shortSlot;
+   write16(kMACSlotTime, kMACSlotTimeBase + (shortSlot ? kShortSlot : kLongSlot));
+   IOLog("OpenBCM43: slot time %u us\n", shortSlot ? kShortSlot : kLongSlot);
+}
+
 void OpenBCM43::buildHeader(UInt8 *frame, UInt8 type)
 {
    bzero(frame, kManagementHeaderBytes);
@@ -253,6 +262,7 @@ void OpenBCM43::chooseTarget(void)
       (unsigned)fTarget.beacons, (int)fTarget.signal, fTarget.country ? "with a country" : "without a country", (int)fPowerLimit);
    fSignal = fTarget.signal * 16;
    fTargetBeacons = fTargetBeaconsSeen = fSilentSeconds = fJoinedSeconds = 0;
+   fShortSlot = false;
    setAddressFilter(kMACFilterSelf, fSPROM.address);
    setAddressFilter(kMACFilterBSSID, fTarget.bssid);
    for (UInt32 i = 0; i < 12; i += 4) {
@@ -357,6 +367,7 @@ void OpenBCM43::stationFrame(const UInt8 *frame, UInt32 length)
             lose("association refused");
             return;
          }
+         setSlot(OSReadLittleInt16(body, 0) & kCapabilityShortSlot);
          setState(kStationHandshake);
          fStationTimer->setTimeoutMS(kHandshakeTimeoutMilliseconds);
       } else if ((type == kManagementDeauthentication || type == kManagementDisassociation) && bytes >= 2) {
