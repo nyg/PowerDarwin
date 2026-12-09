@@ -19,6 +19,7 @@ enum {
    kHandshakeTimeoutMilliseconds = 5000,
    kMonitorMilliseconds = 1000,
    kBeaconLossSeconds = 6,
+   kReportLossSeconds = 5,
    kFirstWaitSeconds = 2,
    kLongestWaitSeconds = 60,
    kSettledSeconds = 10,

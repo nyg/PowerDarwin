@@ -18,6 +18,8 @@ enum {
    kTransmitFrameEnd = 0x40000000,
    kTransmitInterrupt = 0x20000000,
    kTransmitFrames = 32,
+   // The chip keeps 16 transmit reports; a 17th written before the host reads overwrites the oldest (measured on a BCM4318 with OpenFWWF 5.2).
+   kTransmitOutstanding = 16,
    kTransmitSlots = kTransmitFrames * 2,
    kTransmitFrameBytes = 4096,
    kTransmitHeaderBytes = 110,

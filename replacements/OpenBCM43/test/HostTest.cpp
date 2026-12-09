@@ -470,6 +470,13 @@ static void testTransmit(void)
    expect("a full ring stalls", status == kIOReturnOutputStall && driver.fOutputStalled);
    // When
    driver.fTransmitBusy[driver.fTransmitNext] = false;
+   driver.fOutputStalled = false;
+   driver.fTransmitOutstanding = kTransmitOutstanding;
+   status = driver.outputPacket(&packet, 0);
+   // Then
+   expect("so do as many frames out as the chip keeps reports for", status == kIOReturnOutputStall && driver.fOutputStalled);
+   // When
+   driver.fTransmitOutstanding = 0;
    driver.fChannel = 8;
    status = driver.outputPacket(&packet, 0);
    // Then
@@ -1150,6 +1157,61 @@ static void testWaiting(void)
    other.stationStep();
    // Then
    expect("and starts nothing", other.fStation == kStationWaiting && other.powerUps == starts);
+}
+
+static void testReportLoss(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   attach(driver);
+   reach(driver, ap, kStationJoined, true);
+   driver.fTransmitOutstanding = 3;
+   // When
+   for (int i = 0; i < 30; i++) {
+      hear(driver, "net", 2, -50);
+      driver.fTransmitReports++;
+      driver.stationStep();
+   }
+   // Then
+   expect("frames out with reports coming in keep it joined", driver.fStation == kStationJoined && driver.fTransmitStalls == 0);
+   // When
+   driver.fTransmitOutstanding = 0;
+   for (int i = 0; i < 30; i++) {
+      hear(driver, "net", 2, -50);
+      driver.stationStep();
+   }
+   // Then
+   expect("so does no report with no frame out", driver.fStation == kStationJoined && driver.fTransmitStalls == 0);
+   // When
+   driver.fTransmitOutstanding = 1;
+   for (UInt32 i = 0; i < kReportLossSeconds - 1; i++) {
+      hear(driver, "net", 2, -50);
+      driver.stationStep();
+   }
+   // Then
+   expect("four seconds without a report for a frame out are allowed", driver.fStation == kStationJoined && driver.fTransmitStalls == 0);
+   // When
+   hear(driver, "net", 2, -50);
+   driver.stationStep();
+   // Then
+   expect("the fifth ends the association, counted as a stall, and keeps the key", driver.fStation == kStationWaiting && driver.fTransmitStalls == 1 &&
+      driver.fLosses == 1 && !driver.fWirelessOn && driver.fHasPMK && !driver.linkActive);
+   expect("it waits two seconds", driver.stubTimer.armed && driver.stubTimer.timeout == 2000);
+   // When
+   driver.stationStep();
+   for (int i = 0; i < 32; i++)
+      ap.aNonce[i] += 3;
+   reach(driver, ap, kStationJoined, false);
+   // Then
+   expect("it joins again with no frame out", driver.fStation == kStationJoined && driver.fJoins == 2 && driver.fTransmitOutstanding == 0);
+   // When
+   for (UInt32 i = 0; i < kReportLossSeconds; i++) {
+      hear(driver, "net", 2, -50);
+      driver.stationStep();
+   }
+   // Then
+   expect("and stays joined", driver.fStation == kStationJoined && driver.fTransmitStalls == 1);
 }
 
 static void testMonitor(void)
@@ -2772,6 +2834,7 @@ int main(void)
    testCommands();
    testRejoin();
    testWaiting();
+   testReportLoss();
    testMonitor();
    testCountry();
    testBadBeacons();
