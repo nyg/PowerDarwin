@@ -165,6 +165,7 @@ public:
    UInt32 fInterrupts, fStrayInterrupts, fTransmitReports, fTransmitErrors;
    UInt8 fName[32];
    UInt32 fTransmitQueued, fTransmitAcked, fTransmitTries, fTransmitRefused, fTransmitStrange, fPowerSamples;
+   UInt32 fTransmitOutstanding, fTransmitStalls, fTransmitReportsSeen, fReportSilentSeconds;
    UInt32 fRekeys, fDataSent, fDataReceived, fDecryptErrors, fReplays, fPlaintextDropped, fOutputDropped;
    UInt32 fDuplicates, fRetryDuplicates, fOutOfOrder, fGroupReplays, fMissing;
    bool fHasPMK, fPTKReady, fPairwiseInstalled, fReplayValid, fOutputStalled, fInputQueued;
@@ -201,6 +202,7 @@ public:
       fWirelessOn = true;
       fChannel = fTransmitWanted ? fStartChannel : 1;
       fTransmitReady = fTransmitWanted;
+      fTransmitOutstanding = 0;
       return true;
    }
    void tearDown(void) {

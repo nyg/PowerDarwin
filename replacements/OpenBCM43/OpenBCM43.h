@@ -160,6 +160,10 @@ private:
    UInt32 fTransmitTries;
    UInt32 fTransmitRefused;
    UInt32 fTransmitStrange;
+   UInt32 fTransmitOutstanding;
+   UInt32 fTransmitStalls;
+   UInt32 fTransmitReportsSeen;
+   UInt32 fReportSilentSeconds;
    UInt32 fPowerSamples;
    SInt32 fLastPower;
    SInt32 fLastTSSI;

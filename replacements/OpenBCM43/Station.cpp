@@ -74,7 +74,7 @@ void OpenBCM43::clearCounters(void)
    fOFDMFrames = fOFDMSent = fOFDMSamples = fFragments = 0;
    fRekeys = fDataSent = fDataReceived = fDecryptErrors = fReplays = fPlaintextDropped = 0;
    fDuplicates = fRetryDuplicates = fOutOfOrder = fGroupReplays = fMissing = 0;
-   fJoins = fLosses = fReceiveErrors = 0;
+   fJoins = fLosses = fReceiveErrors = fTransmitStalls = 0;
 }
 
 IOReturn OpenBCM43::join(const UInt8 *name, UInt32 length, const UInt8 *key, bool keep)
@@ -193,6 +193,14 @@ void OpenBCM43::monitor(void)
       lose("no beacon");
       return;
    }
+   if (!fTransmitOutstanding || fTransmitReports != fTransmitReportsSeen) {
+      fTransmitReportsSeen = fTransmitReports;
+      fReportSilentSeconds = 0;
+   } else if (++fReportSilentSeconds >= kReportLossSeconds) {
+      fTransmitStalls++;
+      lose("transmission stalled");
+      return;
+   }
    adjustPower();
    if (++fJoinedSeconds >= kSettledSeconds)
       fWaitSeconds = kFirstWaitSeconds;
@@ -261,7 +269,7 @@ void OpenBCM43::chooseTarget(void)
    IOLog("OpenBCM43: network found on channel %u, %u beacons, %d dBm, %s, limit %d quarter dBm\n", fTarget.channel,
       (unsigned)fTarget.beacons, (int)fTarget.signal, fTarget.country ? "with a country" : "without a country", (int)fPowerLimit);
    fSignal = fTarget.signal * 16;
-   fTargetBeacons = fTargetBeaconsSeen = fSilentSeconds = fJoinedSeconds = 0;
+   fTargetBeacons = fTargetBeaconsSeen = fSilentSeconds = fJoinedSeconds = fReportSilentSeconds = 0;
    fShortSlot = false;
    setAddressFilter(kMACFilterSelf, fSPROM.address);
    setAddressFilter(kMACFilterBSSID, fTarget.bssid);
