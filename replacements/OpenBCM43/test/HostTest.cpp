@@ -471,10 +471,10 @@ static void testTransmit(void)
    // When
    driver.fTransmitBusy[driver.fTransmitNext] = false;
    driver.fOutputStalled = false;
-   driver.fTransmitOutstanding = kTransmitOutstanding;
+   driver.fTransmitOutstanding = kTransmitOutstanding - kTransmitReserved;
    status = driver.outputPacket(&packet, 0);
    // Then
-   expect("so do as many frames out as the chip keeps reports for", status == kIOReturnOutputStall && driver.fOutputStalled);
+   expect("so does data two frames below as many as the chip keeps reports for", status == kIOReturnOutputStall && driver.fOutputStalled);
    // When
    driver.fTransmitOutstanding = 0;
    driver.fChannel = 8;
@@ -487,6 +487,28 @@ static void testTransmit(void)
    status = driver.outputPacket(&packet, 0);
    // Then
    expect("nothing is sent before it has joined", status == kIOReturnOutputDropped && driver.stubStats.outputErrors == 2);
+}
+
+static void testTransmitReserve(void)
+{
+   // Given
+   OpenBCM43 driver;
+   AccessPoint ap;
+   joinWith(driver, ap);
+   ap.gtkIndex = 2;
+   driver.fTransmitOutstanding = kTransmitOutstanding - kTransmitReserved;
+   UInt32 sent = driver.sentCount;
+   // When
+   sendGroupKey(driver, ap, 10, 0, true);
+   driver.fTransmitOutstanding++;
+   sendGroupKey(driver, ap, 11, 0, true);
+   // Then
+   expect("the driver's own frames take the two places data leaves", driver.fRekeys == 2 && driver.sentCount == sent + 2);
+   // When
+   driver.fTransmitOutstanding++;
+   sendGroupKey(driver, ap, 12, 0, true);
+   // Then
+   expect("but none beyond what the chip keeps reports for", driver.fTransmitOutstanding == kTransmitOutstanding && driver.sentCount == sent + 2);
 }
 
 struct Receiver {
@@ -2823,6 +2845,7 @@ int main(void)
    testBadMessages();
    testForgedVersion();
    testTransmit();
+   testTransmitReserve();
    testReceive();
    testFragments();
    testReplays();

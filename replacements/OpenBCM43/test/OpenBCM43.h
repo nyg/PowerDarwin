@@ -182,7 +182,7 @@ public:
 
    bool mayTransmit(void) { return fWirelessOn && fTransmitReady && fChannel == fTarget.channel; }
    bool sendFrame(const UInt8 *frame, UInt32 bytes, UInt8 rate, UInt8 step = kRateNone, UInt8 fallbackRate = 0, UInt8 fallbackStep = kRateNone) {
-      if (!mayTransmit())
+      if (!mayTransmit() || fTransmitOutstanding >= kTransmitOutstanding)
          return false;
       lastRate = rate;
       lastStep = step;

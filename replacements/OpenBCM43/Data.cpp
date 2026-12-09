@@ -201,7 +201,7 @@ UInt32 OpenBCM43::outputPacket(mbuf_t packet, void *param)
       freePacket(packet);
       return kIOReturnOutputDropped;
    }
-   if (fTransmitBusy[fTransmitNext] || fTransmitOutstanding >= kTransmitOutstanding) {
+   if (fTransmitBusy[fTransmitNext] || fTransmitOutstanding >= kTransmitOutstanding - kTransmitReserved) {
       fOutputStalled = true;
       return kIOReturnOutputStall;
    }
