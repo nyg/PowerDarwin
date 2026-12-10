@@ -43,7 +43,7 @@ InterfaceNamer gives each interface its BSD name, `en0` for the first Ethernet p
 
 ## An SSH login
 
-sshd does not run until someone connects. launchd listens on port 22 itself, as `ssh.plist`'s `Sockets` key asks, and on each connection starts the job. The job is marked `inetdCompatibility`, so launchd starts launchproxy, which accepts the connection, puts it on the new process's standard input and output, and runs the job's program: `sshd-keygen-wrapper`, which makes the host keys if there are none, then runs `sshd -i`. launchproxy also gives each connection a security session of its own, with `SessionCreate` ([Security and login sessions](security.md)). On the image, `ssh.plist` stays `Disabled`, as Apple installs it, until the first boot turns SSH on ([Making the image](../method/making-the-image.md#the-first-boot)).
+sshd does not run until someone connects. launchd listens on port 22 itself, as `ssh.plist`'s `Sockets` key asks, and on each connection starts the job. The job is marked `inetdCompatibility`, so launchd starts launchproxy, which accepts the connection, puts it on the new process's standard input and output, and runs the job's program: `sshd-keygen-wrapper`, which makes the host keys if there are none, then runs `sshd -i`, or `sshd -i` itself where `configure-image` could make only some of the keys. launchproxy also gives each connection a security session of its own, with `SessionCreate` ([Security and login sessions](security.md)). On the image, `ssh.plist` stays `Disabled`, as Apple installs it, until `configure-image` turns SSH on, with logins by key only unless it is told to allow passwords ([Making the image](../method/making-the-image.md#setting-it-up)).
 
 ```mermaid
 sequenceDiagram

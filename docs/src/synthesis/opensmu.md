@@ -409,7 +409,7 @@ OpenSMU's code is the project's, under the MIT licence in its own [LICENSE](http
 | Howard Hinnant's date algorithms | public domain | the day counts |
 | The iMac's device tree, and Leopard's IORegistry | | node and property names, the platform functions, and values to compare with |
 
-Tiger's thermal profile is published source, so the fan values come from a published source. Leopard's closed profile, version 3.4.0d0, holds the same values: its `IOPlatformThermalProfile` dictionary is identical to 186.3.1's.
+Tiger's thermal profile is published source, so the fan values come from a published source. The control loops that Leopard loads show the same targets and gains in its IORegistry.
 
 ## How it is proved
 

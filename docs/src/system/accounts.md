@@ -4,17 +4,17 @@
 
 - How a console login goes from getty through `login` and PAM to a shell, and which PAM module checks the password.
 - Where accounts live: in DirectoryService's local directory, or in `/etc/master.passwd` when DirectoryService is not running.
-- How `passwd` keeps a password as a shadow hash, and why `pam_securityserver` comes before `pam_unix`.
+- How `passwd` keeps a password as a shadow hash, why `pam_securityserver` comes before `pam_unix`, and how the administrator account runs commands as root with `sudo`.
 - How OpenDirectory is built without the closed parts it includes, and why pam_modules and system_cmds are built twice.
 - Which projects DirectoryService pulls in, Kerberos, Cyrus SASL, LDAP.framework, the password server, SQLite and tcl, and how their builds differ from Apple's.
 
 ## What works
 
-On QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), root logs in on the console and over SSH. getty prints `login:`, `login` hands the password to PAM, and PAM checks it with `pam_securityserver`, which asks securityd, which asks DirectoryService; `pam_unix` stands behind it for an account that still has a `crypt()` hash. launchd starts DirectoryService on demand, and Libinfo reads accounts and groups from its local directory. `passwd` changes a password, which DirectoryService keeps as a shadow hash, and `chsh` changes a login shell, as tested in QEMU. How root gets its first password, in a test image, at the first boot or from `install-image`, is told in [Making the image](../method/making-the-image.md#roots-password).
+On QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), root logs in on the console and over SSH. getty prints `login:`, `login` hands the password to PAM, and PAM checks it with `pam_securityserver`, which asks securityd, which asks DirectoryService; `pam_unix` stands behind it for an account that still has a `crypt()` hash. launchd starts DirectoryService on demand, and Libinfo reads accounts and groups from its local directory. `passwd` changes a password, which DirectoryService keeps as a shadow hash, and `chsh` changes a login shell, as tested in QEMU. A new image has no account to log in with: `install-image`, or `configure-image` on an image for QEMU, makes an administrator account, which runs commands as root with `sudo`, while root keeps no password; a test image gives root a test password ([Making the image](../method/making-the-image.md#accounts)).
 
 ## A console login
 
-launchd starts getty on the console from its job `com.apple.getty`, through `first-boot`, which at the first boot asks for root's password ([launchd, startup and the system log](startup.md#jobs-and-the-consoles-getty)). getty opens the console, prints a banner and `login:`, reads a name, and runs `login` with it. login asks for the password and hands both to PAM, the pluggable authentication modules: a library that reads a policy file per service, here `/etc/pam.d/login`, and calls the modules it lists in four phases. Apple's file for `login`, in pam 32.1, has these lines for the `auth` and `session` phases; the `account` phase calls `pam_permit` and the `password` phase `pam_deny`:
+launchd starts getty on the console from its job `com.apple.getty` ([launchd, startup and the system log](startup.md#jobs-and-the-consoles-getty)). getty opens the console, prints a banner and `login:`, reads a name, and runs `login` with it. login asks for the password and hands both to PAM, the pluggable authentication modules: a library that reads a policy file per service, here `/etc/pam.d/login`, and calls the modules it lists in four phases. Apple's file for `login`, in pam 32.1, has these lines for the `auth` and `session` phases; the `account` phase calls `pam_permit` and the `password` phase `pam_deny`:
 
 ```text
 auth       required       pam_nologin.so
@@ -61,7 +61,18 @@ DirectoryService's daemon is built with all its plug-ins, and they bring in a wh
 
 ## Passwords and shadow hashes
 
-`passwd` changes a password through DirectoryService, which then keeps the account's password as a shadow hash in `/var/db/shadow/hash` and leaves `********` where the `crypt()` hash was. `pam_unix` cannot check that; `pam_securityserver` can, as it asks securityd, which asks DirectoryService. So `pam.d/login`, `pam.d/sshd` and `pam.d/su` list it first, as Apple ships them ([D84](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d84), a dropped row, is in [Kinds of deviation](../synthesis/kinds-of-deviation.md)), and `pam_unix` stays behind it for an account that still has a `crypt()` hash, such as root's in a test image ([Making the image](../method/making-the-image.md#roots-password)).
+`passwd` changes a password through DirectoryService, which then keeps the account's password as a shadow hash in `/var/db/shadow/hash` and leaves `********` where the `crypt()` hash was. `pam_unix` cannot check that; `pam_securityserver` can, as it asks securityd, which asks DirectoryService. So `pam.d/login`, `pam.d/sshd` and `pam.d/su` list it first, as Apple ships them ([D84](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d84), a dropped row, is in [Kinds of deviation](../synthesis/kinds-of-deviation.md)), and `pam_unix` stays behind it for an account that still has a `crypt()` hash, such as root's in a test image ([Making the image](../method/making-the-image.md#accounts)).
+
+## The administrator and sudo
+
+Root has no password on a new image, as on Leopard, where Setup Assistant makes the first account and root stays disabled. `configure-image`, which `install-image` runs, makes that account before the first boot: a record in the local directory, in the groups `staff` and `admin`, with a shadow hash of its password, and a home folder in `/Users` ([Making the image](../method/making-the-image.md#setting-it-up)). `sudo` 1.6.8p12, from Apple's sudo 28, runs a command as root for a user whom `/etc/sudoers` allows, once that user has typed their own password. Apple's file, which the image has as it is, ends with two rules:
+
+```text
+root	ALL=(ALL) ALL
+%admin	ALL=(ALL) ALL
+```
+
+`%admin` names the group. sudo, built by Apple with `-D__APPLE_MEMBERD__`, asks DirectoryService whether the user is in it through `mbr_check_membership`, and checks the password with PAM's `sudo` policy, which lists `pam_securityserver` first, as `login` does. sudo keeps its timestamps in `/var/db/sudo`.
 
 ## OpenDirectory
 
@@ -78,6 +89,8 @@ Five projects make the console login:
 - `pam_modules`: Apple's own modules, `pam_unix`, `pam_uwtmp`, `pam_afpmount`, `pam_launchd`, `pam_sacl` and `pam_securityserver`.
 - `system_cmds`: `getty`, `login`, `passwd`, `chpass`, `reboot`, `halt`, `shutdown`, `sysctl`, `dmesg`, `dynamic_pager` and the rest.
 - `text_cmds`: `cat`, `ed`, `head`, `tail`, `sed`, `sort`, `wc` and 28 others.
+
+sudo 28 comes after them, with its build list's dependencies, pam and bsm among them, unchanged.
 
 make-test-image copies their Roots into the image and installs the getty job ([Making the image](../method/making-the-image.md)).
 
@@ -207,13 +220,13 @@ On an image without DirectoryService, booted in QEMU with `-v`, getty printed `D
 
 With the directory stack on the image, launchd started DirectoryService on demand, root logged in on the console through it, and `id` listed root's groups from the local directory.
 
-With D126 to D128, CFOpenDirectory and OpenDirectory were built at the end of the build order, then system_cmds and pam_modules again, and an image made with `make-test-image --release` was started in QEMU. Its first boot asked for root's password, with a first-boot that wrote the password's DES hash ([Making the image](../method/making-the-image.md#the-first-boot)), and SSH took it. `passwd`, run over SSH, asked twice for a new one, and DirectoryService then held it as a shadow hash: root's record had `;ShadowHash;` as its `authentication_authority` and `********` as its `passwd`, and `/var/db/shadow/hash` a file named after root's GUID. The old password was refused on the console and over SSH, and so were the new one's first 8 characters; the new one was accepted, on the console and over SSH, before and after a restart, which asked for nothing. `chsh -s /bin/bash root` changed root's shell in the local directory, the next SSH login started bash, and `chsh -s /bin/sh root` put it back.
+With D126 to D128, CFOpenDirectory and OpenDirectory were built at the end of the build order, then system_cmds and pam_modules again, and an image made with `make-test-image --release` was started in QEMU. Root was given a password as a DES hash, and SSH took it. `passwd`, run over SSH, asked twice for a new one, and DirectoryService then held it as a shadow hash: root's record had `;ShadowHash;` as its `authentication_authority` and `********` as its `passwd`, and `/var/db/shadow/hash` a file named after root's GUID. The old password was refused on the console and over SSH, and so were the new one's first 8 characters; the new one was accepted, on the console and over SSH, before and after a restart, which asked for nothing. `chsh -s /bin/bash root` changed root's shell in the local directory, the next SSH login started bash, and `chsh -s /bin/sh root` put it back.
 
 ### On the iMac
 
 The image without DirectoryService, started from Open Firmware with `setenv boot-args -v` and `boot sata/k2-sata@0/@0:4,\\:tbxi`, printed `Darwin/BSD (localhost) (console)` and `login:`, and root logged in to `-sh` in `/var/root`.
 
-An image of the builds with D126 to D128 was installed with `install-image`, which set root's password. `passwd`, run over SSH, changed it; then, before and after a restart, the old password and the new one's first 8 characters were refused over SSH and by `login`, run in an SSH terminal, and the new one was accepted, while securityd logged `checkpw() succeeded` and `Succeeded authorizing right system.login.tty` for each login. Inside an SSH session `login` then stops at its session phase, as `pam_launchd` makes a new session only from getty; the iMac's own console was not tried with that password. [Making the image](../method/making-the-image.md#the-first-boot) tells how the password that `install-image` sets logged in on the iMac's console.
+An image of the builds with D126 to D128 was installed with an `install-image` that set root's password as a shadow hash. `passwd`, run over SSH, changed it; then, before and after a restart, the old password and the new one's first 8 characters were refused over SSH and by `login`, run in an SSH terminal, and the new one was accepted, while securityd logged `checkpw() succeeded` and `Succeeded authorizing right system.login.tty` for each login. Inside an SSH session `login` then stops at its session phase, as `pam_launchd` makes a new session only from getty; the iMac's own console was not tried with that password.
 
 ## What is missing
 
@@ -228,5 +241,5 @@ An image of the builds with D126 to D128 was installed with `install-image`, whi
 - [patches/pam_modules-36.2/](https://github.com/nyg/PowerDarwin/blob/master/patches/pam_modules-36.2/), [patches/system_cmds-433.8/](https://github.com/nyg/PowerDarwin/blob/master/patches/system_cmds-433.8/), [patches/Libinfo-278.0.3/](https://github.com/nyg/PowerDarwin/blob/master/patches/Libinfo-278.0.3/), [patches/OpenDirectory-39/](https://github.com/nyg/PowerDarwin/blob/master/patches/OpenDirectory-39/), [patches/DirectoryService-514.25/](https://github.com/nyg/PowerDarwin/blob/master/patches/DirectoryService-514.25/), [patches/Kerberos-75.10.11/](https://github.com/nyg/PowerDarwin/blob/master/patches/Kerberos-75.10.11/), [patches/passwordserver_sasl-118.1/](https://github.com/nyg/PowerDarwin/blob/master/patches/passwordserver_sasl-118.1/).
 - [env/CFBridgingPriv.h](https://github.com/nyg/PowerDarwin/blob/master/env/CFBridgingPriv.h), D126's stand-in; [env/CoreServices/](https://github.com/nyg/PowerDarwin/blob/master/env/CoreServices/) and [env/ApplicationServices/](https://github.com/nyg/PowerDarwin/blob/master/env/ApplicationServices/), D67's.
 - [manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order) and [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist).
-- [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image): the getty job, the test password's hash and `root.plist`.
-- In system_cmds-433.8: `getty.tproj/com.apple.getty.plist`, `login.tproj/login.c`. In pam-32.1: `pam.d/login`, `pam/libpam/pam_handlers.c`. In Libinfo-278.0.3: `lookup.subproj/lu_group.c`. In DirectoryService-514.25: `PlugIns/BSD/FlatFileNode.cpp`.
+- [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image): the getty job, the test password's hash and `root.plist`. [scripts/configure-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/configure-image): the administrator account.
+- In system_cmds-433.8: `getty.tproj/com.apple.getty.plist`, `login.tproj/login.c`. In sudo-28: `Makefile`, `sudo/sudoers`, `patches/patch-sudoers` and `patches/DVG-4130827_memberd_group_resolution.patch`. In pam-32.1: `pam.d/login`, `pam/libpam/pam_handlers.c`. In Libinfo-278.0.3: `lookup.subproj/lu_group.c`. In DirectoryService-514.25: `PlugIns/BSD/FlatFileNode.cpp`.

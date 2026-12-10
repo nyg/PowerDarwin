@@ -221,7 +221,7 @@ The programs of awk, gnutar, gnuzip, file, lsof, top and curl, and those of bzip
 
 ### Real tasks, in QEMU and on the iMac
 
-Two images were tested this way: one with awk, tar, gzip, file, lsof, top and curl, and a release image with every command of this chapter, whose first boot asked for root's password. `check-image` found every file of each in the Roots of the builds, but those that `make-test-image` writes ([Making the image](../method/making-the-image.md#checking-every-file)), and the checks of `make-release` found the release image fit to publish. Each was booted in QEMU, then installed with `install-image` on the iMac and started there, with files served by the current Mac. Each command did the same task on both machines, with the same result:
+Two images were tested this way: one with awk, tar, gzip, file, lsof, top and curl, and a release image with every command of this chapter. `check-image` found every file of each in the Roots of the builds, but those that `make-test-image` writes ([Making the image](../method/making-the-image.md#checking-every-file)), and the checks of `make-release` found the release image fit to publish. Each was booted in QEMU, then installed with `install-image` on the iMac and started there, with files served by the current Mac. Each command did the same task on both machines, with the same result:
 
 - `awk` summed a column, counted the regular files of `/usr/bin` and their bytes, and found the account with user ID 0 in `/etc/passwd`;
 - `diff -u` made a patch that `patch` applied, after which `cmp` found the two files the same; `diff -r`, `diff3` and `sdiff` compared folders and files;
@@ -272,7 +272,7 @@ Current sites refuse the handshake: example.com with `sslv3 alert handshake fail
 
 ## What is missing
 
-- Other commands of Leopard's, such as `bc`, `sudo` and `zsh`, whose projects are not built ([What does not work yet](../synthesis/not-yet.md)).
+- Other commands of Leopard's, such as `bc`, `ftp` and `zsh`, whose projects are not built ([What does not work yet](../synthesis/not-yet.md)).
 - HTTPS to current sites, which need TLS 1.2 ([HTTPS](#https)).
 - `arch`, which needs the closed Foundation ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43)).
 - Quarantine marks: `tar` marks no file it extracts, as the quarantine library is closed ([D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122)).

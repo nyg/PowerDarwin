@@ -10,8 +10,15 @@ export wayback_fetch="$root/scripts/wayback-fetch"
 export dest="$root/roots"
 export site="src.macosforge.org/Roots"
 export mirror="https://github.com/nyg/PowerDarwin-roots/releases/download/roots-9L30"
-resolve=
-[[ ${1:-} == --resolve || ! -s $sums ]] && resolve=1
+resolve= record=
+for arg; do
+   case $arg in
+      --resolve) resolve=1 ;;
+      --record) record=1 ;;
+      *) echo "usage: fetch-roots [--resolve] [--record]" >&2; exit 1 ;;
+   esac
+done
+[[ -s $sums ]] || resolve=1
 mkdir -p "$dest"
 
 sha256() { if command -v shasum > /dev/null; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
@@ -104,8 +111,13 @@ touch "$sums"
 added=0
 while read -r file; do
    grep -q "  $file\$" "$sums" && continue
-   sha256 "$file" >> "$sums"
-   added=$((added + 1))
+   if [[ -n $record ]]; then
+      sha256 "$file" >> "$sums"
+      added=$((added + 1))
+   else
+      echo "no recorded hash: roots/$file (fetch-roots --record adds it to manifest/9L30-roots.sha256)" >&2
+      failed=1
+   fi
 done < <(find . -name '*.tar.gz' | sed 's|^\./||' | sort)
 LC_ALL=C sort -k2 -o "$sums" "$sums"
 echo "$(wc -l < "$sums" | tr -d ' ') hashes in manifest/9L30-roots.sha256, $added new"

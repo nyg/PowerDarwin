@@ -35,7 +35,7 @@ The project builds the versions of `9L30`, and nothing else, for two reasons.
 - It is the last Leopard, so it holds every fix Apple made to it. Leopard is also the last Mac OS X that runs on PowerPC: 10.6 is for Intel Macs only.
 - Exact versions make every result comparable. When our build of a project imports the same symbols and has the same sections as Apple's binary of the same version, the build is right; if the versions differed, a difference could come from either.
 
-Rule 1 of the project makes it a requirement: "Projects and versions are those of darwinbuild's `9L30` build list (`manifest/9L30.tsv`), plus open firmware, with its assembler, for a device whose own is closed." A project changes version only to take Apple's own fix from a later release, or to build the nearest version Apple published when it never published 9L30's. [The rules](rules.md) explains it with the other four.
+Rule 1 of the project makes it a requirement: "Projects and versions are those of darwinbuild's `9L30` build list (`manifest/9L30.tsv`), plus open firmware, with its assembler, for a device whose own is closed." A project changes version only when Apple never published 9L30's version, to build the nearest one it did publish; Apple's own fix from a later release comes as a patch. [The rules](rules.md) explains it with the other four.
 
 ## Projects and versions
 
@@ -163,7 +163,7 @@ Apple's Roots are Apple binaries, and some are binaries of closed projects, such
 1. It follows `inherits` from `9L30` down to `9A581` and, for each of the nine builds, saves the Wayback Machine's listing of that build's `Roots/` folder.
 2. For each entry of `manifest/9L30-roots.tsv`, it looks for the Root and the headers Root, first in the build that set the entry's version and in later builds, which have the same version, then in earlier builds, which have older ones.
 3. It records what it found in [manifest/9L30-roots-used.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30-roots-used.tsv): `exact` when the Root has the entry's version, `older` when only an earlier build had one, `none` when no build had it. Of the 410 entries, 320 are `exact`, 32 `older` and 58 `none`.
-4. It downloads the files it found, as above, and records the SHA-256 of each new one in `9L30-roots.sha256`.
+4. It downloads the files it found, as above. Given `--record`, it records the SHA-256 of each new one in `9L30-roots.sha256`; without it, it lists each Root whose hash is not recorded and fails, as `fetch-sources` does for a source.
 
 An `older` Root stands in for a project only until the project is built from source; it never stands for the version itself ([D3](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d3)). darwinbuild does the same on its own: when a build's folder has no Root for a project, it looks in the build that list inherits from.
 

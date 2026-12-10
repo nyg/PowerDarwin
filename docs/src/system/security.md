@@ -55,7 +55,7 @@ It makes a subset and moves the process into it, asks securityd to set up a secu
 
 Three programs call it at login:
 
-- launchd, for a job whose file sets the `SessionCreate` key, in the child it forks before it starts the job (launchd-258.25, `launchd_core_logic.c`). system_cmds' `com.apple.getty`, the job that runs `getty` on the console, through `first-boot` on the image, sets it ([launchd, startup and the system log](startup.md#jobs-and-the-consoles-getty)), and so does X11apps' `org.x.xdm`, the job that runs xdm at boot once turned on ([X11](x11.md#xdm-at-boot)).
+- launchd, for a job whose file sets the `SessionCreate` key, in the child it forks before it starts the job (launchd-258.25, `launchd_core_logic.c`). system_cmds' `com.apple.getty`, the job that runs `getty` on the console, sets it ([launchd, startup and the system log](startup.md#jobs-and-the-consoles-getty)), and so does X11apps' `org.x.xdm`, the job that runs xdm at boot once turned on ([X11](x11.md#xdm-at-boot)).
 - launchproxy, for each connection to a job that launchd runs in the way of inetd, one program per connection. OpenSSH's `com.openssh.sshd` is such a job, with `inetdCompatibility` and `SessionCreate`, so launchproxy calls `SessionCreate` in the child it forks for each SSH connection, before it starts `sshd-keygen-wrapper` and through it `sshd` ([Ethernet, DHCP and SSH](network.md)).
 - launchctl, when it sets up a `Background` session.
 

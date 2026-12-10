@@ -5,6 +5,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 out=${1:?usage: generate <output folder>}
 work=$(mktemp -d)
 java=${JAVA:-java}
+"$root/scripts/check-sha256" "$root/manifest/9L30.sha256" "$root/sources" Security-55471.tar.gz libsecurity_codesigning-36924.tar.gz
 
 tar xzf "$root/sources/Security-55471.tar.gz" -C "$work" Security-Security-55471/libsecurity_codesigning/antlr2
 tar xzf "$root/sources/libsecurity_codesigning-36924.tar.gz" -C "$work" libsecurity_codesigning-libsecurity_codesigning-36924/requirements.grammar

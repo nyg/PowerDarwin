@@ -3,21 +3,27 @@ set -euo pipefail
 
 usage="usage: sudo install-image [--image=<image.dmg>]
           [--shrink=<volume> --size=<size> | --partition=<partition> | --disk=<disk>]
+          [--user=<name>] [--full-name=<name>] [--host-name=<name>]
+          [--authorized-keys=<file>] [--host-keys=<folder>] [--password-login | --no-password-login]
           [--time-zone=<zone>] [--ntp-server=<host>] [--startup-disk | --no-startup-disk]
           [--without-x11] [--yes]
 
 Run on a PowerPC Mac under Leopard. Restores the image that build-image made
 (default /private/var/tmp/PowerDarwin.dmg), or a release's unpacked
-PowerDarwin-<name>.img, onto one partition, then sets its time zone, NTP server
-and root password, and makes its SSH host keys. With --without-x11, it first
-removes X11: /usr/X11 and what the image holds for it elsewhere. The partition is
-either a new one, made by shrinking a Journaled HFS+ volume that keeps its files
-(--shrink, such as --shrink=disk0s3 --size=10G), an existing one that is erased
-(--partition=disk0s4), or a whole disk that is erased (--disk=disk1). It asks for
-what the options do not give, and reads root's password from the terminal."
+PowerDarwin-<name>.img, onto one partition, then sets its time zone and NTP server
+and runs configure-image on it: an administrator account with its password, the
+host name, the SSH keys, and whether SSH takes passwords (see configure-image).
+Root keeps no password; the account runs commands as root with sudo. With
+--without-x11, it first removes X11: /usr/X11 and what the image holds for it
+elsewhere. The partition is either a new one, made by shrinking a Journaled HFS+
+volume that keeps its files (--shrink, such as --shrink=disk0s3 --size=10G), an
+existing one that is erased (--partition=disk0s4), or a whole disk that is erased
+(--disk=disk1). It asks for what the options do not give, and reads the account's
+password from the terminal."
 
 image=/private/var/tmp/PowerDarwin.dmg
 mode= device= size= zone= ntp_server= startup= without_x11= x11_projects= yes=
+user= full_name= host_name= keys= host_keys= password_login=
 for arg; do
    case $arg in
       --image=*) image=${arg#--image=} ;;
@@ -29,6 +35,13 @@ for arg; do
       --ntp-server=*) ntp_server=${arg#--ntp-server=} ;;
       --startup-disk) startup=yes ;;
       --no-startup-disk) startup=no ;;
+      --user=*) user=${arg#--user=} ;;
+      --full-name=*) full_name=${arg#--full-name=} ;;
+      --host-name=*) host_name=${arg#--host-name=} ;;
+      --authorized-keys=*) keys=${arg#--authorized-keys=} ;;
+      --host-keys=*) host_keys=${arg#--host-keys=} ;;
+      --password-login) password_login=yes ;;
+      --no-password-login) password_login=no ;;
       --without-x11) without_x11=1 ;;
       --yes) yes=1 ;;
       *) echo "$usage" >&2; exit 1 ;;
@@ -37,7 +50,7 @@ done
 device=${device#/dev/}
 minimum=$((2 * 1024 * 1024 * 1024))
 repo=$(cd "$(dirname "$0")/.." && pwd)
-set_root_password=$repo/overlay/usr/libexec/set-root-password
+configure_image=$repo/scripts/configure-image
 
 die() { echo "install-image: $*" >&2; exit 1; }
 info() { diskutil info "$1" 2>/dev/null | sed -n "s|^ *$2: *||p" | head -1; }
@@ -87,12 +100,23 @@ check_not_in_use() {
 
 [[ $(id -u) -eq 0 ]] || die "run it as root: sudo $0"
 [[ $(sw_vers -productVersion) == 10.5* ]] || die "it runs under Mac OS X 10.5 Leopard"
-[[ -x $set_root_password ]] || die "no $set_root_password: run it from a clone of the repo or an unpacked kit"
+[[ -x $configure_image ]] || die "no $configure_image: run it from a clone of the repo or an unpacked kit"
 if [[ -n $without_x11 ]]; then
    [[ -s $repo/manifest/x11-projects ]] || die "no $repo/manifest/x11-projects, the list of X11's projects: run it from a clone of the repo or an unpacked kit"
    x11_projects=$(tr '\n' ' ' < "$repo/manifest/x11-projects")
 fi
 [[ -f $image ]] || die "no image at $image: make it with build-image, or give --image"
+probe=$(mktemp -d /tmp/install-image.XXXXXX)
+if hdiutil attach -readonly -nobrowse -noverify -mountpoint "$probe" "$image" > /dev/null 2>&1; then
+   fit=no
+   [[ -x $probe/usr/bin/sudo && -f $probe/usr/lib/pam/pam_securityserver.so ]] && fit=yes
+   hdiutil detach "$probe" > /dev/null 2>&1 || true
+   rmdir "$probe"
+   [[ $fit == yes ]] || die "$image has no sudo or no pam_securityserver: it was made before configure-image, so install it with the install-image of its own release"
+else
+   rmdir "$probe"
+   die "hdiutil cannot attach $image"
+fi
 
 if [[ -z $mode ]]; then
    diskutil list
@@ -142,17 +166,42 @@ host_zone=${host_zone#/usr/share/zoneinfo/}
 host_ntp=$(sed -n 's/^server[[:space:]]*\([^[:space:]]*\).*/\1/p' /etc/ntp.conf 2>/dev/null | head -1)
 [[ -n $ntp_server ]] || ntp_server=$(ask "NTP server" "${host_ntp:-time.apple.com}")
 [[ $ntp_server =~ ^[A-Za-z0-9.:-]+$ ]] || die "$ntp_server is not a host name or address"
-read -r -s -p "root's password on PowerDarwin: " password || die "no password given"; echo
-read -r -s -p "the same again: " again || die "no password given"; echo
-[[ -n $password ]] || die "root needs a password to log in"
+[[ -n $user ]] || user=$(ask "name of the administrator account, which runs commands as root with sudo" "${SUDO_USER:-}")
+[[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $user != root ]] || die "the account's name is 1 to 31 lower-case letters, digits, _ and -, starting with a letter or _, and not root"
+[[ -n $full_name ]] || full_name=$(ask "its full name" "$user")
+IFS= read -r -s -p "its password: " password || die "no password given"; echo
+IFS= read -r -s -p "the same again: " again || die "no password given"; echo
+[[ -n $password ]] || die "the account needs a password"
 [[ $password == "$again" ]] || die "the two passwords differ"
 [[ ${#password} -le 127 ]] || die "the password is longer than 127 characters"
+[[ -n $host_name ]] || host_name=$(ask "host name, or none to have it found by DHCP, DNS or Bonjour" none)
+[[ $host_name != none ]] || host_name=
+if [[ -z $keys ]]; then
+   default_keys=
+   home=/var/root
+   if [[ -n ${SUDO_USER:-} ]]; then home=$(dscl . -read "/Users/$SUDO_USER" NFSHomeDirectory 2> /dev/null | awk '{ print $2 }'); fi
+   for key in "$home/.ssh/authorized_keys" "$home/.ssh/id_rsa.pub"; do
+      if [[ -f $key ]]; then default_keys=$key; break; fi
+   done
+   keys=$(ask "file of SSH public keys to log in with, or none" "${default_keys:-none}")
+fi
+[[ $keys != none ]] || keys=
+[[ -z $keys || -f $keys ]] || die "no file $keys"
+[[ -z $host_keys || -d $host_keys ]] || die "no folder $host_keys"
+[[ -n $password_login ]] || case $(ask "allow SSH logins by password (y or n)" n) in y|Y|yes) password_login=yes ;; *) password_login=no ;; esac
 [[ -n $startup ]] || case $(ask "make PowerDarwin the startup disk (y or n)" n) in y|Y|yes) startup=yes ;; *) startup=no ;; esac
+configure_args=(--user="$user" --full-name="$full_name")
+[[ -z $host_name ]] || configure_args+=(--host-name="$host_name")
+[[ -z $keys ]] || configure_args+=(--authorized-keys="$keys")
+[[ -z $host_keys ]] || configure_args+=(--host-keys="$host_keys")
+[[ $password_login == no ]] || configure_args+=(--password-login)
+"$configure_image" --check "${configure_args[@]}" || die "nothing was changed"
 
 echo
 echo "$plan"
 [[ -z $without_x11 ]] || echo "X11 is removed from it."
 echo "Time zone $zone, NTP server $ntp_server, and $([[ $startup == yes ]] && echo "it becomes the startup disk" || echo "the startup disk stays as it is")."
+echo "Administrator $user ($full_name), host name ${host_name:-found by the network}, $([[ -n $keys ]] && echo "SSH keys from $keys" || echo "no SSH key"), SSH logins by password $([[ $password_login == yes ]] && echo allowed || echo "off")."
 if [[ -z $yes ]]; then
    [[ $(ask "type yes to go on") == yes ]] || die "nothing was changed"
 fi
@@ -171,16 +220,6 @@ boot=$(bless --getBoot 2>/dev/null || true)
 boot=${boot#/dev/}
 boot_uuid=
 [[ -n $boot ]] && boot_uuid=$(info "$boot" 'Volume UUID')
-
-make_host_keys() (
-   local type file
-   umask 022
-   for type in rsa1:ssh_host_key rsa:ssh_host_rsa_key dsa:ssh_host_dsa_key; do
-      file=$1/${type#*:}
-      rm -f "$file" "$file.pub"
-      ssh-keygen -q -t "${type%%:*}" -f "$file" -N '' -C '' < /dev/null
-   done
-)
 
 receipt_paths() {
    sed -n -e 's|^[0-9a-f]\{40\} 10[0-7]\{4\} [0-9]* [0-9]* [0-9]* \./||p' \
@@ -316,16 +355,7 @@ fi
 ln -sfh "/usr/share/zoneinfo/$zone" "$mount_point/private/etc/localtime"
 echo "server $ntp_server" > "$mount_point/private/etc/ntp.conf"
 chmod 644 "$mount_point/private/etc/ntp.conf"
-if [[ -f $mount_point/usr/lib/pam/pam_securityserver.so ]]; then
-   printf '%s\n' "$password" | "$set_root_password" "$mount_point"
-else
-   echo "this image has no pam_securityserver: only the first 8 characters of root's password count"
-   hash=$(printf '%s\n' "$password" | openssl passwd -crypt -stdin)
-   sed -i '' "s|^root:[^:]*:|root:$hash:|" "$mount_point/private/etc/master.passwd"
-   /usr/libexec/PlistBuddy -c "Set :passwd:0 $hash" "$mount_point/private/var/db/dslocal/nodes/Default/users/root.plist"
-fi
-echo "making the SSH host keys"
-make_host_keys "$mount_point/private/etc"
+printf '%s\n' "$password" | "$configure_image" --volume="$mount_point" "${configure_args[@]}"
 
 if [[ $startup == yes ]]; then
    bless --mount "$mount_point" --setOF
@@ -336,8 +366,8 @@ cat <<EOF
 
 PowerDarwin is on $target, mounted at $mount_point.
 $(if [[ $startup == yes ]]; then echo "It is the startup disk: restart to start it."; else echo "To start it, restart holding Option and choose it in the Startup Manager."; fi)
-Log in as root, on the console or over SSH, which its first boot turns on: a current OpenSSH client needs
-   ssh -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 root@<its address>
+Log in as $user, on the console or, if configure-image turned SSH on, over SSH: a current OpenSSH client needs
+   ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 $user@<its address>
 To make $startup_volume the startup disk again, run this on PowerDarwin, then reboot:
-   bless --mount "/Volumes/$startup_volume" --setOF
+   sudo bless --mount "/Volumes/$startup_volume" --setOF
 EOF

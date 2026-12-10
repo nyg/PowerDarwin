@@ -11,10 +11,14 @@ used="$root/manifest/9L30-roots-used.tsv"
 
 roots_used() {
    while IFS=$'\t' read -r name _ _ rootbuild _ hdrsbuild; do
-      [[ $rootbuild != - ]] && echo "$rootbuild/$name.root.tar.gz"
-      [[ $hdrsbuild != - ]] && echo "$hdrsbuild/$name.hdrs.tar.gz"
+      if [[ $rootbuild != - ]]; then echo "$rootbuild/$name.root.tar.gz"; fi
+      if [[ $hdrsbuild != - ]]; then echo "$hdrsbuild/$name.hdrs.tar.gz"; fi
    done < "$used"
 }
+
+files=$(roots_used)
+present=$(cd "$root/roots" && for file in $files; do [[ ! -f $file ]] || echo "$file"; done)
+[[ -z $present ]] || "$root/scripts/check-sha256" "$root/manifest/9L30-roots.sha256" "$root/roots" $present
 
 if [[ $target == --here=* ]]; then
    cache="${target#--here=}/Roots/.DownloadCache"
@@ -27,7 +31,7 @@ if [[ $target == --here=* ]]; then
          echo "missing: $root/roots/$file" >&2
          missing=1
       fi
-   done < <(roots_used)
+   done <<< "$files"
    ls "$cache" | wc -l
    exit $missing
 fi
@@ -36,7 +40,7 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 while read -r file; do
    ln -s "$root/roots/$file" "$stage/${file##*/}"
-done < <(roots_used)
+done <<< "$files"
 
 find -L "$stage" -type l -exec sh -c 'echo "missing: $(readlink "$1")" >&2' _ {} \;
 COPYFILE_DISABLE=1 tar -chf - -C "$stage" . | ssh "$target" "mkdir -p $folder/Roots/.DownloadCache && tar -xf - -C $folder/Roots/.DownloadCache"
