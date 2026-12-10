@@ -756,6 +756,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **xnu**: Darwin's kernel: Mach, a BSD layer and IOKit. See [What Darwin is](../background/what-darwin-is.md).
 
+**XPostFacto**: Ryan Rempel's installer of Mac OS X on PowerPC Macs that Apple does not support, with kernel extensions built from Darwin's sources and fixed. See [History](../background/history.md#nearby-projects).
+
 **XQuartz**: the X Window System for current macOS, whose X.Org server shows X windows among the Mac's own, as Leopard's Xquartz does; the image's programs reach it over SSH. See [X11](../system/x11.md#x11-over-ssh).
 
 **Xquartz**: Leopard's X server, which draws X windows among the Mac's own through the closed window server; not built ([D136](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d136)). See [X11](../system/x11.md).
