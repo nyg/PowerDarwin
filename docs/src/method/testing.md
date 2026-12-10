@@ -26,7 +26,7 @@ The BuildRoot is a chroot too, and every build tests the Roots installed in it. 
 
 ### QEMU's `mac99`
 
-QEMU emulates a whole PowerPC Mac on the current Mac. Its `mac99` machine is a G4 Power Mac, `PowerMac3,1`, with OpenBIOS as its Open Firmware ([PowerPC Macs](../background/powerpc-macs.md)). It is the bench anyone can run: no PowerPC Mac is needed, and nothing has to be restored before a test. The project used QEMU 11.1.3 on macOS, and Debian 13's QEMU 10.0.13 on Linux.
+QEMU emulates a whole PowerPC Mac on the current Mac. Its `mac99` machine is a G4 Power Mac, `PowerMac3,1`, with OpenBIOS as its Open Firmware ([PowerPC Macs](../background/powerpc-macs.md)). It is the bench anyone can run: no PowerPC Mac is needed, and nothing has to be restored before a test.
 
 [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu) `<raw image> [boot-args] [CD image] [USB disk image]` starts it:
 
