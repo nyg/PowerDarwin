@@ -51,12 +51,17 @@ problems=0
 problem() { echo "  NOT FIT: $*"; problems=$((problems + 1)); }
 
 echo "checking every file of $image against the Roots of $folder"
-"$repo/scripts/check-image" "$image" "$folder" > "$work/check-image.txt"
-written='^/(Library/Preferences/SystemConfiguration/(com\.apple\.Boot|autodiskmount)\.plist|System/Library/Extensions\.mkext|System/Library/LaunchDaemons/(com\.apple\.getty|smbd)\.plist|System/Library/CoreServices/SystemVersion\.plist|private/etc/(ntp\.conf|rc\.common|hostconfig|smb\.conf)|private/var/db/dyld/shared_region_roots/Darwin\.paths|usr/bin/dsymutil|usr/include/(AssertMacros|Availability|AvailabilityInternal|AvailabilityMacros|ConditionalMacros|Endian|MacErrors|MacTypes|TargetConditionals)\.h|System/Library/Frameworks/CoreServices\.framework/Versions/A/Frameworks/CarbonCore\.framework/Versions/A/Headers/MacTypes\.h|usr/share/doc/PowerDarwin/.*)$'
+"$repo/scripts/check-image" "$image" "$folder" > "$work/check-image.txt" || true
+written='^/(Library/Preferences/SystemConfiguration/(com\.apple\.Boot|autodiskmount)\.plist|System/Library/Extensions\.mkext|System/Library/LaunchDaemons/(com\.apple\.getty|smbd)\.plist|System/Library/CoreServices/SystemVersion\.plist|private/etc/(ntp\.conf|rc\.common|hostconfig|smb\.conf|sshd_config|pam\.d/xdm)|usr/X11/var/cache/fontconfig/[0-9a-f]{32}-[a-z0-9]+\.cache-[0-9]+|private/var/db/dyld/shared_region_roots/Darwin\.paths|usr/bin/dsymutil|usr/include/(AssertMacros|Availability|AvailabilityInternal|AvailabilityMacros|ConditionalMacros|Endian|MacErrors|MacTypes|TargetConditionals)\.h|System/Library/Frameworks/CoreServices\.framework/Versions/A/Frameworks/CarbonCore\.framework/Versions/A/Headers/MacTypes\.h|usr/share/doc/PowerDarwin/.*)$'
 sed -n '1p' "$work/check-image.txt"
 sed '1d; s/^/  /' "$work/check-image.txt"
-sed '1d' "$work/check-image.txt" | grep -Ev "$written" > "$work/unexpected.txt" || true
+x11_report='Mach-O files in /usr/X11; links to libraries the image lacks:'
+x11_links='symbolic links in /usr/X11 that dangle or point into a build folder:'
+grep -qF "$x11_report" "$work/check-image.txt" || problem "check-image did not finish: its report has no /usr/X11 section"
+awk -v h="$x11_report" 'NR == 1 { next } index($0, h) { exit } { print }' "$work/check-image.txt" | grep -Ev "$written" > "$work/unexpected.txt" || true
 while IFS= read -r file; do problem "$file is from no Root, and make-test-image does not write it"; done < "$work/unexpected.txt"
+awk -v h="$x11_report" -v l="$x11_links" 'index($0, h) { x = 1; next } $0 == l { next } x' "$work/check-image.txt" > "$work/x11.txt"
+while IFS= read -r line; do problem "in /usr/X11, $line"; done < "$work/x11.txt"
 
 mkdir "$mount"
 hdiutil attach -readonly -nobrowse -owners on -mountpoint "$mount" "$image" > /dev/null

@@ -87,7 +87,7 @@ The book's Method chapters explain each script, and how to build one project at 
 
 ## Install it
 
-Each [release](https://github.com/nyg/PowerDarwin/releases) has the image, `PowerDarwin-<name>.img.gz`, a raw disk, gzipped; `PowerDarwin-<name>-source.tar`, the source of every binary on it; and `SHA256SUMS`. Check and unpack them with `shasum -a 256 -c SHA256SUMS` and `gunzip PowerDarwin-<name>.img.gz`.
+Each [release](https://github.com/nyg/PowerDarwin/releases) has the image, `PowerDarwin-<name>.img.gz`, a raw disk, gzipped; `PowerDarwin-<name>-source.tar`, the source of every binary on it; and `SHA256SUMS`. Check and unpack them with `shasum -a 256 -c SHA256SUMS` and `gunzip PowerDarwin-<name>.img.gz`. Release `9L30-1` predates `configure-image` and holds no `sudo`, so the steps below refuse it: install it with the scripts and README of [its own tag](https://github.com/nyg/PowerDarwin/tree/9L30-1).
 
 ### In QEMU
 
