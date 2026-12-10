@@ -26,7 +26,7 @@ The BuildRoot is a chroot too, and every build tests the Roots installed in it. 
 
 ### QEMU's `mac99`
 
-QEMU emulates a whole PowerPC Mac on the current Mac. Its `mac99` machine is a G4 Power Mac, `PowerMac3,1`, with OpenBIOS as its Open Firmware ([PowerPC Macs](../background/powerpc-macs.md)). It is the bench anyone can run: no PowerPC Mac is needed, and nothing has to be restored before a test. The project used QEMU 11.1.3.
+QEMU emulates a whole PowerPC Mac on the current Mac. Its `mac99` machine is a G4 Power Mac, `PowerMac3,1`, with OpenBIOS as its Open Firmware ([PowerPC Macs](../background/powerpc-macs.md)). It is the bench anyone can run: no PowerPC Mac is needed, and nothing has to be restored before a test. The project used QEMU 11.1.3 on macOS, and Debian 13's QEMU 10.0.13 on Linux.
 
 [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu) `<raw image> [boot-args] [CD image] [USB disk image]` starts it:
 
@@ -40,7 +40,7 @@ exec qemu-system-ppc \
    -boot c \
    -prom-env "boot-args=$boot_args" \
    -g 1024x768x32 \
-   -display cocoa,zoom-to-fit=on \
+   ${display_args[@]+"${display_args[@]}"} \
    -nic user,model=sungem,hostfwd=tcp:127.0.0.1:"$ssh_port"-:22 \
    -monitor unix:"$monitor",server,nowait \
    -serial file:"${image%.*}.serial.log"
@@ -48,7 +48,7 @@ exec qemu-system-ppc \
 
 - `via=pmu` gives the machine a PMU, the power controller of many G4 Macs, and puts its keyboard on USB.
 - `-prom-env` sets the Open Firmware variable `boot-args`, the kernel's arguments, before the machine starts: `-v -s` by default, a verbose boot to a single-user shell, or `-v` for a multi-user boot.
-- `-display cocoa,zoom-to-fit=on` scales the 1024×768 screen to the window, so the window can be made larger than the screen's pixels.
+- On macOS, `-display cocoa,zoom-to-fit=on` scales the 1024×768 screen to the window, so the window can be made larger than the screen's pixels. On Linux, QEMU opens its own default window, GTK's or SDL's.
 - The optional CD image goes where QEMU's own CD drive would, on the second IDE bus, and the optional USB disk on an EHCI controller that the script adds, `-device usb-ehci`, since QEMU's OHCI model stops (below). The controller sits in PCI slot `0x11`, where its interrupt is its own: in the default slot it shares one with the sungem Ethernet card, and a multi-user boot from the USB disk then stops with its transfers timing out.
 - `-nic user,model=sungem` gives the guest a model of Apple's GMAC Ethernet, the chip of the iMac, on QEMU's user network: QEMU answers DHCP with `10.0.2.15` and is the name server at `10.0.2.3`. `hostfwd` forwards port 2222 of the current Mac, or `QEMU_SSH_PORT`, to the guest's port 22, so SSH reaches the guest at `127.0.0.1`.
 - `-monitor` opens QEMU's monitor, its command line, on a Unix socket named by `QEMU_MONITOR`, `/tmp/darwin9-qemu.sock` by default. Through it, a script can press keys in the guest, take a screenshot of its screen, or plug in a disk while the guest runs, as the FAT32 disk test does ([Disks, CDs and file systems](../system/disks.md)).
