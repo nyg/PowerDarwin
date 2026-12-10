@@ -76,7 +76,7 @@ Each [release](https://github.com/nyg/PowerDarwin/releases) has the image, `Powe
 
 ### In QEMU
 
-With QEMU's `qemu-system-ppc` and a clone of this repo, run `scripts/boot-qemu PowerDarwin-<name>.img -v`. At the first boot, the console asks for root's password, then turns SSH on; `passwd` changes it later. The guest's SSH port is port 2222 of `127.0.0.1`:
+With QEMU's `qemu-system-ppc` and a clone of this repo, on macOS or Linux, run `scripts/boot-qemu PowerDarwin-<name>.img -v`. At the first boot, the console asks for root's password, then turns SSH on; `passwd` changes it later. The guest's SSH port is port 2222 of `127.0.0.1`:
 
 ```sh
 ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 root@127.0.0.1
