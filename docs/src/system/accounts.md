@@ -61,7 +61,7 @@ DirectoryService's daemon is built with all its plug-ins, and they bring in a wh
 
 ## Passwords and shadow hashes
 
-`passwd` changes a password through DirectoryService, which then keeps the account's password as a shadow hash in `/var/db/shadow/hash` and leaves `********` where the `crypt()` hash was. `pam_unix` cannot check that; `pam_securityserver` can, as it asks securityd, which asks DirectoryService. So `pam.d/login`, `pam.d/sshd` and `pam.d/su` list it first, as Apple ships them ([D84](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d84), a dropped row, is in [Kinds of deviation](../synthesis/kinds-of-deviation.md)), and `pam_unix` stays behind it for an account that still has a `crypt()` hash, such as root's in a test image ([Making the image](../method/making-the-image.md#roots-password)).
+`passwd` changes a password through DirectoryService, which then keeps the account's password as a shadow hash in `/var/db/shadow/hash` and leaves `********` where the `crypt()` hash was. `pam_unix` cannot check that; `pam_securityserver` can, as it asks securityd, which asks DirectoryService. So `pam.d/login`, `pam.d/sshd` and `pam.d/su` list it first, as Apple ships them ([D84](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d84), a dropped row, is in [Kinds of deviation](../synthesis/kinds-of-deviation.md)), and `pam_unix` stays behind it for an account that still has a `crypt()` hash, such as root's in a test image ([Making the image](../method/making-the-image.md#accounts)).
 
 ## The administrator and sudo
 

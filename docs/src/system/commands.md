@@ -221,7 +221,7 @@ The programs of awk, gnutar, gnuzip, file, lsof, top and curl, and those of bzip
 
 ### Real tasks, in QEMU and on the iMac
 
-Two images were tested this way: one with awk, tar, gzip, file, lsof, top and curl, and a release image with every command of this chapter, whose first boot asked for root's password. `check-image` found every file of each in the Roots of the builds, but those that `make-test-image` writes ([Making the image](../method/making-the-image.md#checking-every-file)), and the checks of `make-release` found the release image fit to publish. Each was booted in QEMU, then installed with `install-image` on the iMac and started there, with files served by the current Mac. Each command did the same task on both machines, with the same result:
+Two images were tested this way: one with awk, tar, gzip, file, lsof, top and curl, and a release image with every command of this chapter. `check-image` found every file of each in the Roots of the builds, but those that `make-test-image` writes ([Making the image](../method/making-the-image.md#checking-every-file)), and the checks of `make-release` found the release image fit to publish. Each was booted in QEMU, then installed with `install-image` on the iMac and started there, with files served by the current Mac. Each command did the same task on both machines, with the same result:
 
 - `awk` summed a column, counted the regular files of `/usr/bin` and their bytes, and found the account with user ID 0 in `/etc/passwd`;
 - `diff -u` made a patch that `patch` applied, after which `cmp` found the two files the same; `diff -r`, `diff3` and `sdiff` compared folders and files;

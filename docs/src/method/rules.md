@@ -79,7 +79,7 @@ darwinbuild installs those four projects into every BuildRoot from their Roots, 
 
 ### Rule 5: open source only in the image
 
-> The image holds only what is built from open source or written by this repo's scripts: no Apple binary, and no prebuilt binary that a source carries. Closed tools and headers may run the build; the types and constants a closed header defines then compile into the binaries built with it ([D10](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d10), [D36](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d36)).
+> The image holds only what is built from open source or written by this repo's scripts: no Apple binary, and no prebuilt binary that a source carries. The build may run on closed tools and read closed headers; the types and constants a closed header defines then compile into the binaries built with it ([D10](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d10), [D36](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d36)).
 
 The goal is a Darwin 9 made from Apple's published sources. A closed binary on the image would hide what the sources cannot do: with Apple's AppleSMU, the image would have restarted and kept time from the first boot, and would not show that this needs a driver Apple never published. With the rule, every closed part the system needs shows up, either as something missing, such as sleep, or as an open replacement written for it, such as OpenSMU.
 

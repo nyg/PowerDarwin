@@ -11,8 +11,8 @@ used="$root/manifest/9L30-roots-used.tsv"
 
 roots_used() {
    while IFS=$'\t' read -r name _ _ rootbuild _ hdrsbuild; do
-      [[ $rootbuild != - ]] && echo "$rootbuild/$name.root.tar.gz"
-      [[ $hdrsbuild != - ]] && echo "$hdrsbuild/$name.hdrs.tar.gz"
+      if [[ $rootbuild != - ]]; then echo "$rootbuild/$name.root.tar.gz"; fi
+      if [[ $hdrsbuild != - ]]; then echo "$hdrsbuild/$name.hdrs.tar.gz"; fi
    done < "$used"
 }
 

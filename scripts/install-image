@@ -169,8 +169,8 @@ host_ntp=$(sed -n 's/^server[[:space:]]*\([^[:space:]]*\).*/\1/p' /etc/ntp.conf 
 [[ -n $user ]] || user=$(ask "name of the administrator account, which runs commands as root with sudo" "${SUDO_USER:-}")
 [[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ && $user != root ]] || die "the account's name is 1 to 31 lower-case letters, digits, _ and -, starting with a letter or _, and not root"
 [[ -n $full_name ]] || full_name=$(ask "its full name" "$user")
-read -r -s -p "its password: " password || die "no password given"; echo
-read -r -s -p "the same again: " again || die "no password given"; echo
+IFS= read -r -s -p "its password: " password || die "no password given"; echo
+IFS= read -r -s -p "the same again: " again || die "no password given"; echo
 [[ -n $password ]] || die "the account needs a password"
 [[ $password == "$again" ]] || die "the two passwords differ"
 [[ ${#password} -le 127 ]] || die "the password is longer than 127 characters"
@@ -190,6 +190,12 @@ fi
 [[ -z $host_keys || -d $host_keys ]] || die "no folder $host_keys"
 [[ -n $password_login ]] || case $(ask "allow SSH logins by password (y or n)" n) in y|Y|yes) password_login=yes ;; *) password_login=no ;; esac
 [[ -n $startup ]] || case $(ask "make PowerDarwin the startup disk (y or n)" n) in y|Y|yes) startup=yes ;; *) startup=no ;; esac
+configure_args=(--user="$user" --full-name="$full_name")
+[[ -z $host_name ]] || configure_args+=(--host-name="$host_name")
+[[ -z $keys ]] || configure_args+=(--authorized-keys="$keys")
+[[ -z $host_keys ]] || configure_args+=(--host-keys="$host_keys")
+[[ $password_login == no ]] || configure_args+=(--password-login)
+"$configure_image" --check "${configure_args[@]}" || die "nothing was changed"
 
 echo
 echo "$plan"
@@ -349,12 +355,7 @@ fi
 ln -sfh "/usr/share/zoneinfo/$zone" "$mount_point/private/etc/localtime"
 echo "server $ntp_server" > "$mount_point/private/etc/ntp.conf"
 chmod 644 "$mount_point/private/etc/ntp.conf"
-configure_args=(--volume="$mount_point" --user="$user" --full-name="$full_name")
-[[ -z $host_name ]] || configure_args+=(--host-name="$host_name")
-[[ -z $keys ]] || configure_args+=(--authorized-keys="$keys")
-[[ -z $host_keys ]] || configure_args+=(--host-keys="$host_keys")
-[[ $password_login == no ]] || configure_args+=(--password-login)
-printf '%s\n' "$password" | "$configure_image" "${configure_args[@]}"
+printf '%s\n' "$password" | "$configure_image" --volume="$mount_point" "${configure_args[@]}"
 
 if [[ $startup == yes ]]; then
    bless --mount "$mount_point" --setOF

@@ -34,7 +34,7 @@ The rules below give the details.
 2. **The smallest fix, in this order.** Change the build environment; failing that, take Apple's fix from another release or another of its projects; only then write a new patch, as small as possible, with no reformatting or unrelated change. Where the missing part is closed, leave out the feature that needs it, or write an open replacement in `replacements/`.
 3. **Every change documented.** Every patch, build-environment workaround and replacement is listed in [DEVIATIONS.md](DEVIATIONS.md). The files that `scripts/make-test-image` writes or edits on the image are listed in the book's [Making the image](docs/src/method/making-the-image.md).
 4. **The release's own toolchain.** Builds use `gcc` 5465, `gcc_42` 5531, `cctools` 667.3 and `ld64` 77.1.
-5. **Open source only in the image.** The image holds only what is built from open source or written by this repo's scripts: no Apple binary, and no prebuilt binary that a source carries. Closed tools and headers may run the build; the types and constants a closed header defines then compile into the binaries built with it ([D10](DEVIATIONS.md#d10), [D36](DEVIATIONS.md#d36)).
+5. **Open source only in the image.** The image holds only what is built from open source or written by this repo's scripts: no Apple binary, and no prebuilt binary that a source carries. The build may run on closed tools and read closed headers; the types and constants a closed header defines then compile into the binaries built with it ([D10](DEVIATIONS.md#d10), [D36](DEVIATIONS.md#d36)).
 
 ## Features
 
