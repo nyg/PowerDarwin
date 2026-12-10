@@ -2,6 +2,21 @@
 
 PowerDarwin is a bootable Darwin 9.8 for PowerPC Macs: the open core of Mac OS X 10.5.8 Leopard (build `9L30`), built from the sources Apple published. Every file on its disk image is built from source by the project or written by its scripts; nothing is copied from Apple's own installation of Leopard. The book, at [nyg.github.io/PowerDarwin](https://nyg.github.io/PowerDarwin/), explains how, from the hardware up.
 
+## Contents
+
+- [What makes it different](#what-makes-it-different)
+- [Rules](#rules)
+- [Features](#features)
+- [Credits](#credits)
+- [Supported hardware](#supported-hardware)
+- [Build it](#build-it)
+- [Install it](#install-it)
+  - [In QEMU](#in-qemu)
+  - [On a PowerPC Mac](#on-a-powerpc-mac)
+  - [On a USB key](#on-a-usb-key)
+- [Layout](#layout)
+- [Licence](#licence)
+
 ## What makes it different
 
 Apple's last bootable Darwin was 8.0.1, in 2005; after that, Apple published sources only. The earlier Darwin 9 builds we know of either target Intel machines or stop before a bootable system. PowerDarwin:
@@ -23,7 +38,7 @@ The rules below give the details.
 
 ## Features
 
-- Boots to a `login:` prompt on the console, or to a single-user shell with `-v -s`, and takes SSH logins over Ethernet; `passwd` changes passwords.
+- Boots to a `login:` prompt on the console, or to a single-user shell with `-v -s`, and takes SSH logins over Ethernet, by key or by password; `passwd` changes passwords, and `sudo` runs commands as root.
 - Everyday Unix commands, among them `grep`, `ps`, `less`, `vi`, `nano`, `awk`, `diff`, `patch`, `man`, `tar`, `gzip`, `bzip2`, `zip`, `file`, `lsof`, `top`, `screen`, `curl`, `rsync`, `nc`, `telnet`, `dig` and `crontab`, with syslogd writing `/var/log/system.log`, ntpd keeping the clock and cron running jobs.
 - Its own compilers, built from source, which build and link C and C++ programs, with Perl, Python, Ruby and Samba.
 - Mounts internal partitions, USB disks and CDs as they appear, and `bless` sets the startup disk.
@@ -35,7 +50,7 @@ The rules below give the details.
 - X11: XDarwin, which `startx` starts, or xdm at boot once its launchd job is turned on: X.Org's X server that draws on the machine's own screen through IOKit, on the iMac G5 and in QEMU; the X servers Xvfb, Xephyr, Xnest and Xfake, xterm, twm, xdm and X.Org's other programs and fonts, OpenGL drawn in software by Mesa, and X11 programs shown on another computer's screen over SSH.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` holds nothing but what Apple's own files or the missing closed parts cause.
 
-Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `bc`, `sudo` and `zsh`.
+Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `bc` and `zsh`.
 
 ## Credits
 
@@ -76,19 +91,27 @@ Each [release](https://github.com/nyg/PowerDarwin/releases) has the image, `Powe
 
 ### In QEMU
 
-With QEMU's `qemu-system-ppc` and a clone of this repo, on macOS or Linux, run `scripts/boot-qemu PowerDarwin-<name>.img -v`. At the first boot, the console asks for root's password, then turns SSH on; `passwd` changes it later. The guest's SSH port is port 2222 of `127.0.0.1`:
+A new image has no account to log in with, and root has no password. Set the image up first, on a Mac, under current macOS or Leopard, with a clone of this repo:
 
 ```sh
-ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 root@127.0.0.1
+sudo scripts/configure-image --image=PowerDarwin-<name>.img --user=<name> --authorized-keys=$HOME/.ssh/id_rsa.pub
+```
+
+It makes an administrator account, asks for its password, puts the file's RSA and DSA keys into its `authorized_keys` and turns SSH on, with logins by password off; the account runs commands as root with `sudo`. `--host-name=<name>` sets the host name, `--password-login` lets SSH take passwords, and `--host-keys=<folder>` reuses the SSH host keys of an earlier install. The image's OpenSSH 5.1 reads RSA and DSA keys only.
+
+Then, with QEMU's `qemu-system-ppc`, on macOS or Linux, run `scripts/boot-qemu PowerDarwin-<name>.img -v`. The guest's SSH port is port 2222 of `127.0.0.1`:
+
+```sh
+ssh -p 2222 -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1 <name>@127.0.0.1
 ```
 
 ### On a PowerPC Mac
 
-From Leopard, with a clone of this repo, run `sudo scripts/install-image --image=PowerDarwin-<name>.img`. It puts PowerDarwin on a new partition taken from a Journaled HFS+ volume, Leopard's own included, on an existing partition or on a whole disk; asks for the time zone, the NTP server and root's password; and shows what it will do before it changes anything. With `--without-x11`, it leaves X11 out of the installed system. Hold Option at power-on to start PowerDarwin; `bless --mount /Volumes/<Leopard volume> --setOF` and `reboot` go back to Leopard. SSH takes root's password: keep the Mac on a network you trust.
+From Leopard, with a clone of this repo, run `sudo scripts/install-image --image=PowerDarwin-<name>.img`. It puts PowerDarwin on a new partition taken from a Journaled HFS+ volume, Leopard's own included, on an existing partition or on a whole disk; asks for the time zone, the NTP server, the administrator account's name and password, the host name, a file of SSH public keys and whether SSH takes passwords; and shows what it will do before it changes anything. It sets the system up as `configure-image` does above, and turns SSH on only if a key or a password can log in. With `--without-x11`, it leaves X11 out of the installed system. Hold Option at power-on to start PowerDarwin; `sudo bless --mount /Volumes/<Leopard volume> --setOF` and `sudo reboot` go back to Leopard.
 
 ### On a USB key
 
-The same image, written whole onto a USB key of at least 2 GB, starts an iMac G5 with nothing taken from its internal disk. Writing it erases everything on the key.
+The same image, written whole onto a USB key of at least 2 GB, starts an iMac G5 with nothing taken from its internal disk. Set it up with `configure-image` first, as for QEMU. Writing it erases everything on the key.
 
 On macOS, find the key's disk number with `diskutil list external physical`, then, for `disk4`:
 
@@ -104,7 +127,7 @@ On Linux, find the key's device with `lsblk`, then, for `/dev/sdb`:
 sudo dd if=PowerDarwin-<name>.img of=/dev/sdb bs=1M conv=fsync
 ```
 
-Plug the key into one of the Mac's own USB ports, with no other USB disk or drive plugged in, and hold Command-Option-O-F at power-on. At Open Firmware's `0 >` prompt, type `boot ud:2,\\:tbxi`: `ud` is the firmware's name for the first USB disk it found, and `2` the key's HFS+ partition. The Startup Manager does not list the key. At the first boot, the console asks for root's password, as above; `reboot` returns to the Mac's usual startup disk.
+Plug the key into one of the Mac's own USB ports, with no other USB disk or drive plugged in, and hold Command-Option-O-F at power-on. At Open Firmware's `0 >` prompt, type `boot ud:2,\\:tbxi`: `ud` is the firmware's name for the first USB disk it found, and `2` the key's HFS+ partition. The Startup Manager does not list the key. Log in with the account `configure-image` made; `sudo reboot` returns to the Mac's usual startup disk.
 
 ## Layout
 
@@ -113,8 +136,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 - `env/`: build-environment workarounds, each with the error it fixes.
 - `replacements/`: open code that stands in for a closed part of Leopard.
 - `LICENSES/`: the texts of the licences that the patches and the copied files are under.
-- `overlay/`: files that `make-test-image` puts onto the image at the same path, `usr/libexec/first-boot`, which asks for root's password and makes the SSH host keys at the first boot, and `usr/libexec/set-root-password`, which writes the password there and for `install-image`.
-- `scripts/`: the three that build and install PowerDarwin (`download-kit`, `build-image`, `install-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `run-darwinbuild`, `assemble-openfwwf`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`, `check-x11`, `check-xdarwin`), and the book's indexes (`make-book-indexes`). The book's Method chapters explain each one.
+- `scripts/`: the four that build, install and set up PowerDarwin (`download-kit`, `build-image`, `install-image`, `configure-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `check-sha256`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `run-darwinbuild`, `assemble-openfwwf`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`, `check-x11`, `check-xdarwin`), and the book's indexes (`make-book-indexes`). The book's Method chapters explain each one.
 - `hardware/`: one page per machine, with the drivers it needs.
 - `reference/`: listings and logs from Leopard, against which the image is compared, and a description of Andrew-R's darwinbuild patch.
 - `docs/`: the book, an mdBook.

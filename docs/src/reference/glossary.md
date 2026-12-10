@@ -180,6 +180,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **configuration space**: the standard registers of a PCI device that say what it is (vendor, device, class) and where its registers are. See [Hardware and boot basics](../background/hardware-basics.md).
 
+**`configure-image`**: the script that sets up an image before its first boot, run by `install-image` or on a raw image for QEMU: it makes an administrator account, sets the host name, puts in SSH keys and turns SSH on ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)). See [Making the image](../method/making-the-image.md#setting-it-up).
+
 **`configure`, autoconf**: the script with which many open projects test the system before they build, by compiling and linking small programs, often with `-g -O2`; autoconf generates it. See [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md).
 
 **console user**: the user logged in at the graphical console, whom loginwindow registers. DiskArbitration waits for one before it mounts removable or external disks. See [Disks, CDs and file systems](../system/disks.md).
@@ -273,8 +275,6 @@ Each term in a sentence or two, with the chapter that explains it.
 **FireWire**: IEEE 1394, a serial bus for disks and other devices, which the iMac G5 has beside USB. See [FireWire](../system/firewire.md).
 
 **firmware**: the program stored on the machine itself, which runs at power-on, tests and describes the hardware and starts a boot loader. On PowerPC Macs it is Open Firmware. See [Hardware and boot basics](../background/hardware-basics.md).
-
-**first-boot**: the script that `make-test-image` puts in `/usr/libexec` and that launchd runs before getty: at the first boot it asks on the console for root's password, makes the SSH host keys and turns SSH on ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)). See [Making the image](../method/making-the-image.md#the-first-boot).
 
 **`fixincludes`**: the step of gcc's build that copies the system's headers into gcc's own folder, repairing what it needs to. See [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md).
 
@@ -630,9 +630,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`SessionCreate`**: Security's call that makes a bootstrap subset, moves the process into it and asks securityd for a security session. See [Security and login sessions](../system/security.md).
 
-**`set-root-password`**: the script that writes root's password as a shadow hash into the local directory, of the running system for first-boot and of a restored volume for `install-image` ([D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124)). See [Making the image](../method/making-the-image.md#the-first-boot).
-
-**shadow hash**: the form in which DirectoryService keeps a password that `passwd` or `set-root-password` sets: hashes in `/var/db/shadow/hash/<GUID>`, with `********` in the account's `passwd` attribute. See [Logins, accounts and passwords](../system/accounts.md).
+**shadow hash**: the form in which DirectoryService keeps a password that `passwd` or `configure-image` sets: hashes in `/var/db/shadow/hash/<GUID>`, with `********` in the account's `passwd` attribute. See [Logins, accounts and passwords](../system/accounts.md).
 
 **shared cache (dyld)**: one file holding the common libraries, already bound together, mapped into every process. `update_dyld_shared_cache` builds it from the lists in `/var/db/dyld/shared_region_roots/`. See [libSystem, dyld and CoreFoundation](../system/libsystem.md).
 
@@ -663,6 +661,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **static archive**: a `.a` file of object files that the linker copies into each program at link time, so that their code lives on in the program. See [libSystem, dyld and CoreFoundation](../system/libsystem.md).
 
 **`Still waiting for root device`**: the kernel's message when no driver has published the root partition after 60 seconds. See [the boot chain](../background/boot-chain.md).
+
+**`sudo`**: the command that runs another command as root, for a user whom `/etc/sudoers` allows, after asking for that user's own password. Apple's file allows the group `admin`, to which `configure-image` adds the account it makes. See [Logins, accounts and passwords](../system/accounts.md#the-administrator-and-sudo).
 
 **`sungem`**: QEMU's model of Apple's GMAC Ethernet chip, the iMac G5's own, driven by AppleGMACEthernet. See [PowerPC Macs](../background/powerpc-macs.md).
 

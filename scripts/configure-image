@@ -1,0 +1,245 @@
+#!/bin/bash
+set -euo pipefail
+
+usage="usage: sudo configure-image (--volume=<folder> | --image=<raw image>) --user=<name>
+          [--full-name=<name>] [--host-name=<name>] [--authorized-keys=<file>]
+          [--host-keys=<folder>] [--password-login]
+
+Sets up a PowerDarwin volume before its first boot, as install-image does after
+it restores the image: on a current Mac or on Leopard, for an image that QEMU
+starts. --volume names a mounted PowerDarwin volume; --image attaches a raw
+image, such as a release's PowerDarwin-<name>.img, with hdiutil, and detaches it
+after. It:
+- makes an administrator account, <user>, in the groups staff and admin, which
+  sudo lets run any command as root, with its password, which it reads from the
+  terminal, twice, or as one line from standard input; root stays without one;
+- sets the host name, which is otherwise found by DHCP, DNS or Bonjour;
+- puts the RSA and DSA public keys of <file> into the account's authorized_keys,
+  since the image's OpenSSH 5.1 takes no other type;
+- copies the SSH host keys of <folder>, such as the /etc/ssh_host_*key* of an
+  earlier install, or makes those that the ssh-keygen here can make, in the forms
+  OpenSSH 5.1 reads: sshd-keygen-wrapper makes the others at the first login;
+- turns off SSH logins by password unless --password-login is given;
+- turns SSH on when a key is given or --password-login allows a password."
+
+volume= image= user= full_name= host_name= keys= host_keys= password_login=
+for arg; do
+   case $arg in
+      --volume=*) volume=${arg#--volume=} ;;
+      --image=*) image=${arg#--image=} ;;
+      --user=*) user=${arg#--user=} ;;
+      --full-name=*) full_name=${arg#--full-name=} ;;
+      --host-name=*) host_name=${arg#--host-name=} ;;
+      --authorized-keys=*) keys=${arg#--authorized-keys=} ;;
+      --host-keys=*) host_keys=${arg#--host-keys=} ;;
+      --password-login) password_login=1 ;;
+      *) echo "$usage" >&2; exit 1 ;;
+   esac
+done
+
+die() { echo "configure-image: $*" >&2; exit 1; }
+
+[[ -n $volume || -n $image ]] && [[ -z $volume || -z $image ]] || { echo "$usage" >&2; exit 1; }
+[[ -n $user ]] || { echo "$usage" >&2; exit 1; }
+[[ $user =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] || die "a user name is 1 to 31 lower-case letters, digits, _ and -, starting with a letter or _"
+[[ $user != root ]] || die "root stays without a password: name the administrator account to make"
+[[ -n $full_name ]] || full_name=$user
+[[ $full_name != *[\<\>\&]* ]] || die "a full name holds no <, > or &"
+if [[ -n $host_name ]]; then
+   [[ ${#host_name} -le 255 && $host_name =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$ ]] || die "$host_name is not a host name: letters, digits and hyphens, in parts joined by dots"
+fi
+[[ -z $keys || -f $keys ]] || die "no file $keys"
+[[ -z $host_keys || -d $host_keys ]] || die "no folder $host_keys"
+[[ -z $host_keys || ( -s $host_keys/ssh_host_rsa_key && -s $host_keys/ssh_host_rsa_key.pub ) ]] || die "$host_keys has no ssh_host_rsa_key and ssh_host_rsa_key.pub"
+[[ $(id -u) -eq 0 ]] || die "run it as root, with sudo, so that the files it writes belong to root"
+
+if [[ -t 0 ]]; then
+   read -r -s -p "password of $user: " password || die "no password given"; echo
+   read -r -s -p "the same again: " again || die "no password given"; echo
+   [[ $password == "$again" ]] || die "the two passwords differ"
+else
+   IFS= read -r password || [[ -n $password ]] || die "no password on standard input"
+fi
+[[ -n $password ]] || die "the password cannot be empty"
+[[ ${#password} -le 127 ]] || die "the password is longer than 127 characters"
+
+work=$(mktemp -d /tmp/configure-image.XXXXXX)
+attached=
+cleanup() {
+   if [[ -n $attached ]]; then hdiutil detach "$volume" > /dev/null 2>&1 || hdiutil detach -force "$volume" > /dev/null 2>&1 || true; fi
+   rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+
+if [[ -n $image ]]; then
+   [[ -f $image ]] || die "no image at $image"
+   command -v hdiutil > /dev/null || die "--image needs hdiutil, on a Mac: elsewhere, mount the image's HFS+ volume read-write with its owners, and give --volume"
+   volume=$work/volume
+   mkdir "$volume"
+   hdiutil attach -owners on -nobrowse -noverify -mountpoint "$volume" -imagekey diskimage-class=CRawDiskImage "$image" > /dev/null || die "hdiutil cannot attach $image"
+   attached=1
+fi
+[[ -d $volume ]] || die "no folder $volume"
+volume=$(cd "$volume" && pwd)
+
+node=$volume/private/var/db/dslocal/nodes/Default
+etc=$volume/private/etc
+[[ -f $node/users/root.plist && -f $node/groups/admin.plist && -d $etc ]] || die "$volume is not a PowerDarwin volume: it has no local directory"
+grep -q '<string>Darwin</string>' "$volume/System/Library/CoreServices/SystemVersion.plist" 2> /dev/null || die "$volume is not a PowerDarwin volume: its SystemVersion.plist does not name Darwin"
+[[ -x $volume/usr/bin/sudo && -f $volume/usr/lib/pam/pam_securityserver.so ]] || die "$volume has no sudo or no pam_securityserver: it was made before configure-image, so set it up with the install-image of its own release"
+[[ ! -e $node/users/$user.plist ]] || die "$volume already has an account $user"
+probe=$volume/.configure-image-owners
+touch "$probe" && chown 501:20 "$probe" && owner=$(ls -ln "$probe" | awk '{ print $3 }') && rm -f "$probe"
+[[ $owner == 501 ]] || die "$volume ignores owners: mount it with its owners on (hdiutil attach -owners on, or vsdbutil -a on Leopard)"
+
+put() {
+   local file=$1 mode=$2 owner=$3
+   cat > "$file.configure-image"
+   chown "$owner" "$file.configure-image"
+   chmod "$mode" "$file.configure-image"
+   mv -f "$file.configure-image" "$file"
+}
+
+value_of() {
+   sed -n "/<key>$2<\/key>/{n;n;s|.*<string>\(.*\)</string>.*|\1|p;}" "$1"
+}
+
+sha1() {
+   local out
+   out=$(openssl dgst -sha1) || return 1
+   out=${out##* }
+   [[ $out =~ ^[0-9a-f]{40}$ ]] && echo "$out"
+}
+
+uid=501
+for record in "$node"/users/*.plist; do
+   taken=$(value_of "$record" uid)
+   if [[ $taken =~ ^[0-9]+$ && $taken -ge $uid ]]; then uid=$((taken + 1)); fi
+done
+guid=$(uuidgen 2> /dev/null || cat /proc/sys/kernel/random/uuid)
+guid=$(echo "$guid" | tr a-f A-F)
+[[ $guid =~ ^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$ ]] || die "no UUID for the account: uuidgen gave $guid"
+
+echo "making the account $user, uid $uid, in the groups staff and admin"
+salt=$(openssl rand 20 2> /dev/null | sha1) || die "openssl made no salt"
+salt=${salt:0:8}
+salt_bytes="\\x${salt:0:2}\\x${salt:2:2}\\x${salt:4:2}\\x${salt:6:2}"
+digest=$({ printf "$salt_bytes"; printf '%s' "$password"; } | sha1) || die "openssl made no password hash"
+hash_folder=$volume/private/var/db/shadow/hash
+mkdir -p "$hash_folder"
+chown root:wheel "${hash_folder%/hash}" "$hash_folder"
+chmod 700 "${hash_folder%/hash}" "$hash_folder"
+printf '%0168d%s%01024d' 0 "$(echo "$salt$digest" | tr a-f A-F)" 0 | put "$hash_folder/$guid" 600 root:wheel
+
+string_key() { printf '\t<key>%s</key>\n\t<array>\n\t\t<string>%s</string>\n\t</array>\n' "$1" "$2"; }
+{
+   printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n'
+   string_key authentication_authority ';ShadowHash;'
+   string_key generateduid "$guid"
+   string_key gid 20
+   string_key home "/Users/$user"
+   string_key name "$user"
+   string_key passwd '********'
+   string_key realname "$full_name"
+   string_key shell /bin/bash
+   string_key uid "$uid"
+   for key in _writers_hint _writers_passwd _writers_picture _writers_realname; do string_key "$key" "$user"; done
+   printf '</dict>\n</plist>\n'
+} | put "$node/users/$user.plist" 600 root:wheel
+
+awk -v user="$user" -v guid="$guid" '
+   function add(key, value) { print "\t<key>" key "</key>\n\t<array>\n\t\t<string>" value "</string>\n\t</array>" }
+   /<key>users<\/key>/ { in_users = 1 }
+   /<key>groupmembers<\/key>/ { in_members = 1 }
+   in_users && /<\/array>/ { print "\t\t<string>" user "</string>"; in_users = 0; users = 1 }
+   in_members && /<\/array>/ { print "\t\t<string>" guid "</string>"; in_members = 0; members = 1 }
+   /^<\/dict>/ { if (!users) add("users", user); if (!members) add("groupmembers", guid) }
+   { print }' "$node/groups/admin.plist" | put "$node/groups/admin.plist" 600 root:wheel
+grep -q "<string>$user</string>" "$node/groups/admin.plist" || die "$user could not be added to the group admin"
+
+home=$volume/Users/$user
+mkdir -p "$home"
+chown "$uid:20" "$home"
+chmod 755 "$home"
+
+ssh_on=
+if [[ -n $keys ]]; then
+   mkdir -p "$home/.ssh"
+   chown "$uid:20" "$home/.ssh"
+   chmod 700 "$home/.ssh"
+   grep -E '(^|[ ,"])ssh-(rsa|dss) AAAA' "$keys" > "$work/authorized_keys" || true
+   kept=$(grep -c . "$work/authorized_keys" || true)
+   others=$(grep -Ev '^[[:space:]]*(#|$)' "$keys" | grep -Evc '(^|[ ,"])ssh-(rsa|dss) AAAA' || true)
+   [[ $others -eq 0 ]] || echo "left out $others keys of $keys that are not RSA or DSA, which OpenSSH 5.1 cannot read"
+   [[ $kept -gt 0 ]] || die "$keys holds no RSA or DSA public key"
+   put "$home/.ssh/authorized_keys" 600 "$uid:20" < "$work/authorized_keys"
+   echo "put $kept public keys into /Users/$user/.ssh/authorized_keys"
+   ssh_on=1
+fi
+
+if [[ -n $host_name ]]; then
+   { grep -v '^[[:space:]]*HOSTNAME=' "$etc/hostconfig" || true; echo "HOSTNAME=$host_name"; } | put "$etc/hostconfig" 644 root:wheel
+   echo "set the host name $host_name in /etc/hostconfig"
+fi
+
+given_keys=
+if [[ -n $host_keys ]]; then
+   given_keys=$work/host_keys
+   mkdir "$given_keys"
+   for name in ssh_host_key ssh_host_rsa_key ssh_host_dsa_key; do
+      if [[ -s $host_keys/$name && -s $host_keys/$name.pub ]]; then cp "$host_keys/$name" "$host_keys/$name.pub" "$given_keys/"; fi
+   done
+fi
+for type in rsa1:ssh_host_key rsa:ssh_host_rsa_key dsa:ssh_host_dsa_key; do
+   file=$etc/${type#*:}
+   rm -f "$file" "$file.pub"
+   if [[ -n $given_keys ]]; then
+      [[ -s $given_keys/${type#*:} ]] || continue
+      put "$file" 600 root:wheel < "$given_keys/${type#*:}"
+      put "$file.pub" 644 root:wheel < "$given_keys/${type#*:}.pub"
+      echo "copied the ${type%%:*} host key from $host_keys"
+      continue
+   fi
+   made=$work/${type#*:}
+   if ssh-keygen -q -t "${type%%:*}" -m PEM -f "$made" -N '' -C '' < /dev/null > /dev/null 2>&1 \
+      || { rm -f "$made" "$made.pub"; ssh-keygen -q -t "${type%%:*}" -f "$made" -N '' -C '' < /dev/null > /dev/null 2>&1; }; then
+      if grep -q 'OPENSSH PRIVATE KEY' "$made"; then
+         echo "the ssh-keygen here writes the ${type%%:*} host key in a form OpenSSH 5.1 cannot read: sshd-keygen-wrapper makes it at the first login"
+         continue
+      fi
+      put "$file" 600 root:wheel < "$made"
+      put "$file.pub" 644 root:wheel < "$made.pub"
+      echo "made the ${type%%:*} host key"
+   else
+      echo "the ssh-keygen here makes no ${type%%:*} key: sshd-keygen-wrapper makes it at the first login"
+   fi
+done
+
+if [[ -n $password_login ]]; then
+   echo "SSH logins by password stay allowed"
+   ssh_on=1
+else
+   sed -e 's/^#PasswordAuthentication yes$/PasswordAuthentication no/' \
+      -e 's/^#ChallengeResponseAuthentication yes$/ChallengeResponseAuthentication no/' "$etc/sshd_config" > "$work/sshd_config"
+   grep -q '^PasswordAuthentication no$' "$work/sshd_config" && grep -q '^ChallengeResponseAuthentication no$' "$work/sshd_config" \
+      || die "/etc/sshd_config has no #PasswordAuthentication yes and #ChallengeResponseAuthentication yes lines to turn off"
+   put "$etc/sshd_config" 644 root:wheel < "$work/sshd_config"
+   echo "turned off SSH logins by password"
+fi
+
+ssh_plist=$volume/System/Library/LaunchDaemons/ssh.plist
+if [[ -n $ssh_on ]]; then
+   sed '/<key>Disabled<\/key>/{n;s|<true/>|<false/>|;}' "$ssh_plist" | put "$ssh_plist" 644 root:wheel
+   grep -A1 '<key>Disabled</key>' "$ssh_plist" | grep -q '<false/>' || die "SSH could not be turned on in $ssh_plist"
+   echo "turned SSH on"
+elif grep -A1 '<key>Disabled</key>' "$ssh_plist" | grep -q '<true/>'; then
+   echo "SSH stays off: no key was given, and logins by password are off"
+fi
+sync
+
+if [[ -n $attached ]]; then
+   hdiutil detach "$volume" > /dev/null
+   attached=
+fi
+echo "$user logs in on the console with its password, and runs commands as root with sudo."

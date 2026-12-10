@@ -276,7 +276,7 @@ The same checks pass, without the sanitisers, on the build machine, a PowerPC Ma
 
 ### In QEMU
 
-QEMU has no Broadcom Wi-Fi chip. The image, with an earlier version of the driver, booted in `mac99` to a single-user shell and to the first-boot prompt. `kextload` linked and loaded the kext on PowerDarwin's kernel, where nothing attached. `wifi status` and `wifi scan` said that there is no Wi-Fi interface, `wifi start` did nothing without a settings file, and `system.log` had nothing from the job or the kext.
+QEMU has no Broadcom Wi-Fi chip. The image, with an earlier version of the driver, booted in `mac99` to a single-user shell and to the console's prompt in multi-user mode. `kextload` linked and loaded the kext on PowerDarwin's kernel, where nothing attached. `wifi status` and `wifi scan` said that there is no Wi-Fi interface, `wifi start` did nothing without a settings file, and `system.log` had nothing from the job or the kext.
 
 ### On the iMac
 
