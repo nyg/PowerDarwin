@@ -140,7 +140,7 @@ Closed code reaches a build through the tools it runs, not only the libraries it
 
 Apple's published sources are an export of its internal ones. The export removes blocks marked `#ifndef __OPEN_SOURCE__`, and sometimes leaves behind code that uses what it removed. Some sources come out as stubs or empty files. Six rows: [D22](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d22), [D32](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d32), [D35](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d35), [D90](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d90), [D93](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d93) and [D120](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d120).
 
-- A declaration: `fLockGroup` in IOUSBFamily's `IOUSBWorkLoop.h` sits inside `#ifndef __OPEN_SOURCE__`, as Leopard's `Kernel.framework`, the headers that kexts compile against, shows (D35, told in [Drivers](../system/drivers.md)).
+- A declaration: `fLockGroup`, which IOUSBFamily's `IOUSBWorkLoop.cpp` uses and its published `IOUSBWorkLoop.h` does not declare (D35, told in [Drivers](../system/drivers.md)).
 - Names: AppleOnboardAudio uses `kCodec_PCM3052` and `kCodec_NumberOfTypes` and defines neither, in every release on Apple's GitHub (D90).
 - A function: `convertNanosToPercent`, declared and called, defined nowhere (D93).
 - Empty files: IOKitUser was published with 24 empty files, its HID event system among them, and MIG rejects the empty interface file (D22), so IOHIDFamily's `hidd`, which runs that system, is left out (D32). AppleOnyxAudio comes as a 15-line stub, for which OpenOnyx stands in ([D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94)), and AppleDBDMAAudio's DSP as empty sources, so the DSP does not run ([Sound](../system/sound.md)). IOFireWireFamily publishes `IOFWSimplePhysicalAddressSpace`'s source file with only a copyright line from 344.4.0 on, and 338.4.0 has it inside `#ifndef _OPEN_SOURCE_`, so the family built without the class; D120 writes it from its published header and its subclass's source ([FireWire](../system/firewire.md)).
@@ -151,7 +151,7 @@ AppleDBDMAAudio, the sound engine of an iMac G5 (`PowerMac12,1`), reports its sh
 
 ### The lesson
 
-Search a source for `__OPEN_SOURCE__` before building it, and compare its headers with the copies in Leopard's `Kernel.framework` and the SDK, which keep what the export removed. Check the result by comparing the compiled code with Apple's.
+Search a source for `__OPEN_SOURCE__` before building it, and for names its code uses that none of its headers declares. Check the result by comparing the compiled code with Apple's.
 
 ## Apple's Xcode against the public one
 

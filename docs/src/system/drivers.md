@@ -148,9 +148,9 @@ Without D35, IOUSBFamily's build stops at:
 IOUSBWorkLoop.cpp:62: error: 'fLockGroup' was not declared in this scope
 ```
 
-`IOUSBWorkLoop::free` releases a lock group, `fLockGroup`, if it has one. The published `IOUSBWorkLoop.h` never declares it. Leopard's own copy of the header, in its Kernel.framework, does, inside a block marked `#ifndef __OPEN_SOURCE__`: the export that made the published source removed that block, but not the code in `IOUSBWorkLoop.cpp` that uses it. IOUSBFamily 378.4.3, a later release, has the same gap, so there is no later fix to backport.
+`IOUSBWorkLoop::free` releases a lock group, `fLockGroup`, if it has one. The published `IOUSBWorkLoop.h` never declares it: the export that made the published source left the code in `IOUSBWorkLoop.cpp` that uses it without its declaration. IOUSBFamily 378.4.3, a later release, has the same gap, so there is no later fix to backport.
 
-[D35](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d35)'s [patch](https://github.com/nyg/PowerDarwin/blob/master/patches/IOUSBFamily-349.4.3/0003-declare-workloop-lock-group.patch) adds the one line, `lck_grp_t * fLockGroup;`, where Apple's header has it. Nothing in the published source ever sets it, and IOKit zeroes every object when it allocates it (`OSObject::operator new` in xnu calls `bzero`), so `free` finds it empty and does nothing.
+[D35](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d35)'s [patch](https://github.com/nyg/PowerDarwin/blob/master/patches/IOUSBFamily-349.4.3/0003-declare-workloop-lock-group.patch) adds the one line, `lck_grp_t * fLockGroup;`, to the class's members. Nothing in the published source ever sets it, and IOKit zeroes every object when it allocates it (`OSObject::operator new` in xnu calls `bzero`), so `free` finds it empty and does nothing.
 
 ### A fix from Mac OS X 10.6 (D116)
 

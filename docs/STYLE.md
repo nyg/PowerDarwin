@@ -21,7 +21,7 @@ The reader knows Unix: a shell, `make`, a C compiler, the split between a kernel
 - Plain English, short sentences, active voice. Present tense for how things work, past tense only for a test or a measurement that was run. When the build that a test ran is not the image's current one, say which.
 - British spelling, as in the rest of the repo: licence, colour, behaviour, normalise.
 - "Our" before a name means built by this project from Apple's source ("our kernel", "our AppleK2"); "Apple's" means Apple's own binary, as Leopard ships it. "Ours", as a label in tables and diagrams, means code the project wrote itself, such as OpenSMU.
-- The iMac is "an iMac G5 (`PowerMac12,1`)" at first mention in a chapter, then "the iMac". It is the reference machine, not the subject: no chapter names or describes the particular machine.
+- The iMac is "an iMac G5 (`PowerMac12,1`)" at first mention in a chapter, then "the iMac". It is the reference machine, not the subject: a chapter describes it only as far as a result depends on it, such as its screen size, its drives or the partition the image is on, and never names it.
 - "QEMU's `mac99`", then "QEMU". "The build machine" for the Mac that runs darwinbuild. "The image" for the test disk image. "Darwin 9" for the system, `Darwin9` only for the partition of that name.
 - Numbers come from the project's own builds and tests, never measured again for the book. In prose, "30 seconds", "4 GB", "65 °C"; in tables, `s` and `rpm` are fine.
 - PowerPC assembly stays out.
@@ -30,7 +30,7 @@ The reader knows Unix: a shell, `make`, a C compiler, the split between a kernel
 ## Code, logs and names
 
 - Commands, file names, symbols, registry properties and log lines in backticks.
-- Errors and log lines are quoted exactly, as the builds and tests printed them and DEVIATIONS.md quotes them.
+- Errors and log lines are quoted exactly, as the builds and tests printed them and DEVIATIONS.md quotes them. A row of DEVIATIONS.md added before its build ran says `found before building:` with the error the build would stop with, or `none seen:` with what the row was added for, when no error was printed.
 - Short excerpts of Apple's source may be quoted to explain a mechanism, with the project, version and file they come from; never a whole file.
 
 ## Links
