@@ -29,14 +29,17 @@ make_stage() {
    trap 'rm -rf "$stage"' EXIT
    mkdir -p "$stage/scripts" "$stage/inputs" "$stage/manifest/plists"
    cp "$0" "$stage/scripts/prepare-buildroot"
+   cp "$root/scripts/check-sha256" "$stage/scripts/check-sha256"
    cp -R "$root/env" "$root/replacements" "$stage/"
-   cp "$root/manifest/plists/9A581.plist" "$stage/manifest/plists/"
+   cp "$root/manifest/plists/9A581.plist" "$root/manifest/9L30-roots.sha256" "$root/manifest/9L30-roots-used.tsv" "$stage/manifest/"
+   mv "$stage/manifest/9A581.plist" "$stage/manifest/plists/"
 
    local step
    for step in "${steps[@]}"; do
       case $step in
          D37)
             local scsi=IOSCSIArchitectureModelFamily-139.0.2
+            "$root/scripts/check-sha256" "$root/manifest/9L30.sha256" "$root/sources" "$scsi.tar.gz"
             tar -xzOf "$root/sources/$scsi.tar.gz" "IOSCSIArchitectureModelFamily-$scsi/IOSCSIArchitectureModel/SCSITaskDefinition.h" > "$stage/inputs/SCSITaskDefinition.h" ;;
          D49)
             if [[ -d $root/inputs/antlr2 ]]; then
@@ -46,6 +49,7 @@ make_stage() {
             fi ;;
          D73)
             mkdir -p "$stage/inputs/CarbonHeaders"
+            "$root/scripts/check-sha256" "$root/manifest/9L30.sha256" "$root/sources" CarbonHeaders-18.1.tar.gz
             tar -xzf "$root/sources/CarbonHeaders-18.1.tar.gz" -C "$stage/inputs/CarbonHeaders" --strip-components 1 \
                CarbonHeaders-CarbonHeaders-18.1/ConditionalMacros.h CarbonHeaders-CarbonHeaders-18.1/Endian.h \
                CarbonHeaders-CarbonHeaders-18.1/MacErrors.h CarbonHeaders-CarbonHeaders-18.1/MacTypes.h ;;
@@ -62,8 +66,9 @@ on_mac() {
 
    local remote
    remote=$(ssh "$host" 'mktemp -d /tmp/prepare-buildroot.XXXXXX')
-   COPYFILE_DISABLE=1 tar -cf - --no-mac-metadata -C "$stage" . | ssh "$host" "tar -xf - -C $remote"
-   ssh "$host" "sudo /bin/bash $remote/scripts/prepare-buildroot --on-build-machine \"$folder\" $check ${steps[*]}; status=\$?; sudo rm -rf $remote; exit \$status"
+   [[ $remote =~ ^/tmp/prepare-buildroot\.[A-Za-z0-9]{6}$ ]] || { echo "prepare-buildroot: mktemp on $host gave '$remote', not a folder /tmp/prepare-buildroot.XXXXXX" >&2; exit 1; }
+   COPYFILE_DISABLE=1 tar -cf - --no-mac-metadata -C "$stage" . | ssh "$host" "tar -xf - -C '$remote'"
+   ssh "$host" "sudo /bin/bash '$remote/scripts/prepare-buildroot' --on-build-machine \"$folder\" $check ${steps[*]}; status=\$?; sudo rm -rf '$remote'; exit \$status"
 }
 
 on_here() {
@@ -93,11 +98,14 @@ file_state() {
 
 tree_state() {
    local src=$1 dest=$2 total=0 changed=0 file
+   [[ -d $src ]] || { echo empty; return; }
    while IFS= read -r file; do
       total=$((total + 1))
       cmp -s "$src/$file" "$dest/$file" || changed=$((changed + 1))
    done < <(cd "$src" && find . -type f ! -name '*.pyc')
-   [[ $changed -eq 0 ]] && echo same || echo "$changed of $total files differ or are missing"
+   if [[ $total -eq 0 ]]; then echo empty
+   elif [[ $changed -eq 0 ]]; then echo same
+   else echo "$changed of $total files differ or are missing"; fi
 }
 
 put_file() {
@@ -113,19 +121,31 @@ put_file() {
 put_tree() {
    local step=$1 src=$2 dest=$3 state
    state=$(tree_state "$src" "$dest")
+   if [[ $state == empty ]]; then say "$step" "waiting: no files in $(show "$src")"; return; fi
    if [[ $state == same ]]; then say "$step" "in place: $(show "$src") in $(show "$dest")"; return; fi
    if [[ -n $check ]]; then say "$step" "$state: $(show "$src") in $(show "$dest")"; return; fi
    ditto "$src" "$dest"
    say "$step" "copied $(show "$src") into $(show "$dest")"
 }
 
+check_root() {
+   local tarball=$1 name rootbuild
+   name=${tarball##*/}
+   rootbuild=$(awk -F'\t' -v n="${name%.root.tar.gz}" '$1 == n { print $4 }' "$here/manifest/9L30-roots-used.tsv")
+   [[ -n $rootbuild && $rootbuild != - ]] || { echo "prepare-buildroot: manifest/9L30-roots-used.tsv names no Root for $name" >&2; exit 1; }
+   awk -v n="$rootbuild/$name" -v f="$name" '$2 == n { print $1 "  " f }' "$here/manifest/9L30-roots.sha256" > "$here/manifest/$name.sha256"
+   "$here/scripts/check-sha256" "$here/manifest/$name.sha256" "${tarball%/*}" "$name" || exit 1
+}
+
 put_tarball() {
    local step=$1 tarball=$2 work state
    [[ -f $tarball ]] || { say "$step" "waiting: no $tarball (scripts/stage-roots)"; return; }
+   check_root "$tarball"
    work=$(mktemp -d /tmp/prepare-buildroot.XXXXXX)
    tar -xzpf "$tarball" -C "$work"
    state=$(tree_state "$work" "$build")
    rm -rf "$work"
+   [[ $state != empty ]] || { echo "prepare-buildroot: $tarball holds no files" >&2; exit 1; }
    if [[ $state == same ]]; then say "$step" "in place: $(basename "$tarball")"; return; fi
    if [[ -n $check ]]; then say "$step" "$state: $(basename "$tarball")"; return; fi
    tar -xzpf "$tarball" -C "$build"

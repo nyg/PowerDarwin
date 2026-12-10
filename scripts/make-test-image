@@ -49,6 +49,16 @@ for project in $userland_projects xnu kext_tools $header_projects $kext_projects
    [ -n "$(latest $project)" ] || { echo "no Root of $project in $roots" >&2; exit 1; }
 done
 
+carbon=
+cleanup() {
+   [ -z "$carbon" ] || sudo rm -rf "$carbon"
+   if mount | grep -q " on $mount ("; then
+      hdiutil detach $mount > /dev/null 2>&1 || hdiutil detach -force $mount > /dev/null 2>&1 || true
+   fi
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+
 rm -f $image.dmg $image.cdr $image.cdr.gz
 hdiutil create -size 1600m -layout SPUD -fs HFS+J -volname PowerDarwin $image.dmg
 hdiutil attach -owners on -nobrowse -mountpoint $mount $image.dmg
@@ -77,6 +87,7 @@ sudo ln -s A $carbon_core/Versions/Current
 sudo ln -s Versions/Current/Headers $carbon_core/Headers
 sudo install -m 644 $carbon/usr/include/MacTypes.h $carbon_core/Versions/A/Headers/MacTypes.h
 sudo rm -rf $carbon
+carbon=
 sudo rm -f $mount/mach_kernel.ctfsys
 sudo rm -rf $mount/usr/local/lib/SystemConfiguration
 sudo rm -rf $mount/AppleInternal

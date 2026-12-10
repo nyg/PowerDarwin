@@ -1,0 +1,60 @@
+#!/bin/bash
+set -euo pipefail
+
+usage="usage: check-sha256 <manifest> <folder> <file>...
+
+Checks that each file, a path relative to <folder>, has a line in <manifest>, a
+list in the form shasum -a 256 writes, and has the SHA-256 recorded there. Runs on
+a current Mac, on Linux and on Leopard, which has no shasum."
+
+manifest=${1:?$usage}
+folder=${2:?$usage}
+shift 2
+[[ $# -gt 0 ]] || { echo "$usage" >&2; exit 1; }
+[[ -f $manifest ]] || { echo "check-sha256: no $manifest" >&2; exit 1; }
+
+sha256_lines() {
+   if command -v shasum > /dev/null; then
+      shasum -a 256 "$@"
+   elif command -v sha256sum > /dev/null; then
+      sha256sum "$@"
+   else
+      python - "$@" <<'EOF'
+import hashlib, sys
+for name in sys.argv[1:]:
+    h = hashlib.sha256()
+    f = open(name, 'rb')
+    while True:
+        block = f.read(1048576)
+        if not block:
+            break
+        h.update(block)
+    f.close()
+    print('%s  %s' % (h.hexdigest(), name))
+EOF
+   fi
+}
+
+bad=0
+present=()
+for name; do
+   if [[ -f $folder/$name ]]; then
+      present+=("$name")
+   else
+      echo "check-sha256: no $folder/$name" >&2
+      bad=1
+   fi
+done
+[[ ${#present[@]} -gt 0 ]] || exit 1
+
+while read -r actual name; do
+   expected=$(awk -v n="$name" '$2 == n { print $1; exit }' "$manifest")
+   if [[ -z $expected ]]; then
+      echo "check-sha256: no recorded SHA-256 for $name in $manifest" >&2
+      bad=1
+   elif [[ $actual != "$expected" ]]; then
+      echo "check-sha256: $folder/$name differs from its SHA-256 in $manifest" >&2
+      bad=1
+   fi
+done < <(cd "$folder" && sha256_lines "${present[@]}")
+exit $bad

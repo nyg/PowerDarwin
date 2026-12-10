@@ -163,7 +163,7 @@ Apple's Roots are Apple binaries, and some are binaries of closed projects, such
 1. It follows `inherits` from `9L30` down to `9A581` and, for each of the nine builds, saves the Wayback Machine's listing of that build's `Roots/` folder.
 2. For each entry of `manifest/9L30-roots.tsv`, it looks for the Root and the headers Root, first in the build that set the entry's version and in later builds, which have the same version, then in earlier builds, which have older ones.
 3. It records what it found in [manifest/9L30-roots-used.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30-roots-used.tsv): `exact` when the Root has the entry's version, `older` when only an earlier build had one, `none` when no build had it. Of the 410 entries, 320 are `exact`, 32 `older` and 58 `none`.
-4. It downloads the files it found, as above, and records the SHA-256 of each new one in `9L30-roots.sha256`.
+4. It downloads the files it found, as above. Given `--record`, it records the SHA-256 of each new one in `9L30-roots.sha256`; without it, it lists each Root whose hash is not recorded and fails, as `fetch-sources` does for a source.
 
 An `older` Root stands in for a project only until the project is built from source; it never stands for the version itself ([D3](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d3)). darwinbuild does the same on its own: when a build's folder has no Root for a project, it looks in the build that list inherits from.
 

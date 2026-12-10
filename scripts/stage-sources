@@ -20,6 +20,7 @@ for arg in "$@"; do
    [[ -n $version ]] || { echo "not in manifest: $project" >&2; exit 1; }
    tarball="$root/sources/$project-$version.tar.gz"
    if [[ -f $tarball ]]; then
+      "$root/scripts/check-sha256" "$root/manifest/9L30.sha256" "$root/sources" "$project-$version.tar.gz"
       unpacked="$stage/.unpack"
       mkdir "$unpacked"
       tar -xzf "$tarball" -C "$unpacked"
