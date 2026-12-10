@@ -86,6 +86,7 @@ done
 ls "$mount"/private/etc/ssh_host_* > /dev/null 2>&1 && problem "it holds SSH host keys"
 grep -A1 '<key>Disabled</key>' "$mount/System/Library/LaunchDaemons/ssh.plist" | grep -q '<true/>' || problem "SSH is on before configure-image"
 ! grep -q '^PasswordAuthentication no$' "$mount/private/etc/sshd_config" || problem "sshd_config was changed by configure-image"
+grep -A1 '<key>Program</key>' "$mount/System/Library/LaunchDaemons/ssh.plist" | grep -q sshd-keygen-wrapper || problem "ssh.plist was changed by configure-image"
 ! grep -q '<key>Program</key>' "$mount/System/Library/LaunchDaemons/com.apple.getty.plist" || problem "launchd runs another program than getty on the console"
 [[ -u $mount/usr/bin/sudo && -f $mount/private/etc/sudoers ]] || problem "it has no sudo, which its administrator needs"
 

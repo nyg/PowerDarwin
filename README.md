@@ -91,7 +91,7 @@ Each [release](https://github.com/nyg/PowerDarwin/releases) has the image, `Powe
 
 ### In QEMU
 
-A new image has no account to log in with, and root has no password. Set the image up first, on a Mac, under current macOS or Leopard, with a clone of this repo:
+A new image has no account to log in with, and root has no password. Set the image up first, with a clone of this repo, on a Mac, under current macOS or Leopard, or on Linux, whose kernel needs its `hfsplus` module:
 
 ```sh
 sudo scripts/configure-image --image=PowerDarwin-<name>.img --user=<name> --authorized-keys=$HOME/.ssh/id_rsa.pub
