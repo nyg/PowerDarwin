@@ -272,7 +272,7 @@ Current sites refuse the handshake: example.com with `sslv3 alert handshake fail
 
 ## What is missing
 
-- Other commands of Leopard's, such as `bc`, `sudo` and `zsh`, whose projects are not built ([What does not work yet](../synthesis/not-yet.md)).
+- Other commands of Leopard's, such as `bc`, `ftp` and `zsh`, whose projects are not built ([What does not work yet](../synthesis/not-yet.md)).
 - HTTPS to current sites, which need TLS 1.2 ([HTTPS](#https)).
 - `arch`, which needs the closed Foundation ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43)).
 - Quarantine marks: `tar` marks no file it extracts, as the quarantine library is closed ([D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122)).

@@ -264,7 +264,7 @@ One image serves QEMU and the Macs, so there is one file to download and to chec
 
 - holds a file that `check-image` finds in no Root and that `make-test-image` does not write;
 - has a `NOTICE` that does not name the release, or lacks its licence texts or notices;
-- has a password for any account in `/etc/master.passwd` or the local directory, a shadow hash, Samba accounts, an account with a user ID of 500 or more, a folder in `/Users` but `Shared`, SSH host keys, or SSH logins by password turned off, or has SSH on, or runs another program than getty on the console, or lacks `sudo` or `/etc/sudoers`;
+- has a password for any account in `/etc/master.passwd` or the local directory, a shadow hash, Samba accounts, an account with a user ID of 500 or more, a folder in `/Users` but `Shared`, SSH host keys, or SSH logins by password turned off, or has SSH on, or starts sshd without `sshd-keygen-wrapper`, or runs another program than getty on the console, or lacks `sudo` or `/etc/sudoers`;
 - holds a file that a boot or a build would leave: `.DS_Store`, `.fseventsd`, `.Spotlight-V100`, a shell history, a swap file, dyld's shared cache, BootCache's playlist, or a non-empty log or temporary file;
 - holds, in any file, the build machine's user folder, the build folder's or the kit's path, the machine's host names, the MAC address or IPv4 address of any of its interfaces, or the hash of `root-password.hash`.
 
