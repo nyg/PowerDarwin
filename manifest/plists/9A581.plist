@@ -12723,6 +12723,7 @@
 					grep,
 					ld64,
 					libgcc,
+					libpcap,
 					shell_cmds,
 					system_cmds,
 					text_cmds,
