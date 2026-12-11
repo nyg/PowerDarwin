@@ -200,6 +200,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`crt1.o`, Csu**: the start-up code linked into every program, which calls `main`, and the project that builds it. See [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md).
 
+**CryptKit**: Apple's library of FEE, its elliptic-curve cryptography, which the Apple CSP uses; published only from OS X 10.7, inside Security. The image's CSP is built without it ([D51](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d51)), but for its legacy HMAC ([D162](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d162)). See [Security and login sessions](../system/security.md).
+
 **CSP**: the cryptographic service provider, the module of Security that holds its cryptographic algorithms. See [Security and login sessions](../system/security.md).
 
 **Cuda**: the power and keyboard controller of older PowerPC Macs, before the PMU. No Mac that Leopard supports has one. See [PowerPC Macs](../background/powerpc-macs.md).
@@ -338,6 +340,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **HID mode, HID proxy mode**: the mode in which a Bluetooth module runs the keyboard and mouse profile itself and shows the host a USB keyboard and mouse. See [Bluetooth](../synthesis/bluetooth.md).
 
+**HMAC, MAC**: a message authentication code, a short value computed from data and a secret key that shows the data was not changed, and the one built on a hash function such as SHA-1. securityd signs keychains with a legacy HMAC-SHA-1 ([D162](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d162)). See [Security and login sessions](../system/security.md).
+
 **HyperTransport**: a fast point-to-point link between chips that software sees as PCI. On the iMac G5 it joins the U4 to the K2. See [Hardware and boot basics](../background/hardware-basics.md).
 
 **I²C**: a slow two-wire bus that connects small chips, such as temperature sensors, to a controller. See [Hardware and boot basics](../background/hardware-basics.md) and [Heat](../system/heat.md).
@@ -399,6 +403,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **kextd**: the kext daemon, which keeps the driver caches current and holds off cache updates during a reboot. It links DiskArbitration. See [launchd, startup and the system log](../system/startup.md).
 
 **`kextload -n`**: links a kext against the running kernel without loading it, which shows that every symbol it imports exists. See [How testing is done](../method/testing.md).
+
+**keychain**: a file in which securityd keeps passwords, keys and certificates, encrypted with a key made from the keychain's password. See [Security and login sessions](../system/security.md).
 
 **KeyLargo, UniNorth**: the I/O controller and the north bridge of G4 Macs, and of QEMU's `mac99`. See [PowerPC Macs](../background/powerpc-macs.md).
 

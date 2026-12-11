@@ -51,7 +51,7 @@ The rules below give the details.
 - X11: XDarwin, which `startx` starts, or xdm at boot once its launchd job is turned on: X.Org's X server that draws on the machine's own screen through IOKit, on the iMac G5 and in QEMU; the X servers Xvfb, Xephyr, Xnest and Xfake, xterm, twm, xdm and X.Org's other programs and fonts, OpenGL drawn in software by Mesa, and X11 programs shown on another computer's screen over SSH.
 - Boots cleanly: the network comes up without a 60-second wait, the clock is set at boot, and `/var/log/system.log` holds nothing but what Apple's own files or the missing closed parts cause.
 
-Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), keychains, and some of Leopard's commands, such as `dscl`, `codesign` and `mount_smbfs`.
+Not yet: WPA3, WPA2 Enterprise and unsecured Wi-Fi networks, Bluetooth beyond a keyboard paired under Leopard, graphics acceleration, sleep, FireWire devices (an open driver brings the bus up), and some of Leopard's commands, such as `dscl`, `codesign` and `mount_smbfs`.
 
 ## Credits
 

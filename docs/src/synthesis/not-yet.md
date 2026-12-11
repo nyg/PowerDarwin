@@ -80,10 +80,6 @@ Leopard's base system holds commands from projects of the 9L30 build list that a
 
 Others come from projects that are built without them: `racoon` and `setkey`, as ipsec is built for its library alone ([D63](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d63)), and `dns-sd` with the `mDNSResponder` daemon, since mDNSResponder is built for its library alone: the daemon includes Security's headers, which need a type that CF-Lite's headers leave undefined ([D11](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d11)). `arch` and `machine` need the closed Foundation ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43)), and SystemStarter the closed CoreFoundation ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)). autofs is built without `mount_url`, which needs the closed URLMount framework ([D157](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d157)). [Everyday commands](../system/commands.md) and [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md) list the commands that are built.
 
-### Keychains
-
-`security create-keychain` stops with `CSSMERR_CSP_INVALID_ALGORITHM`, so no keychain can be made: Security's CSP refuses an algorithm that making one asks of it ([Security and login sessions](../system/security.md#what-is-missing)). Finding which, and why the CSP lacks it, would give the image keychains.
-
 ### HTTPS to current sites
 
 The image's `curl`, on OpenSSL 0.9.7l as Leopard's is, speaks TLS 1.0 at most and checks no certificate signed with SHA-256, so current sites refuse it, as they refuse Leopard's; they need TLS 1.2, which no project of the 9L30 build list has ([Everyday commands](../system/commands.md)).
@@ -146,7 +142,6 @@ mindmap
       QEMU's OHCI
     Userland
       dscl, codesign, smbfs and more
-      keychains
       HTTPS with TLS 1.2
       DTrace, Python's Carbon modules
       Samba's SPNEGO
