@@ -199,7 +199,7 @@ A release build compiles assertions out. So the call does nothing, reports the b
 
 ### The smaller ones
 
-- [D11](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d11): mDNSResponder is built with the target that makes only `libdns_sd.a` for libSystem; its daemon is not built.
+- [D11](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d11): mDNSResponder is built with the target that makes only `libdns_sd.a` for libSystem; its daemon, which does not compile for the `ppc64` that the library needs ([D65](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d65)), is not built.
 - [D14](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d14): our Roots of the parts Libsystem links but does not list are copied into the build environment before it is built.
 - [D16](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d16): CF's `CFBase.h` includes `MacTypes.h`, as the header of Apple's closed CoreFoundation does, so that `OSType` and `kNilOptions` exist ([patch](https://github.com/nyg/PowerDarwin/blob/master/patches/CF-476.19/0001-include-mactypes-like-apple.patch)).
 - [D17](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d17): libgcc builds its own gcc 4.2.0 and compiles `crt2.o` with it; the patch gives that compiler the deployment target Apple's `gcc` sets by default.
