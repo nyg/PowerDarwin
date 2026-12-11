@@ -36,6 +36,7 @@
 - [Security and login sessions](system/security.md)
 - [Ethernet, DHCP and SSH](system/network.md)
 - [Everyday commands](system/commands.md)
+- [Mail, printing, NFS and FTP](system/mail-printing-nfs.md)
 - [Compilers, Perl, Python and Ruby](system/compilers-and-languages.md)
 - [Samba](system/samba.md)
 - [X11](system/x11.md)

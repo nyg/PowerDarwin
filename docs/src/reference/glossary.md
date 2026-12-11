@@ -50,6 +50,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`AutomountDisksWithoutUserLogin`**: the setting in `/Library/Preferences/SystemConfiguration/autodiskmount.plist` with which DiskArbitration mounts removable and external disks without a console user, as on Apple's servers. `make-test-image` writes it. See [Disks, CDs and file systems](../system/disks.md).
 
+**automounter, autofs**: Leopard's way of mounting a file system when a program first looks into its folder, such as `/net/<host>` for a server's NFS shares: `autofs.kext`, `automountd` and `automount`. See [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md).
+
 **b43, bwn, bwi**: open drivers of Broadcom's SoftMAC Wi-Fi chips: b43 in Linux, under the GPL; bwn in FreeBSD and bwi in FreeBSD, OpenBSD and NetBSD, under BSD licences. OpenBCM43's chip side follows bwn. See [Wi-Fi](../synthesis/wifi.md).
 
 **backplane**: the bus inside a Broadcom Wi-Fi chip that joins its cores, which a driver reaches one at a time through a window of the PCI register space. See [OpenBCM43: Wi-Fi](../synthesis/openbcm43.md).
@@ -192,11 +194,15 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **CPU diode**: a diode on the processor chip whose voltage changes with temperature, read through the SMU's ADC and calibrated with a slope and an offset. See [OpenSMU](../synthesis/opensmu.md).
 
+**CRL**: certificate revocation list: a list, signed by a certificate authority, of the certificates it has withdrawn. `crlrefresh` keeps the system's copies current. See [Security and login sessions](../system/security.md).
+
 **`crt1.o`, Csu**: the start-up code linked into every program, which calls `main`, and the project that builds it. See [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md).
 
 **CSP**: the cryptographic service provider, the module of Security that holds its cryptographic algorithms. See [Security and login sessions](../system/security.md).
 
 **Cuda**: the power and keyboard controller of older PowerPC Macs, before the PMU. No Mac that Leopard supports has one. See [PowerPC Macs](../background/powerpc-macs.md).
+
+**CUPS, IPP**: the Common Unix Printing System, Leopard's print server `cupsd` with `lp` and `lpr`, and the Internet Printing Protocol it speaks. See [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md).
 
 **DAC**: digital-to-analog converter, the part of a codec that turns samples into a voltage for the speakers. See [Sound](../system/sound.md).
 
@@ -227,6 +233,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **DHCP**: the protocol by which a machine gets its address, router and name servers from the network. On Darwin, bootp's IPConfiguration speaks it. See [Ethernet, DHCP and SSH](../system/network.md).
 
 **DirectoryService**: Leopard's daemon that serves accounts and groups from the local directory (`/var/db/dslocal`) and from network directories. Libinfo asks it whenever it runs. See [Logins, accounts and passwords](../system/accounts.md).
+
+**disk label**: a partition scheme of Apple's with no map: one volume over the whole device, with properties such as its owner; `disklabel` writes and reads it. See [Disks, CDs and file systems](../system/disks.md).
 
 **DiskArbitration, diskarbitrationd**: the framework and daemon that watch for disks, mount their volumes and tell other programs, such as kextd. See [Disks, CDs and file systems](../system/disks.md).
 
@@ -269,6 +277,8 @@ Each term in a sentence or two, with the chapter that explains it.
 **fan zone**: in OpenSMU, one sensor tied to one fan and two temperatures, between which the fan runs from its minimum to its maximum speed. See [OpenSMU](../synthesis/opensmu.md).
 
 **fat binary**: a Mach-O file holding the same program built for several processors, such as `ppc` and `i386`. See [darwinbuild and the build machine](../method/darwinbuild.md).
+
+**fetchmail, procmail**: a program that fetches mail from a POP3 or IMAP server, and one that files mail into folders by rules. See [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md).
 
 **file-system bundle**: a bundle in `/System/Library/Filesystems`, such as `hfs.fs`, `msdos.fs` or `cd9660.fs`, through which DiskArbitration recognises, names and mounts a volume. See [Disks, CDs and file systems](../system/disks.md).
 
@@ -466,6 +476,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **NDRV**: a driver in the native driver format of the classic Mac OS; here the display driver that a GPU's firmware brings along, which IONDRVSupport runs to give the screen an `IOFramebuffer` when no graphics driver is loaded. See [Heat](../system/heat.md#the-gpu-and-its-screen) and [X11](../system/x11.md#what-was-fixed).
 
+**NFS**: the Network File System, by which Unix machines share folders; `nfsd` serves them and `mount_nfs` mounts them. See [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md).
+
 **`nmedit`**: a cctools tool that edits a binary's symbol table, run after linking to apply an exports file. See [Security and login sessions](../system/security.md).
 
 **north bridge**: the chip that joins the processor to memory and the fastest devices: the U4 on the iMac G5, UniNorth on G4 Macs and in QEMU. See [Hardware and boot basics](../background/hardware-basics.md).
@@ -502,7 +514,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **OpenSMU**: this project's open driver for the iMac G5's SMU, in place of Apple's closed AppleSMU: clock, restart, power-off and fans. See [OpenSMU](../synthesis/opensmu.md).
 
-**order file**: a list of functions in the order the linker should place them. Kerberos links with one Apple did not publish ([D70](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d70)). See [Kinds of deviation](../synthesis/kinds-of-deviation.md).
+**order file**: a list of functions in the order the linker should place them. Kerberos, tidy and libxml2 link with ones Apple did not publish ([D70](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d70), [D153](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d153)). See [Kinds of deviation](../synthesis/kinds-of-deviation.md).
 
 **`OSBundleLibraries`**: the `Info.plist` key naming what a kext links against, such as `com.apple.kernel.6.0`. See [OpenSMU](../synthesis/opensmu.md).
 
@@ -552,11 +564,17 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **PLL**: phase-locked loop, the circuit that makes a clock of a given frequency from a reference clock. An ATI GPU's PLL registers, reached through `CLOCK_CNTL_INDEX` and `CLOCK_CNTL_DATA`, also hold its clock-gating bits. See [Heat](../system/heat.md).
 
+**`pmset`**: the command that reads and changes the power settings, such as when the display sleeps, which configd's PowerManagement bundle keeps. See [The clock, restart and power-off](../system/clock-and-power.md).
+
 **PMU**: power management unit, the chip of many earlier PowerPC Macs, and of QEMU's `mac99`, that keeps the clock and switches the power. The kernel talks to it one byte at a time through a VIA. See [PowerPC Macs](../background/powerpc-macs.md) and [OpenPMU](../system/openpmu.md).
 
 **polling**: reading a status again and again until it changes, instead of waiting for an interrupt. See [Hardware and boot basics](../background/hardware-basics.md).
 
 **port**: a Mach message queue in the kernel, to which tasks hold send or receive rights. See [What Darwin is](../background/what-darwin-is.md).
+
+**portmap, RPC**: Sun RPC, the remote procedure calls on which NFS is built, and portmap, the daemon that tells a client which port each RPC program listens on. See [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md).
+
+**Postfix, `sendmail`**: Leopard's mail server, and its `sendmail` command, through which programs such as `mail` send messages. See [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md).
 
 **`PowerMac12,1`**: Apple's model identifier of the iMac G5 the project uses as its reference machine. See [PowerPC Macs](../background/powerpc-macs.md).
 
@@ -578,7 +596,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **QEMU monitor**: QEMU's command line, which `boot-qemu` opens on a Unix socket, through which a script presses keys, takes screenshots or plugs in disks. See [How testing is done](../method/testing.md).
 
-**quarantine, sandbox**: two closed libraries linked into Leopard's libSystem. The image has stubs that always fail ([D13](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d13), [D15](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d15)). See [libSystem, dyld and CoreFoundation](../system/libsystem.md).
+**quarantine, sandbox**: two closed libraries linked into Leopard's libSystem. The image has stubs that always fail ([D13](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d13), [D15](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d15)). Leopard's `sandbox-exec`, which runs a program inside a sandbox, is closed too, and portmap's job runs without it ([D158](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d158)). See [libSystem, dyld and CoreFoundation](../system/libsystem.md).
 
 **`rbconfig.rb`**: Ruby's record of the flags and paths it was built with, which Apple's build edits with `rbconfig.diff` ([D104](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d104), [D105](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d105)). See [Compilers, Perl, Python and Ruby](../system/compilers-and-languages.md).
 
@@ -694,6 +712,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`tdbsam`**: Samba's local database of accounts and password hashes. See [Samba](../system/samba.md).
 
+**Texinfo, Info**: the documentation format of GNU projects, and the hypertext files `makeinfo` makes from it, which `info` reads. See [Everyday commands](../system/commands.md).
+
 **thermal model**: the SMU's byte, in SDB partition `0x25`, that tells the 17-inch iMac G5 (2) from the 20-inch (3). OpenSMU drives the fans only on the 17-inch. See [OpenSMU](../synthesis/opensmu.md).
 
 **thermal profile**: the data that gives a platform plug-in its sensors, fans and target temperatures. Leopard's `PowerMac12_1_ThermalProfile` is closed; Tiger's AppleMacRISC4PE 180.0.34 to 186.3.1 publish version 1.8.6f1. See [Heat](../system/heat.md).
@@ -734,6 +754,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **X Window System, X11**: the graphical system of most Unix systems, which Leopard installs in `/usr/X11` from six projects of its build list. See [X11](../system/x11.md).
 
+**xar**: the eXtensible ARchiver: an archive format with a table of contents in XML, used by Leopard's installer packages, and its command `xar`. See [Everyday commands](../system/commands.md).
+
 **xauth, X11 forwarding**: `xauth` keeps the cookies, secret numbers, with which an X client proves that it may open a display. sshd's X11 forwarding makes a display on the remote machine, carries its clients back to the X server of the computer that logged in, and writes its cookie with `xauth`. See [X11](../system/x11.md).
 
 **XCOFF**: the program format that Open Firmware loads and runs, which BootX is built in. See [the boot chain](../background/boot-chain.md).
@@ -761,5 +783,7 @@ Each term in a sentence or two, with the chapter that explains it.
 **XQuartz**: the X Window System for current macOS, whose X.Org server shows X windows among the Mac's own, as Leopard's Xquartz does; the image's programs reach it over SSH. See [X11](../system/x11.md#x11-over-ssh).
 
 **Xquartz**: Leopard's X server, which draws X windows among the Mac's own through the closed window server; not built ([D136](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d136)). See [X11](../system/x11.md).
+
+**XSLT**: a language for turning one XML document into another, which `xsltproc` runs; `xmllint` checks and lays out XML. See [Everyday commands](../system/commands.md).
 
 **Xvfb**: an X server whose screen is only memory, built by X11server 48.7; `xwd` saves its screen to a file. See [X11](../system/x11.md).

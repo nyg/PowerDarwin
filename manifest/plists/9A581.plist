@@ -4538,6 +4538,9 @@
 			version = 32363;
 		};
 		SecurityTool = {
+			environment = {
+				CODE_SIGN_IDENTITY = "";
+			};
 			version = 32482;
 		};
 		SmartCardServices = {
@@ -11454,6 +11457,7 @@
 					grep,
 					ld64,
 					libgcc,
+					postfix,
 					shell_cmds,
 					text_cmds,
 				);

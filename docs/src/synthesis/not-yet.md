@@ -72,14 +72,17 @@ QEMU's OHCI USB model stops about 90 seconds after boot under our drivers, so US
 
 Leopard's base system holds commands from projects of the 9L30 build list that are not built. Among them:
 
-- directory services and security: `dscl`, `dscacheutil` and `dseditgroup` (DSTools 112.1), `security` (SecurityTool 36956), `codesign` (security_systemkeychain 33578), `certtool` (security_certtool 31828);
-- power and file systems: `pmset` (PowerManagement 158.10.9), `mount_nfs`, `nfsd` and `showmount` (NFS 25.2), `automount` (autofs 109.8), `mount_smbfs` (smb 348.7), `mount_webdav` (webdavfs 252.8), `mount_ntfs` (ntfs 52), `pdisk` (pdisk 6), `gpt` (gpt 7);
-- the network: `pppd` (ppp 314.0.2), `portmap` (portmap 26), `ftpd` (lukemftpd 33), `ldapsearch` and `slapd` (OpenLDAP 110), `snmpget` and `snmpd` (net_snmp 121), `cu` and `uucp` (uucp 10), and the AppleTalk tools (at_cmds 54);
-- mail, printing and the web: `sendmail` (postfix 174.2), `lp`, `lpr` and `cupsd` (cups 136.18), `httpd` (apache 731.0.3), `php` (apache_mod_php 44.2), `procmail` (procmail 11), `fetchmail` (fetchmail 30);
-- text and documents: `xmllint` (libxml2 17.7.8), `xsltproc` (libxslt 8.4.3), `info` and `makeinfo` (texinfo 17), `emacs` (emacs 70.1), `enscript` (enscript 15), `tidy` (tidy 15.2);
-- other tools: `svn` (subversion 16), `xar` (xar 30), `srm` (srm 6), `cscope` (cscope 14), `diffstat` (diffstat 5), `c++filt` (cxxfilt 7).
+- directory services and code signing: `dscl`, `dscacheutil` and `dseditgroup` (DSTools 112.1), `codesign` (security_systemkeychain 33578);
+- file systems: `mount_smbfs` (smb 348.7), `mount_webdav` (webdavfs 252.8), `mount_ntfs` (ntfs 52);
+- the network: `pppd` (ppp 314.0.2), `ldapsearch` and `slapd` (OpenLDAP 110), `snmpget` and `snmpd` (net_snmp 121), and the AppleTalk tools (at_cmds 54);
+- the web: `httpd` (apache 731.0.3), `php` (apache_mod_php 44.2);
+- other tools: `emacs` (emacs 70.1), `svn` (subversion 16).
 
-Others come from projects that are built without them: `racoon` and `setkey`, as ipsec is built for its library alone ([D63](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d63)), and `dns-sd` with the `mDNSResponder` daemon, since mDNSResponder is built for its library alone: the daemon includes Security's headers, which need a type that CF-Lite's headers leave undefined ([D11](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d11)). `arch` and `machine` need the closed Foundation ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43)), and SystemStarter the closed CoreFoundation ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)). [Everyday commands](../system/commands.md) lists the commands that are built.
+Others come from projects that are built without them: `racoon` and `setkey`, as ipsec is built for its library alone ([D63](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d63)), and `dns-sd` with the `mDNSResponder` daemon, since mDNSResponder is built for its library alone: the daemon includes Security's headers, which need a type that CF-Lite's headers leave undefined ([D11](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d11)). `arch` and `machine` need the closed Foundation ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43)), and SystemStarter the closed CoreFoundation ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)). autofs is built without `mount_url`, which needs the closed URLMount framework ([D157](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d157)). [Everyday commands](../system/commands.md) and [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md) list the commands that are built.
+
+### Keychains
+
+`security create-keychain` stops with `CSSMERR_CSP_INVALID_ALGORITHM`, so no keychain can be made: Security's CSP refuses an algorithm that making one asks of it ([Security and login sessions](../system/security.md#what-is-missing)). Finding which, and why the CSP lacks it, would give the image keychains.
 
 ### HTTPS to current sites
 
@@ -142,7 +145,8 @@ mindmap
       USB key as startup disk
       QEMU's OHCI
     Userland
-      dscl, pmset, NFS and more
+      dscl, codesign, smbfs and more
+      keychains
       HTTPS with TLS 1.2
       DTrace, Python's Carbon modules
       Samba's SPNEGO

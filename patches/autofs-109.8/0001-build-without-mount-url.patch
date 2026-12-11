@@ -1,0 +1,11 @@
+PowerDarwin D157, 2026-12-11: changes to autofs 109.8, under the licence of the files changed.
+--- a/autofs.xcode/project.pbxproj
++++ b/autofs.xcode/project.pbxproj
+@@ -19,7 +19,6 @@
+ 				EB275CF90A6879F30087A086 /* PBXTargetDependency */,
+ 				C1A6A8F105E2D22D0068CA07 /* PBXTargetDependency */,
+ 				C1A6A8F305E2D2420068CA07 /* PBXTargetDependency */,
+-				EB28ED930BDDBDB1009EDDD8 /* PBXTargetDependency */,
+ 			);
+ 			name = autofs;
+ 			productName = "autofs-package";
