@@ -31,8 +31,8 @@ make_stage() {
    cp "$0" "$stage/scripts/prepare-buildroot"
    cp "$root/scripts/check-sha256" "$stage/scripts/check-sha256"
    cp -R "$root/env" "$root/replacements" "$stage/"
-   cp "$root/manifest/plists/9A581.plist" "$root/manifest/9L30-roots.sha256" "$root/manifest/9L30-roots-used.tsv" "$stage/manifest/"
-   mv "$stage/manifest/9A581.plist" "$stage/manifest/plists/"
+   cp "$root/manifest/9L30-roots.sha256" "$root/manifest/9L30-roots-used.tsv" "$stage/manifest/"
+   cp "$root"/manifest/plists/*.plist "$stage/manifest/plists/"
 
    local step
    for step in "${steps[@]}"; do
@@ -176,12 +176,15 @@ build_in_chroot() {
 kernel=System/Library/Frameworks/Kernel.framework/Versions/A
 
 step_plist() {
-   local list=$folder/.build/9A581.plist
-   if [[ $(file_state "$here/manifest/plists/9A581.plist" "$list") == same ]]; then say plist "in place: .build/9A581.plist"; return; fi
-   if [[ -n $check ]]; then say plist "differs: .build/9A581.plist"; return; fi
-   cp "$here/manifest/plists/9A581.plist" "$list"
-   (cd "$folder" && /usr/local/bin/darwinxref loadIndex .build/9A581.plist)
-   say plist "copied and loaded .build/9A581.plist"
+   local plist name
+   for plist in "$here"/manifest/plists/*.plist; do
+      name=${plist##*/}
+      if [[ $(file_state "$plist" "$folder/.build/$name") == same ]]; then say plist "in place: .build/$name"; continue; fi
+      if [[ -n $check ]]; then say plist "differs: .build/$name"; continue; fi
+      cp "$plist" "$folder/.build/$name"
+      (cd "$folder" && /usr/local/bin/darwinxref loadIndex ".build/$name")
+      say plist "copied and loaded .build/$name"
+   done
 }
 
 step_D4() { put_tarball D4 "$folder/Roots/.DownloadCache/OpenSSL.root.tar.gz"; }

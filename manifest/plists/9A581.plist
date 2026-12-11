@@ -9976,6 +9976,11 @@
 			version = 17.7.2;
 		};
 		libxslt = {
+			dependencies = {
+				build = (
+					libxml2,
+				);
+			};
 			environment = {
 				RC_ARCHS = "ppc ppc64";
 			};
@@ -13181,6 +13186,11 @@
 			version = 11;
 		};
 		xar = {
+			dependencies = {
+				build = (
+					libxml2,
+				);
+			};
 			environment = {
 				RC_ARCHS = "ppc ppc64";
 			};

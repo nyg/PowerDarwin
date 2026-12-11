@@ -77,7 +77,7 @@ Two more kinds of line come from the same causes. Once the image has run for a f
 
 Each line names the program that wrote it, and the project's sources say where and why:
 
-- launchd writes `Unknown key:` for any key of a job file it has no rule for (launchd-258.25, `launchd_core_logic.c`). `SHAuthorizationRight` is in ntp-37.3's `org.ntp.ntpd.plist` and in OpenSSH-95.1.5's `launchd-ssh.plist`, as Apple ships them, and Leopard's log has the same line.
+- launchd writes `Unknown key:` for any key of a job file it has no rule for (launchd-258.25, `launchd_core_logic.c`). `SHAuthorizationRight` is in ntp-37.3's `org.ntp.ntpd.plist` and in OpenSSH-95.1.5's `launchd-ssh.plist`, as Apple ships them, and Leopard's log has the same line. cups-136.18's `org.cups.cupsd.plist` has it too, so an image with CUPS also logs the line for `org.cups.cupsd`, in QEMU as on Leopard ([Mail, printing, NFS and FTP](mail-printing-nfs.md#printing)).
 - The two ReportCrash lines are lookups of a Mach service that no job on the image provides, since ReportCrash is closed.
 - `com.apple.kpi` libraries are the kernel's stable programming interfaces, and `com.apple.kernel` and its components, such as `com.apple.kernel.libkern`, the older dependency on the whole kernel; the loader wants one style or the other, and only warns when a kext mixes them. The kernel's line about them comes from xnu-1228.15.4's `libsa/kext.cpp`, and AppleMacRISC4PE-204.0.9's `Info.plist` lists `com.apple.kernel.libkern` beside three `com.apple.kpi` libraries, as Leopard's copy does.
 - IOATABlockStorage 130.3.1 declares no kernel dependency, and Leopard's loader takes that as `com.apple.kernel` 6.0, as D40 records ([Drivers](drivers.md#panthers-disk-driver-for-leopard-d40)).

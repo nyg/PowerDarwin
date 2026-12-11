@@ -6,8 +6,7 @@
 - How a parser that needs Java is made for the build without Java in the build environment.
 - What securityd holds, and how it ties a security session to a bootstrap namespace of launchd.
 - How `SessionCreate` and `pam_launchd` give each console and SSH login a session of its own, and what a login gets without securityd.
-- What the commands `security`, `certtool` and `crlrefresh` do, and why `security` is not signed.
-- Which parts of Security are left out, and why.
+- What the commands `security`, `certtool` and `crlrefresh` do, and which parts of Security are left out, `codesign` among them, and why.
 
 ## What works
 
@@ -241,7 +240,7 @@ Each console login also logged `bootstrap_look_up(com.apple.ReportCrash) failure
 
 ### The commands
 
-In QEMU, on a test image that `check-image` found built but for `make-test-image`'s own files, `certtool d` decoded a certificate made by the current Mac's OpenSSL: its names, dates, RSA key of 1,024 bits and signature. `security authorizationdb read system.privilege.admin` printed that right's rule, and `security error -25300` named the error. `security create-keychain` stopped with `SecKeychainCreate /tmp/g2/k2.keychain: CSSMERR_CSP_INVALID_ALGORITHM`, so no keychain was made ([What is missing](#what-is-missing)).
+In QEMU, on a test image that `check-image` found built but for `make-test-image`'s own files, `certtool d` decoded a certificate made by the current Mac's OpenSSL: its names, dates, RSA key of 1,024 bits and signature. `security authorizationdb read system.privilege.admin` printed that right's rule, and `security error -25300` named the error. `security create-keychain` stopped with `CSSMERR_CSP_INVALID_ALGORITHM`, so no keychain was made ([What is missing](#what-is-missing)).
 
 Against Leopard 10.5.8's binaries ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)), `crlrefresh` has the same instructions, and the same strings but for the date of the build. `security` has as many instructions as Leopard's and the same strings; 14 of its instructions differ, in one place, for a reason not found. `certtool` links into itself the static libraries of four of Security's parts, `security_cdsa_utils` among them. Leopard's is 10.5.0's, built in October 2007 with those of 10.5.0, and ours with those of 9L30: it has 243 instructions more, and two strings more.
 
@@ -251,7 +250,7 @@ Against Leopard 10.5.8's binaries ([How testing is done](../method/testing.md#co
 - The Apple CSP lacks FEE and ASC ([D51](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d51)), and four Security plug-ins, for .Mac, LDAP and FileVault, are not built.
 - Anything that needs `CFNotificationCenter`, distributed notifications between processes, is cut out or left unbuilt, wherever it appears ([D50](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d50), [D52](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d52)).
 - ReportCrash, which is closed.
-- Keychains: `security create-keychain` stops with `CSSMERR_CSP_INVALID_ALGORITHM`, as Security's CSP refuses an algorithm that making a keychain asks of it. Which one was not looked into.
+- Keychains: `security create-keychain` stops with `CSSMERR_CSP_INVALID_ALGORITHM`, as Security's CSP refuses an algorithm that making a keychain asks of it.
 - `codesign`, whose project needs closed frameworks, so `security` is not signed ([D152](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d152)).
 
 ## Where to look

@@ -84,7 +84,7 @@ Apple's launchd job for portmap runs it through `/usr/bin/sandbox-exec`, which c
 com.apple.launchd[1] (com.apple.portmap[467]): posix_spawnp("/usr/bin/sandbox-exec", ...): No such file or directory
 ```
 
-and NFS cannot mount: `mount_nfs` waits, then stops with `Cannot MNT RPC: RPC: Port mapper failure - RPC: Timed out`. D158 patches the job to run `/usr/sbin/portmap` itself, unconfined, as the image's other daemons are. BIND's `named` has the same kind of job and is off ([What is missing](#what-is-missing)).
+and NFS cannot mount: `mount_nfs` waits, then stops with `Cannot MNT RPC: RPC: Port mapper failure - RPC: Timed out`. D158 patches the job to run `/usr/sbin/portmap` itself, unconfined, as the image's other daemons are. portmap's Makefile copies the job file as it is, with no setting to change it, so a patch of that file is rule 2's smallest fix ([The rules](../method/rules.md#rule-2-the-smallest-fix-in-this-order)). BIND's `named` has the same kind of job and is off ([What is missing](#what-is-missing)).
 
 ### autofs without `mount_url` (D157)
 
@@ -94,11 +94,11 @@ and NFS cannot mount: `mount_nfs` waits, then stops with `Cannot MNT RPC: RPC: P
 mount_url.c:28:31: error: URLMount/URLMount.h: No such file or directory
 ```
 
-[D157](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d157) takes it out of autofs's aggregate target. `automountd` runs `/usr/libexec/mount_url` for the map entries of type `url`, which then fail; NFS entries and the `/net` map work.
+[D157](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d157) takes it out of autofs's aggregate target: no build setting leaves `mount_url` out, so that patch is rule 2's smallest fix. `automountd` runs `/usr/libexec/mount_url` for the map entries of type `url`, which then fail; NFS entries and the `/net` map work.
 
 ### procmail after Postfix (D159)
 
-procmail's build runs its own configuration script, which looks for `sendmail` and compiles its path in, as the program through which procmail forwards mail. Its entry in the build list does not name postfix, so the build environment has no `sendmail`, and procmail is built with `#define SENDMAIL ""`: it builds without an error, and cannot forward mail. [D159](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d159) adds postfix to the entry's build dependencies, and procmail is built after postfix, so darwinbuild installs our Postfix Root and procmail finds `/usr/sbin/sendmail`, as Leopard's does.
+procmail's build runs its own configuration script, which looks for `sendmail` and compiles its path in, as the program through which procmail forwards mail. Its entry in the build list does not name postfix, so the build environment has no `sendmail`, and procmail is built with `#define SENDMAIL ""`: it builds without an error, and cannot forward mail. [D159](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d159) adds postfix to the entry's build dependencies, and procmail is built after postfix, so darwinbuild installs our Postfix Root and procmail finds `/usr/sbin/sendmail`, as Leopard's does. As with tcpdump's libpcap ([D151](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d151)), the build list changes and the source does not, rule 2's first choice.
 
 ## How it is proved
 
@@ -121,7 +121,7 @@ On a test image that `check-image` found built but for `make-test-image`'s own f
 - fetchmail fetched two messages from a POP3 server on the current Mac and handed each to procmail, which filed both in one folder;
 - procmail filed a message whose subject a rule matched into one folder and another message into the default one, `formail` printed the subject of the second and `mailstat` summed up its log; a rule with `!` forwarded a third message through `sendmail`, and Postfix delivered it to the account's mailbox;
 - `lpstat -r` found the scheduler running, `lpadmin` added a printer on `socket://` to a listener on the current Mac, and the job that `lp -o raw` sent it arrived with the MD5 of the file printed;
-- portmap's job runs `/usr/sbin/portmap`, and launchd logged no error for it; with a folder in `/etc/exports`, `showmount -e` listed it, `mount_nfs` mounted it and a file read back through NFS, and `nfsstat` counted the calls; `ls /net/127.0.0.1/private/tmp/g2/export` then made the automounter mount the same folder there over NFS;
+- portmap's job runs `/usr/sbin/portmap`, and launchd logged no error for it; with a folder in `/etc/exports`, `showmount -e` listed it, `mount_nfs` mounted it and a file read back through NFS, and `nfsstat` counted the calls; listing the folder's path under `/net/127.0.0.1` then made the automounter mount it there over NFS;
 - with its job loaded, `ftpd` answered on port 21 with `220 localhost FTP server (tnftpd 20061217) ready.` and asked for a password.
 
 ## What is missing

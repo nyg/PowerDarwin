@@ -12,6 +12,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **ADC**: analog-to-digital converter, which turns a voltage into a number. The SMU's ADC reads the CPU diode. See [OpenSMU](../synthesis/opensmu.md).
 
+**aggregate target**: an Xcode target that builds no file of its own, only the targets it depends on; PowerManagement's and autofs's build all their parts, and D155 and D157 take one out of each. See [The clock, restart and power-off](../system/clock-and-power.md) and [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md).
+
 **AirPort, AirPort Extreme**: Apple's names for the Wi-Fi of its Macs: AirPort for the first cards, 802.11b, and AirPort Extreme for 802.11g, which on the iMac G5 is a Broadcom BCM4318. See [Wi-Fi](../synthesis/wifi.md).
 
 **AltiVec**: the vector unit of the G4 and G5 processors, which works on 128 bits at once, called VMX by IBM. pixman uses it, when the processor has it, to combine images. See [X11](../system/x11.md).

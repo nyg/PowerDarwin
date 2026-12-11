@@ -217,10 +217,10 @@ prepare-buildroot <ssh host> [--check] [--folder=<build folder on host>] [step..
 prepare-buildroot --here=<build folder> [--check] [step...]
 ```
 
-Each step is named after its deviation, such as `D6` or `D82`, and `plist` copies `manifest/plists/9A581.plist` into `.build/` and reloads it with `darwinxref loadIndex`; that one step carries every row that changes the build list, such as [D100](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d100)'s and [D110](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d110)'s architectures. With no step named, it runs them all, in this order:
+Each step is named after its deviation, such as `D6` or `D82`, and `plist` copies the nine build lists of `manifest/plists` into `.build/` and reloads each one that changed with `darwinxref loadIndex`; that one step carries every row that changes the build list, such as [D100](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d100)'s and [D110](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d110)'s architectures. With no step named, it runs them all, in this order:
 
 ```text
-plist D4 D5 D6 D7 D8 D9 D10 D13 D14 D15 D18 D19 D24 D30 D36 D37 D40 D49 D59 D60 D64 D67 D70 D73 D82 D89 D94 D97 D98 D99 D126
+plist D4 D5 D6 D7 D8 D9 D10 D13 D14 D15 D18 D19 D24 D30 D36 D37 D40 D49 D59 D60 D64 D67 D70 D73 D82 D89 D94 D97 D98 D99 D126 D153
 ```
 
 The script needs the BuildRoot mounted. `-init` only creates the disk image, and darwinbuild attaches it at its first build, so `prepare-buildroot` can run only after one darwinbuild run, and, once a restart of the build machine has detached the image, only after the next one, or after `sudo hdiutil attach .build/buildroot.sparsebundle -readwrite -owners on` in the build folder; otherwise it stops with `no build environment at …/BuildRoot: run darwinbuild once to make and mount it`.
@@ -230,7 +230,7 @@ On the current Mac it gathers what the steps need: `env/`, `replacements/`, the 
 There, each step compares what it would install with what is in place, file by file with `cmp`, and prints one line per file or folder, after the step's name:
 
 - `in place` when the file or folder is already right, and the step does nothing;
-- `installed`, `copied`, `unpacked`, `linked`, `made empty` (D70's order file) or `built` when it has just put it there, and `copied and loaded` for the `plist` step;
+- `installed`, `copied`, `unpacked`, `linked`, `made empty` (D70's and D153's order files) or `built` when it has just put it there, and `copied and loaded` for the `plist` step;
 - with `--check`, without changing anything, `missing` or `differs` for a file, and `<n> of <m> files differ or are missing` for a folder or a Root;
 - `waiting` when its input does not exist yet or holds no files, because a project must be built or staged before it, such as launchd's headers for D5; the script is simply run again after that build.
 
@@ -248,19 +248,19 @@ flowchart LR
     BR --> US["usr/sbin<br/>dtrace D97"]
     BR --> UI["usr/include<br/>Carbon headers D73"]
     BR --> ULI["usr/local/include<br/>D8, D59, D94"]
-    BR --> ULL["usr/local/lib<br/>stubs D13, D15, ANTLR D49"]
+    BR --> ULL["usr/local/lib<br/>stubs D13, D15, ANTLR D49,<br/>order files D153"]
     BR --> KF["Kernel.framework headers<br/>D30, D36, D37, D40, D60"]
     BR --> FW["other frameworks<br/>D24, D60, D64, D67, D89, D126"]
     BR --> XCD["XCD/loper/usr/bin/nmedit<br/>D82"]
     BR --> AI["AppleInternal/OrderFiles<br/>D70"]
     BR --> R["Roots and headers Roots<br/>D4, D9, D10, D14, D18, D19"]
     BF["build folder"] --> H["Headers/launchd<br/>D5"]
-    BF --> P[".build/9A581.plist<br/>plist"]
+    BF --> P[".build/ build lists<br/>plist"]
 ```
 
 ## The build order
 
-[manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order) lists every build of an image, in order, 324 steps, one per line, and the sources to stage that no build names:
+[manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order) lists every build of an image, in order, 351 steps, one per line, and the sources to stage that no build names:
 
 - `build <arguments>`: one darwinbuild run, with darwinbuild's own arguments, such as `build -target=embedded launchd` ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)) or `build IOATABlockStorage 130.3.1` ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40)).
 - `build -loadonly <project>`: a darwinbuild run that only installs the project's build dependencies into the BuildRoot, and builds nothing (below).
@@ -279,8 +279,9 @@ The order follows darwinbuild's logs of the project's builds. darwinbuild keeps 
 - The everyday tools gnuzip, awk, gnutar, file, lsof, top and curl come after DarwinTools: no build before them needs them. gnuzip leads them, as gnutar, file and lsof list it among their build dependencies. top's entry does not name CF, IOKitUser or ncurses, whose libraries it links, and curl's names no dependency at all, though it links OpenSSL, zlib, Kerberos and libresolv: both build against what the earlier builds left in the BuildRoot, which at the end of the order holds all of them.
 - The commands from gnudiff, patch_cmds, groff and man to rsync, zip, screen and nano follow them, for the same reason. gnudiff leads them, as patch_cmds, groff, bind9, rsync, screen and nano list it among their build dependencies, and libtelnet comes just before remote_cmds: `telnet` links its static library, and built from source it takes the place of Apple's archived Root, whose code would otherwise go into our `telnet` (rule 5). `man`'s `configure` writes into `/etc/man.conf` the paths of the formatters, the pager and the compressors it finds in the BuildRoot, which at that point holds groff, less, gzip and bzip2, so the file is the same as Leopard's.
 - OpenDirectory follows: `prepare D126`, CFOpenDirectory, OpenDirectory, then system_cmds and pam_modules a second time, and bootp, whose `bootpd` needs OpenDirectory; at bootp's earlier place in the order, `darwinbuild -loadonly bootp` installs its dependencies, for the builds that follow it. CFOpenDirectory needs DirectoryService, built late, while most projects need system_cmds, so system_cmds' earlier build leaves out `passwd` and `chpass`, and pam_modules' earlier build `pam_securityserver`, and their later builds, the ones on the image, have them ([D42](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d42), [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44)). OpenDirectory's entry does not name CFOpenDirectory, which it links, but darwinbuild installs the libraries of each build dependency too, and system_cmds, one of OpenDirectory's, lists CFOpenDirectory among its libraries.
-- OpenBCM43, the Wi-Fi driver, and its firmware come last ([D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130)): no build needs either, and the firmware is assembled with the order's `gcc`.
-- X11's headers, build tools and libraries follow, X11proto first: X11misc and X11libs regenerate their `configure` scripts with X11proto's autoconf macros and find its packages through its `pkg-config` ([D133](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d133), [X11](../system/x11.md)). No build before them lists one of the six among its dependencies, so `build-image --without-x11` can leave them out (below).
+- OpenBCM43, the Wi-Fi driver, and its firmware come next ([D129](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d129), [D130](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d130)): no build needs either, and the firmware is assembled with the order's `gcc`.
+- X11's headers, build tools and libraries follow, X11proto first: X11misc and X11libs regenerate their `configure` scripts with X11proto's autoconf macros and find its packages through its `pkg-config` ([D133](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d133), [X11](../system/x11.md)). No other build lists one of the six among its dependencies, so `build-image --without-x11` can leave them out (below).
+- The rest of Leopard's commands that build from open source come after X11, from srm to autofs ([Mail, printing, NFS and FTP](../system/mail-printing-nfs.md)): no build before them needs them, and X11libs, which lists libxml2 and libxslt, builds before them, against Apple's archived Roots of the two, as it did when X11 was tested. libxml2 comes before libxslt and xar, which get it as a build dependency ([D160](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d160)), postfix before procmail ([D159](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d159)), and `prepare D153` just before tidy.
 
 [scripts/build-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/build-image), run as root on the build machine from an unpacked kit, then does everything:
 
@@ -291,9 +292,9 @@ The order follows darwinbuild's logs of the project's builds. darwinbuild keeps 
 5. It runs each step of the order, each build through `run-darwinbuild` (above), writing its progress into `.build/build-image.progress`. The `firmware` step does not run darwinbuild: it runs `assemble-openfwwf` with the latest `gcc` Root, which builds the assembler and checks the three files it makes against `manifest/openfwwf.sha256`, and it puts them in a Root of their own, `Roots/openfwwf/openfwwf-5.2.root~1`. A failed build stops it, with the first errors of darwinbuild's log; so does a `prepare` step that says `waiting`, which here means a step placed before what it needs. Run again, it starts at the step that stopped it.
 6. It runs `make-test-image`, then `check-image`, which must list only the files `make-test-image` writes ([Making the image](making-the-image.md)).
 
-With `--without-x11`, `build-image` leaves out the build of each project that [manifest/x11-projects](https://github.com/nyg/PowerDarwin/blob/master/manifest/x11-projects) lists, X11's six, the last steps of the order, which take about 2 hours 30 minutes on the iMac, and logs each one as left out. It then runs `make-test-image --without-x11`, which leaves X11 out of the image ([Without X11](making-the-image.md#without-x11)), and `check-image` as before, since that checks `/usr/X11` only on an image that has it. It still stages X11's sources and Roots, and its progress file records only the steps it ran, so a later run without the option builds the six and makes the image with X11. A run with the option after one without, in the same build folder, builds nothing more and makes the image without X11: `make-test-image --without-x11` copies none of the six Roots that the folder already holds.
+With `--without-x11`, `build-image` leaves out the build of each project that [manifest/x11-projects](https://github.com/nyg/PowerDarwin/blob/master/manifest/x11-projects) lists, X11's six, which come before the last 26 builds of the order, which take about 2 hours 30 minutes on the iMac, and logs each one as left out. It then runs `make-test-image --without-x11`, which leaves X11 out of the image ([Without X11](making-the-image.md#without-x11)), and `check-image` as before, since that checks `/usr/X11` only on an image that has it. It still stages X11's sources and Roots, and its progress file records only the steps it ran, so a later run without the option builds the six and makes the image with X11. A run with the option after one without, in the same build folder, builds nothing more and makes the image without X11: `make-test-image --without-x11` copies none of the six Roots that the folder already holds.
 
-As a test, `build-image` ran on the iMac from a kit made from a fresh clone, in a build folder it made empty, when the order had 272 steps: it ran them all in one go, with no failure, in 9 hours 41 minutes, and the image, installed with `install-image`, started on the iMac. The order has 324 steps, and no run from an empty folder has gone through all of them. With `--without-x11`, in a build folder where every other step was done, `build-image` built nothing, made and checked the image in 8 minutes 26 seconds, and `check-image` passed; the image held the same 29,638 files as one made by `make-test-image --without-x11` from the same Roots, with the same owners, modes, link targets and MD5s, and used 713 MiB.
+As a test, `build-image` ran on the iMac from a kit made from a fresh clone, in a build folder it made empty, when the order had 272 steps: it ran them all in one go, with no failure, in 9 hours 41 minutes, and the image, installed with `install-image`, started on the iMac. The order has 351 steps, and no run from an empty folder has gone through all of them. With `--without-x11`, in a build folder where every other step was done, `build-image` built nothing, made and checked the image in 8 minutes 26 seconds, and `check-image` passed; the image held the same 29,638 files as one made by `make-test-image --without-x11` from the same Roots, with the same owners, modes, link targets and MD5s, and used 713 MiB.
 
 ## Andrew-R's patch
 

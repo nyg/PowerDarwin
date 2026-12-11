@@ -5,8 +5,7 @@
 - How a computer keeps the date while it is switched off and how it switches itself off, and which chip does both on an iMac G5 (`PowerMac12,1`) and in QEMU's `mac99`.
 - The two hooks through which the kernel reads the clock, restarts and powers off, and the two IOKit resources, `IORTC` and `IOPMU`, for which the kernel and the processor's driver wait.
 - What a system shows without a driver for that chip: a clock that starts in 1970, a `reboot` that never restarts, and a 60-second wait at boot, and how that wait was traced to the processor's driver.
-- How the clock is set from the network at boot, why `ntpd-wrapper` waits for DNS ([D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)), and how a success that logs nothing was proved.
-- How the time zone is chosen.
+- How the clock is set from the network at boot, why `ntpd-wrapper` waits for DNS ([D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)), how a success that logs nothing was proved, and how the time zone is chosen.
 - What `pmset` and the PowerManagement bundle of configd keep, and what they lack without the smart battery's driver and distributed notifications.
 
 ## What works
@@ -248,13 +247,13 @@ For up to 30 seconds it waits for the key `State:/Network/Global/DNS` in configd
 
 ### PowerManagement without the smart battery (D155)
 
-PowerManagement's aggregate target also builds `AppleSmartBatteryManager`, the driver of a portable Mac's battery, which stops:
+PowerManagement's aggregate target, the Xcode target that builds the project's others, also builds `AppleSmartBatteryManager`, a driver for a smart battery that an SMBus controller (`IOSMBusController`) reports, which stops:
 
 ```text
 AppleSmartBatteryManager.h:28:43: error: IOKit/smbus/IOSMBusController.h: No such file or directory
 ```
 
-`IOSMBusController.h` is in no published project and not in Leopard's Kernel.framework. [D155](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d155) takes the driver out of the aggregate target, which still builds `pmset`, the bundle, `ioupsd` and `upsshutdown`. An iMac G5 has no battery; on a PowerBook, `pmset` would find none.
+`IOSMBusController.h` is in no published project and not in Leopard's Kernel.framework. [D155](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d155) takes the driver out of the aggregate target, which still builds `pmset`, the bundle, `ioupsd` and `upsshutdown`. The header is in no project of the build list, so rule 2 leaves the driver out, and changing the aggregate target is the smallest change that does.
 
 ### The bundle without distributed notifications (D156)
 
@@ -264,7 +263,7 @@ The bundle stops where it posts a distributed notification, which the image's Co
 pmconfigd.c:149: error: syntax error before 'center'
 ```
 
-[D156](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d156) puts each use of `CFNotificationCenter` in the bundle between `#ifdef __COREFOUNDATION_CFNOTIFICATIONCENTER__` and `#endif`, as [D28](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d28) and [D50](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d50) do elsewhere. The bundle then no longer hears that the time zone changed, so it passes a new zone to the kernel at boot and at sleep only, and it posts `com.apple.powermanager.action`, the notice of a scheduled sleep, restart or power-off, to no one.
+[D156](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d156) puts each use of `CFNotificationCenter` in the bundle between `#ifdef __COREFOUNDATION_CFNOTIFICATIONCENTER__` and `#endif`, as [D28](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d28) and [D50](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d50) do elsewhere. The bundle then no longer hears that the time zone changed, so it passes a new zone to the kernel only at boot, at sleep and when the display sleeps, and it posts `com.apple.powermanager.action`, the notice of a scheduled sleep, restart or power-off, to no one.
 
 ## How it is proved
 
@@ -328,7 +327,7 @@ Against Leopard 10.5.8's binaries ([How testing is done](../method/testing.md#co
 
 - Sleep, wake and changes of the processor's speed: neither OpenSMU nor OpenPMU handles `sleepNow` or `setSpeedNow`.
 - OpenSMU replaces only what the image needs from AppleSMU. It publishes no nubs for the fans, the sensors or the SMU's own I²C buses ([OpenSMU](../synthesis/opensmu.md#what-is-missing)).
-- Hibernation settings in `pmset`, which the published source lacks, and a portable Mac's battery ([D155](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d155)).
+- Hibernation settings in `pmset`, which the published source lacks.
 - No real PMU Mac has run OpenPMU, and the clock's time-zone offset in XPRAM is untested on a Mac whose hardware clock Mac OS set to local time ([OpenPMU](openpmu.md#what-is-missing)).
 
 ## Where to look
