@@ -260,7 +260,7 @@ flowchart LR
 
 ## The build order
 
-[manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order) lists every build of an image, in order, 311 steps, one per line, and the sources to stage that no build names:
+[manifest/build-order](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order) lists every build of an image, in order, 324 steps, one per line, and the sources to stage that no build names:
 
 - `build <arguments>`: one darwinbuild run, with darwinbuild's own arguments, such as `build -target=embedded launchd` ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)) or `build IOATABlockStorage 130.3.1` ([D40](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d40)).
 - `build -loadonly <project>`: a darwinbuild run that only installs the project's build dependencies into the BuildRoot, and builds nothing (below).
@@ -293,7 +293,7 @@ The order follows darwinbuild's logs of the project's builds. darwinbuild keeps 
 
 With `--without-x11`, `build-image` leaves out the build of each project that [manifest/x11-projects](https://github.com/nyg/PowerDarwin/blob/master/manifest/x11-projects) lists, X11's six, the last steps of the order, which take about 2 hours 30 minutes on the iMac, and logs each one as left out. It then runs `make-test-image --without-x11`, which leaves X11 out of the image ([Without X11](making-the-image.md#without-x11)), and `check-image` as before, since that checks `/usr/X11` only on an image that has it. It still stages X11's sources and Roots, and its progress file records only the steps it ran, so a later run without the option builds the six and makes the image with X11. A run with the option after one without, in the same build folder, builds nothing more and makes the image without X11: `make-test-image --without-x11` copies none of the six Roots that the folder already holds.
 
-As a test, `build-image` ran on the iMac from a kit made from a fresh clone, in a build folder it made empty, when the order had 272 steps: it ran them all in one go, with no failure, in 9 hours 41 minutes, and the image, installed with `install-image`, started on the iMac. The order has 311 steps, and no run from an empty folder has gone through all of them. With `--without-x11`, in a build folder where every other step was done, `build-image` built nothing, made and checked the image in 8 minutes 26 seconds, and `check-image` passed; the image held the same 29,638 files as one made by `make-test-image --without-x11` from the same Roots, with the same owners, modes, link targets and MD5s, and used 713 MiB.
+As a test, `build-image` ran on the iMac from a kit made from a fresh clone, in a build folder it made empty, when the order had 272 steps: it ran them all in one go, with no failure, in 9 hours 41 minutes, and the image, installed with `install-image`, started on the iMac. The order has 324 steps, and no run from an empty folder has gone through all of them. With `--without-x11`, in a build folder where every other step was done, `build-image` built nothing, made and checked the image in 8 minutes 26 seconds, and `check-image` passed; the image held the same 29,638 files as one made by `make-test-image --without-x11` from the same Roots, with the same owners, modes, link targets and MD5s, and used 713 MiB.
 
 ## Andrew-R's patch
 
