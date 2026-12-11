@@ -1,0 +1,26 @@
+PowerDarwin D115, 2026-12-11: changes to libxml2 17.7.8, under the licence of the files changed.
+--- a/Makefile
++++ b/Makefile
+@@ -8,7 +8,7 @@
+ ToolType              = Libraries
+ Extra_Configure_Flags = --enable-static=no --with-python=no --with-iconv=no --with-icu=yes
+ Extra_Environment     = LD_TWOLEVEL_NAMESPACE=true
+-Extra_LD_Flags        = -arch i386 -arch ppc -arch ppc64 -arch x86_64
++Extra_LD_Flags        = $(RC_ARCHS:%=-arch %)
+ GnuAfterInstall       = fix-xml2-links install-plist thin-binaries remove-autom4te-cache
+ 
+ # It's a GNU Source project
+@@ -51,8 +51,11 @@
+ 
+ thin-binaries:
+ 	for binary in xmllint xmlcatalog; do \
+-		lipo -remove x86_64 -remove ppc64 $(DSTROOT)/usr/bin/$$binary -output $(DSTROOT)/usr/bin/$$binary.thin; \
+-		$(MV) $(DSTROOT)/usr/bin/$$binary.thin $(DSTROOT)/usr/bin/$$binary; \
++		for arch in x86_64 ppc64; do \
++			if lipo $(DSTROOT)/usr/bin/$$binary -verify_arch $$arch; then \
++				lipo -remove $$arch -output $(DSTROOT)/usr/bin/$$binary $(DSTROOT)/usr/bin/$$binary || exit 1; \
++			fi; \
++		done; \
+ 	done
+ 
+ remove-autom4te-cache:

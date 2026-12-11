@@ -1,0 +1,77 @@
+PowerDarwin D156, 2026-12-11: changes to PowerManagement 158.10.9, under the licence of the files changed.
+--- a/pmconfigd/PrivateLib.c
++++ b/pmconfigd/PrivateLib.c
+@@ -149,6 +149,7 @@
+     CFDictionarySetValue(dict, CFSTR(kPowerManagerActionKey), commandValue);
+     CFDictionarySetValue(dict, CFSTR(kPowerManagerValueKey), secondsValue);
+ 
++#ifdef __COREFOUNDATION_CFNOTIFICATIONCENTER__
+     CFNotificationCenterPostNotificationWithOptions ( 
+ #if TARGET_OS_EMBEDDED
+ 					    CFNotificationCenterGetDarwinNotifyCenter(),
+@@ -158,6 +159,7 @@
+                                             CFSTR(kPowerManagerActionNotificationName), 
+                                             NULL, dict, 
+                                             (kCFNotificationPostToAllSessions | kCFNotificationDeliverImmediately));
++#endif
+     CFRelease(dict);
+     CFRelease(secondsValue);
+     CFRelease(commandValue);
+--- a/pmconfigd/pmconfigd.c
++++ b/pmconfigd/pmconfigd.c
+@@ -145,12 +145,14 @@
+                 CFIndex size,
+                 void *info);
+ 
++#ifdef __COREFOUNDATION_CFNOTIFICATIONCENTER__
+ static void timeZoneChangedCallBack(
+                 CFNotificationCenterRef center, 
+                 void *observer, 
+                 CFStringRef notificationName, 
+                 const void *object, 
+                 CFDictionaryRef userInfo);
++#endif
+ 
+ static void displayPowerStateChange(
+                 void *ref, 
+@@ -518,6 +520,7 @@
+  *
+  * When our timezone offset changes, tell interested drivers.
+  */
++#ifdef __COREFOUNDATION_CFNOTIFICATIONCENTER__
+ static void 
+ timeZoneChangedCallBack(
+     CFNotificationCenterRef center, 
+@@ -531,6 +534,7 @@
+         broadcastGMTOffset();
+     }
+ }
++#endif
+ 
+ 
+ /* broadcastGMTOffset
+@@ -1085,13 +1089,16 @@
+ static void
+ initializeTimezoneChangeNotifications(void)
+ {
++#ifdef __COREFOUNDATION_CFNOTIFICATIONCENTER__
+     CFNotificationCenterRef         distNoteCenter = NULL;
++#endif
+     
+     gTZNotificationNameString = CFStringCreateWithCString(
+                         kCFAllocatorDefault,
+                         "NSSystemTimeZoneDidChangeDistributedNotification",
+                         kCFStringEncodingMacRoman);
+ 
++#ifdef __COREFOUNDATION_CFNOTIFICATIONCENTER__
+ #if TARGET_OS_EMBEDDED                                      
+     distNoteCenter = CFNotificationCenterGetDarwinNotifyCenter();
+ #else
+@@ -1107,6 +1114,7 @@
+                        NULL, 
+                        CFNotificationSuspensionBehaviorDeliverImmediately);
+     }
++#endif
+ 
+     // Boot time - tell clients what our timezone offset is
+     broadcastGMTOffset(); 

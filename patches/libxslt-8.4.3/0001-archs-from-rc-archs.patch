@@ -1,0 +1,29 @@
+PowerDarwin D115, 2026-12-11: changes to libxslt 8.4.3, under the licence of the files changed.
+--- a/Makefile
++++ b/Makefile
+@@ -67,6 +67,9 @@
+ 
+ thin-binaries:
+ 	for binary in xsltproc; do \
+-		lipo -remove x86_64 -remove ppc64 $(DSTROOT)/usr/bin/$$binary -output $(DSTROOT)/usr/bin/$$binary.thin; \
+-		$(MV) $(DSTROOT)/usr/bin/$$binary.thin $(DSTROOT)/usr/bin/$$binary; \
++		for arch in x86_64 ppc64; do \
++			if lipo $(DSTROOT)/usr/bin/$$binary -verify_arch $$arch; then \
++				lipo -remove $$arch -output $(DSTROOT)/usr/bin/$$binary $(DSTROOT)/usr/bin/$$binary || exit 1; \
++			fi; \
++		done; \
+ 	done
+--- a/libxslt/configure
++++ b/libxslt/configure
+@@ -8308,7 +8308,10 @@
+ 	;;
+       *) # Darwin 1.3 on
+ 	test -z ${LD_TWOLEVEL_NAMESPACE} && allow_undefined_flag='-flat_namespace -undefined suppress'
+-	allow_undefined_flag='-arch ppc -arch i386 -arch ppc64 -arch x86_64'
++	allow_undefined_flag=
++	for arch in ${RC_ARCHS:-ppc i386 ppc64 x86_64}; do
++	  allow_undefined_flag="$allow_undefined_flag -arch $arch"
++	done
+ 	;;
+       esac
+       # FIXME: Relying on posixy $() will cause problems for

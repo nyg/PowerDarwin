@@ -148,7 +148,7 @@
 			version = 14;
 		};
 		cups = {
-			target = installfat;
+			target = install;
 			version = 136.18;
 		};
 		diskdev_cmds = {

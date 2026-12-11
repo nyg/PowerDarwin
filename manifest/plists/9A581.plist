@@ -4538,6 +4538,9 @@
 			version = 32363;
 		};
 		SecurityTool = {
+			environment = {
+				CODE_SIGN_IDENTITY = "";
+			};
 			version = 32482;
 		};
 		SmartCardServices = {
@@ -9973,6 +9976,11 @@
 			version = 17.7.2;
 		};
 		libxslt = {
+			dependencies = {
+				build = (
+					libxml2,
+				);
+			};
 			environment = {
 				RC_ARCHS = "ppc ppc64";
 			};
@@ -11454,6 +11462,7 @@
 					grep,
 					ld64,
 					libgcc,
+					postfix,
 					shell_cmds,
 					text_cmds,
 				);
@@ -13177,6 +13186,11 @@
 			version = 11;
 		};
 		xar = {
+			dependencies = {
+				build = (
+					libxml2,
+				);
+			};
 			environment = {
 				RC_ARCHS = "ppc ppc64";
 			};

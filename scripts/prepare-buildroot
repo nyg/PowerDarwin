@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-all_steps="plist D4 D5 D6 D7 D8 D9 D10 D13 D14 D15 D18 D19 D24 D30 D36 D37 D40 D49 D59 D60 D64 D67 D70 D73 D82 D89 D94 D97 D98 D99 D126"
+all_steps="plist D4 D5 D6 D7 D8 D9 D10 D13 D14 D15 D18 D19 D24 D30 D36 D37 D40 D49 D59 D60 D64 D67 D70 D73 D82 D89 D94 D97 D98 D99 D126 D153"
 usage="usage: prepare-buildroot <ssh host> [--check] [--folder=<build folder on host>] [step...]
        prepare-buildroot --here=<build folder> [--check] [step...]
        (steps: all, $all_steps)"
@@ -31,8 +31,8 @@ make_stage() {
    cp "$0" "$stage/scripts/prepare-buildroot"
    cp "$root/scripts/check-sha256" "$stage/scripts/check-sha256"
    cp -R "$root/env" "$root/replacements" "$stage/"
-   cp "$root/manifest/plists/9A581.plist" "$root/manifest/9L30-roots.sha256" "$root/manifest/9L30-roots-used.tsv" "$stage/manifest/"
-   mv "$stage/manifest/9A581.plist" "$stage/manifest/plists/"
+   cp "$root/manifest/9L30-roots.sha256" "$root/manifest/9L30-roots-used.tsv" "$stage/manifest/"
+   cp "$root"/manifest/plists/*.plist "$stage/manifest/plists/"
 
    local step
    for step in "${steps[@]}"; do
@@ -176,12 +176,15 @@ build_in_chroot() {
 kernel=System/Library/Frameworks/Kernel.framework/Versions/A
 
 step_plist() {
-   local list=$folder/.build/9A581.plist
-   if [[ $(file_state "$here/manifest/plists/9A581.plist" "$list") == same ]]; then say plist "in place: .build/9A581.plist"; return; fi
-   if [[ -n $check ]]; then say plist "differs: .build/9A581.plist"; return; fi
-   cp "$here/manifest/plists/9A581.plist" "$list"
-   (cd "$folder" && /usr/local/bin/darwinxref loadIndex .build/9A581.plist)
-   say plist "copied and loaded .build/9A581.plist"
+   local plist name
+   for plist in "$here"/manifest/plists/*.plist; do
+      name=${plist##*/}
+      if [[ $(file_state "$plist" "$folder/.build/$name") == same ]]; then say plist "in place: .build/$name"; continue; fi
+      if [[ -n $check ]]; then say plist "differs: .build/$name"; continue; fi
+      cp "$plist" "$folder/.build/$name"
+      (cd "$folder" && /usr/local/bin/darwinxref loadIndex ".build/$name")
+      say plist "copied and loaded .build/$name"
+   done
 }
 
 step_D4() { put_tarball D4 "$folder/Roots/.DownloadCache/OpenSSL.root.tar.gz"; }
@@ -372,6 +375,19 @@ step_D98() { put_file D98 "$here/env/sw_vers" "$build/usr/bin/sw_vers" 555; }
 step_D99() { put_file D99 "$here/env/ditto" "$build/usr/bin/ditto" 555; }
 
 step_D126() { put_file D126 "$here/env/CFBridgingPriv.h" "$build/System/Library/Frameworks/CoreFoundation.framework/Versions/A/PrivateHeaders/CFBridgingPriv.h" 644; }
+
+step_D153() {
+   local name order
+   for name in libtidy libxml2; do
+      order=$build/usr/local/lib/OrderFiles/$name.order
+      if [[ -f $order && ! -s $order ]]; then say D153 "in place: $(show "$order")"; continue; fi
+      if [[ -n $check ]]; then say D153 "missing: $(show "$order")"; continue; fi
+      install -d "$(dirname "$order")"
+      : > "$order"
+      chmod 644 "$order"
+      say D153 "made empty $(show "$order")"
+   done
+}
 
 on_build_machine() {
    folder=$1

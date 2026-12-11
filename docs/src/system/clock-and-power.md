@@ -5,8 +5,8 @@
 - How a computer keeps the date while it is switched off and how it switches itself off, and which chip does both on an iMac G5 (`PowerMac12,1`) and in QEMU's `mac99`.
 - The two hooks through which the kernel reads the clock, restarts and powers off, and the two IOKit resources, `IORTC` and `IOPMU`, for which the kernel and the processor's driver wait.
 - What a system shows without a driver for that chip: a clock that starts in 1970, a `reboot` that never restarts, and a 60-second wait at boot, and how that wait was traced to the processor's driver.
-- How the clock is set from the network at boot, why `ntpd-wrapper` waits for DNS ([D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)), and how a success that logs nothing was proved.
-- How the time zone is chosen.
+- How the clock is set from the network at boot, why `ntpd-wrapper` waits for DNS ([D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)), how a success that logs nothing was proved, and how the time zone is chosen.
+- What `pmset` and the PowerManagement bundle of configd keep, and what they lack without the smart battery's driver and distributed notifications.
 
 ## What works
 
@@ -15,6 +15,8 @@ On the iMac, OpenSMU, the project's driver for the SMU, gives the kernel the dat
 In QEMU, OpenPMU, the project's driver for the PMU, does the same: the kernel's first line is dated with the host's time, `shutdown -h now` ends QEMU, `reboot` boots it again, and nothing waits at boot.
 
 At boot, `ntpd-wrapper` waits for the network and for DNS, then `ntpdate` sets the clock from a time server. `date` gives local time, in the zone that `/etc/localtime` names.
+
+In QEMU, `pmset` reads and changes the power settings, and schedules a wake or a power-off, which configd's PowerManagement bundle keeps.
 
 ## Keeping time and switching off
 
@@ -192,11 +194,18 @@ The kernel keeps time in UTC, and programs show local time through `/etc/localti
 
 system_cmds' `zic.tproj/Makefile` links `/etc/localtime` to `US/Pacific`. [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image) replaces the link with a link to the zone of `--time-zone`, by default the build machine's own, UTC in a release image, or UTC if the image has no such zone, and `install-image` asks for the zone ([Making the image](../method/making-the-image.md#installing-it)). `date` then gives local time.
 
+## Power settings and `pmset`
+
+The project PowerManagement 158.10.9 gives `pmset`, a bundle that configd loads, `PowerManagement.bundle`, and `ioupsd`, which watches a UPS on USB. `pmset` writes the settings, such as when the display or the disks sleep, into `/Library/Preferences/SystemConfiguration/com.apple.PowerManagement.plist`, and a scheduled wake or power-off into `com.apple.AutoWake.plist` beside it. The bundle reads those files, hands the settings to the kernel's power management, and publishes the current ones, with the assertions that keep the machine awake, under `State:/IOKit/PowerManagement` in configd's store, which `pmset -g` and `scutil` read.
+
+`pmset -g cap` lists the settings that the machine supports. In QEMU these are `displaysleep`, `disksleep`, `sleep`, `womp`, which wakes the machine for a packet on the network, and `powerbutton`. Without a battery, `pmset -g ps` says `Currently drawing from 'AC Power'`.
+
 ## How it is built
 
 - OpenSMU and OpenPMU are kexts of the project's own, in `replacements/`, built by darwinbuild like Apple's kexts ([OpenSMU](../synthesis/opensmu.md#how-it-is-built), [OpenPMU](openpmu.md#how-it-is-built)). `make-test-image` copies OpenPMU onto the image after OpenSMU; each starts only on its own chip.
 - ntp 37.3, with D83's patch, gives `ntpd`, `ntpdate` and `ntpd-wrapper`.
 - TimeZoneData 19 builds in 33 seconds and installs the tz database; system_cmds builds `zic`.
+- PowerManagement 158.10.9 builds in 20 seconds, with the two patches of [D155](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d155) and [D156](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d156).
 
 ## What differs from Apple's
 
@@ -235,6 +244,26 @@ done
 ```
 
 For up to 30 seconds it waits for the key `State:/Network/Global/DNS` in configd's store and for the file `/var/run/resolv.conf`, which together mean that names can be looked up. ntp-45.1 also replaces `ntpdate` with `sntp`; that part is not taken. The time-out message goes through `logger`, which remote_cmds puts on the image ([Everyday commands](commands.md)).
+
+### PowerManagement without the smart battery (D155)
+
+PowerManagement's aggregate target, the Xcode target that builds the project's others, also builds `AppleSmartBatteryManager`, a driver for a smart battery that an SMBus controller (`IOSMBusController`) reports, which stops:
+
+```text
+AppleSmartBatteryManager.h:28:43: error: IOKit/smbus/IOSMBusController.h: No such file or directory
+```
+
+`IOSMBusController.h` is not in Leopard's Kernel.framework. [D155](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d155) takes the driver out of the aggregate target, which still builds `pmset`, the bundle, `ioupsd` and `upsshutdown`. The header is in no project of the build list, so rule 2 leaves the driver out, and changing the aggregate target is the smallest change that does.
+
+### The bundle without distributed notifications (D156)
+
+The bundle stops where it posts a distributed notification, which the image's CoreFoundation, CF-Lite, does not have:
+
+```text
+pmconfigd.c:149: error: syntax error before 'center'
+```
+
+[D156](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d156) puts each use of `CFNotificationCenter` in the bundle between `#ifdef __COREFOUNDATION_CFNOTIFICATIONCENTER__` and `#endif`, as [D28](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d28) and [D50](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d50) do elsewhere. The bundle then no longer hears that the time zone changed, so it passes a new zone to the kernel only at boot, at sleep and when the display sleeps, and it posts `com.apple.powermanager.action`, the notice of a scheduled sleep, restart or power-off, to no one.
 
 ## How it is proved
 
@@ -288,18 +317,26 @@ The clock was also set and read back. `date` set it 2 hours ahead, which ApplePl
 
 An image with the link to the build machine's zone, booted in QEMU, gave local time with `date`.
 
+### In QEMU: `pmset`
+
+On a test image that `check-image` found built but for `make-test-image`'s own files, configd loaded the bundle, which published `State:/IOKit/PowerManagement/CurrentSettings` and `Assertions`. `pmset -g` printed the settings, `pmset -a displaysleep 7` changed one and wrote it into `com.apple.PowerManagement.plist`, after which `pmset -g` printed the new value. `pmset schedule wake` added a wake that `pmset -g sched` listed, and `pmset schedule cancel wake` removed it.
+
+Against Leopard 10.5.8's binaries ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)), `ioupsd` has the same instructions and strings. Leopard's `pmset` accepts four settings of hibernation, `hibernatemode`, `hibernatefile`, `hibernatefreeratio` and `hibernatefreetime`, which its manual page describes and the published `pmset.c` lacks, so ours lacks them. Leopard's bundle holds strings for a battery's health, such as `Fair`, `Poor` and `DesignCycleCount`, which the published source lacks too, and D156's notice.
+
 ## What is missing
 
 - Sleep, wake and changes of the processor's speed: neither OpenSMU nor OpenPMU handles `sleepNow` or `setSpeedNow`.
 - OpenSMU replaces only what the image needs from AppleSMU. It publishes no nubs for the fans, the sensors or the SMU's own I²C buses ([OpenSMU](../synthesis/opensmu.md#what-is-missing)).
+- Hibernation settings in `pmset`, which the published source lacks.
 - No real PMU Mac has run OpenPMU, and the clock's time-zone offset in XPRAM is untested on a Mac whose hardware clock Mac OS set to local time ([OpenPMU](openpmu.md#what-is-missing)).
 
 ## Where to look
 
 - [OpenSMU](../synthesis/opensmu.md) and [OpenPMU](openpmu.md), for the two drivers.
 - [replacements/OpenSMU/OpenSMU.cpp](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenSMU/OpenSMU.cpp) (the clock, restart and power-off, `IORTC` and `IOPMU`), [replacements/OpenPMU/](https://github.com/nyg/PowerDarwin/blob/master/replacements/OpenPMU/).
-- [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), [D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83) and [D118](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d118) in DEVIATIONS.md.
+- [D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81), [D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83), [D118](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d118), [D155](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d155) and [D156](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d156) in DEVIATIONS.md; [patches/PowerManagement-158.10.9/](https://github.com/nyg/PowerDarwin/blob/master/patches/PowerManagement-158.10.9/).
 - [patches/ntp-37.3/0001-ntpd-wrapper-wait-for-dns.patch](https://github.com/nyg/PowerDarwin/blob/master/patches/ntp-37.3/0001-ntpd-wrapper-wait-for-dns.patch), [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image) (`/etc/localtime`), [scripts/boot-qemu](https://github.com/nyg/PowerDarwin/blob/master/scripts/boot-qemu) (`via=pmu`), [hardware/qemu-mac99.md](https://github.com/nyg/PowerDarwin/blob/master/hardware/qemu-mac99.md).
 - In xnu-1228.15.4: `iokit/Drivers/platform/drvApplePlatformExpert/ApplePlatformExpert.cpp` (the clock and the wait for `IORTC`), `iokit/Kernel/IOPlatformExpert.cpp` (`PE_halt_restart`), `osfmk/ppc/model_dep.c` (`halt_all_cpus`), `bsd/kern/kern_shutdown.c` (`boot()`).
+- In PowerManagement-158.10.9: `pmset/pmset.c`, `pmconfigd/pmconfigd.c` and `pmconfigd/PrivateLib.c`.
 - In system_cmds-433.8: `shutdown.tproj/shutdown.c`, `reboot.tproj/reboot.c` (`reserve_reboot`) and `zic.tproj/Makefile`.
 - In AppleMacRISC4PE-204.0.9: `MacRISC4CPU.cpp`. In AppleMacRISC2PE-187.0.5: `MacRISC2CPU.cpp`. In configd-212.2: `Plugins/InterfaceNamer/ifnamer.c`. In ntp-37.3: `ntpd-wrapper` and `patches/NLS_EAP.patch`.

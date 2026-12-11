@@ -1,0 +1,11 @@
+PowerDarwin D155, 2026-12-11: changes to PowerManagement 158.10.9, under the licence of the files changed.
+--- a/PowerManagement.xcodeproj/project.pbxproj
++++ b/PowerManagement.xcodeproj/project.pbxproj
+@@ -13,7 +13,6 @@
+ 			buildPhases = (
+ 			);
+ 			dependencies = (
+-				72D0ED0F08F7402400CCEA2F /* PBXTargetDependency */,
+ 				729A75D90A01F7CD000AB587 /* PBXTargetDependency */,
+ 				729A75DB0A01F7D3000AB587 /* PBXTargetDependency */,
+ 				729A757A0A01EDA3000AB587 /* PBXTargetDependency */,
