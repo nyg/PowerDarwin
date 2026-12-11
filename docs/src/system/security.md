@@ -224,7 +224,7 @@ SecurityTool's Xcode project asks Xcode to sign `security` ad hoc, with the iden
 error: couldn't exec /usr/bin/codesign: No such file or directory
 ```
 
-`codesign` comes from security_systemkeychain, which needs the closed Foundation, DiskImages and SecurityFoundation. [D152](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d152) sets `CODE_SIGN_IDENTITY` to nothing in SecurityTool's entry of `manifest/plists/9A581.plist`, so Xcode signs nothing. Leopard's `security` carries Apple's signature; ours carries none, which only a check of its signature tells.
+`codesign` comes from security_systemkeychain, which is not built: its default target also builds `tokenadmin`, written in Objective-C on the closed Foundation and SecurityFoundation. [D152](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d152) sets `CODE_SIGN_IDENTITY` to nothing in SecurityTool's entry of `manifest/plists/9A581.plist`, so Xcode signs nothing. Leopard's `security` carries Apple's signature; ours carries none, which only a check of its signature tells.
 
 ### Smaller differences
 
@@ -262,7 +262,7 @@ Against Leopard 10.5.8's binaries ([How testing is done](../method/testing.md#co
 - The Apple CSP lacks FEE and ASC ([D51](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d51)), and four Security plug-ins, for .Mac, LDAP and FileVault, are not built.
 - Anything that needs `CFNotificationCenter`, distributed notifications between processes, is cut out or left unbuilt, wherever it appears ([D50](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d50), [D52](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d52)).
 - ReportCrash, which is closed.
-- `codesign`, whose project needs closed frameworks, so `security` is not signed ([D152](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d152)).
+- `codesign`, whose project is not built, as its default target also builds `tokenadmin`, which needs closed frameworks; so `security` is not signed ([D152](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d152)). Built alone, `codesign`, `csreq` and `systemkeychain` match Leopard's ([What does not work yet](../synthesis/not-yet.md)).
 
 ## Where to look
 
