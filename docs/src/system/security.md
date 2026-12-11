@@ -6,7 +6,7 @@
 - How a parser that needs Java is made for the build without Java in the build environment.
 - What securityd holds, and how it ties a security session to a bootstrap namespace of launchd.
 - How `SessionCreate` and `pam_launchd` give each console and SSH login a session of its own, and what a login gets without securityd.
-- What the commands `security`, `certtool` and `crlrefresh` do, and which parts of Security are left out, `codesign` among them, and why.
+- What the commands `security`, `certtool` and `crlrefresh` do, which parts of Security are left out, and why `security` is not signed.
 
 ## What works
 

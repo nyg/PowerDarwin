@@ -76,7 +76,7 @@ Many discs are bridge discs, with an ISO 9660 volume beside the UDF one over the
 
 ## Partition maps
 
-A disk's partition map says where each of its volumes lies. PowerPC Macs start from disks with an Apple partition map, Intel Macs from disks with a GUID partition map (GPT), and a third kind, a disk label, has no map and holds one volume over the whole device.
+A disk's partition map says where each of its volumes lies. PowerPC Macs start from disks with an Apple partition map, Intel Macs from disks with a GUID partition map, and a third kind, a disk label, has no map and holds one volume over the whole device.
 
 | Command | Project | Map |
 |---|---|---|

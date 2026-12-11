@@ -62,7 +62,7 @@ On the iMac, after the third of three boots of one image, `/var/log/system.log` 
 
 | Line | Source |
 |---|---|
-| launchd: `Unknown key: SHAuthorizationRight`, for `org.ntp.ntpd` and `com.openssh.sshd` | Apple's job files, which name a key launchd does not know; Leopard logs it too |
+| launchd: `Unknown key: SHAuthorizationRight`, for `org.ntp.ntpd`, `com.openssh.sshd` and, on an image with CUPS, `org.cups.cupsd` | Apple's job files, which name a key launchd does not know; Leopard logs it too |
 | launchd: `Falling back to default Mach exception handler. Could not find: com.apple.ReportCrash.DirectoryService` | ReportCrash, Apple's crash reporter, closed and not on the image |
 | configd: `allow_crash_reports bootstrap_look_up() failed: Unknown service name` | the same |
 | kernel: `Extension "com.apple.driver.AppleMacRISC4PE" has immediate dependencies on both com.apple.kernel and com.apple.kpi components; use only one style.` | Apple's `Info.plist` for AppleMacRISC4PE, which Leopard's copy shares |

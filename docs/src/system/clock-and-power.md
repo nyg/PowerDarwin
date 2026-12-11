@@ -253,7 +253,7 @@ PowerManagement's aggregate target, the Xcode target that builds the project's o
 AppleSmartBatteryManager.h:28:43: error: IOKit/smbus/IOSMBusController.h: No such file or directory
 ```
 
-`IOSMBusController.h` is in no published project and not in Leopard's Kernel.framework. [D155](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d155) takes the driver out of the aggregate target, which still builds `pmset`, the bundle, `ioupsd` and `upsshutdown`. The header is in no project of the build list, so rule 2 leaves the driver out, and changing the aggregate target is the smallest change that does.
+`IOSMBusController.h` is not in Leopard's Kernel.framework. [D155](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d155) takes the driver out of the aggregate target, which still builds `pmset`, the bundle, `ioupsd` and `upsshutdown`. The header is in no project of the build list, so rule 2 leaves the driver out, and changing the aggregate target is the smallest change that does.
 
 ### The bundle without distributed notifications (D156)
 

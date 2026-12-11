@@ -270,7 +270,7 @@ libxslt's `configure`, as Apple publishes it, names the same four architectures 
 
 - [D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4): file_cmds includes OpenSSL's headers without listing OpenSSL, so the OpenSSL Root goes into the build environment first.
 - [D19](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d19): ncurses unpacks a `.tar.bz2` without listing bzip2, so bzip2 is built first.
-- [D160](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d160): libxslt's and xar's entries name no dependency, though both link libxml2, so they built against Apple's archived libxml2 Root that X11libs had left in the BuildRoot. D160 gives each libxml2 as a build dependency, a change of the build list and not of the source, rule 2's first choice; their programs and libraries are the same as before.
+- [D160](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d160): libxslt's and xar's entries name no dependency, though both link libxml2, so without D160 they build against Apple's archived libxml2 Root that X11libs leaves in the BuildRoot, or with `--without-x11` against none. D160 gives each libxml2 as a build dependency, a change of the build list and not of the source, rule 2's first choice; with it, their programs and libraries are the same as with Apple's Root.
 - [D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43): system_cmds is built without `arch`, which is written in Objective-C on the closed Foundation.
 
 ## How it is proved
