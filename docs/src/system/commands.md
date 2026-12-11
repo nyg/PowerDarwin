@@ -2,17 +2,17 @@
 
 ## What you will learn
 
-- Which of Apple's projects hold the commands on the image, from the shell and the file tools to `man`, `curl` and BIND's `dig`, and the daemons that come with them.
+- Which of Apple's projects hold the commands on the image, from the shells and the file tools to `man`, `curl`, `tcpdump` and BIND's `dig`, and the daemons and periodic jobs that come with them.
 - Why bash's parser and curl's manual come out of GitHub's tarballs older than Apple's, and how touching one file before the build fixes each.
 - Where the image's `sw_vers` comes from, when Leopard's is closed, and why `tar` builds with one more stub of the quarantine library.
-- How each command compares with Leopard's binary, and why our BIND computes SHA-1 right on PowerPC where Leopard's does not.
+- How each command compares with Leopard's binary, and why our BIND computes SHA-1 right on PowerPC, and our `zsh` names PowerPC as its machine, where Leopard's do not.
 - How far `curl` reaches over HTTPS.
 
 ## What works
 
-The image holds the shell and the everyday commands of a Unix system, each built from Apple's source of Leopard 9L30 but for `sw_vers`, which comes from Darwin 8.0's DarwinTools ([below](#sw_vers-from-darwin-8-d121)): bash as `/bin/sh`, the BSD file and process tools, `grep`, `less`, Vim, `awk`, `diff` and `patch`, `hexdump` and `od`, `tar`, `gzip`, `bzip2` and `zip`, `man` with groff, `screen`, `nano`, `cron`, `rsync`, `nc`, `telnet`, `curl`, BIND's `dig` and `host`, and `sw_vers`. syslogd writes `/var/log/system.log`, and ntpd keeps the clock right.
+The image holds the shell and the everyday commands of a Unix system, each built from Apple's source of Leopard 9L30 but for `sw_vers`, which comes from Darwin 8.0's DarwinTools ([below](#sw_vers-from-darwin-8-d121)): bash as `/bin/sh`, with `tcsh`, `zsh` and `ksh` beside it, the BSD file and process tools, `grep`, `less`, Vim, `awk`, `diff` and `patch`, `hexdump` and `od`, `bc`, `cal` and `units`, `tar`, `gzip`, `bzip2`, `zip` and `uuencode`, `man` with groff, `screen`, `nano`, `cron`, `rsync`, `nc`, `telnet`, `ftp`, `mail`, `tcpdump`, `curl`, BIND's `dig` and `host`, and `sw_vers`. syslogd writes `/var/log/system.log` and newsyslog rotates it, ntpd keeps the clock right, and `periodic` runs the daily, weekly and monthly jobs.
 
-In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), each command tested did a real task, with the same result on both machines; developer_cmds' were tested in QEMU only. Compared with Leopard's binaries, most have the same instructions and strings, and each difference has a known cause. `curl` speaks HTTPS only to servers that still accept TLS 1.0 and SHA-1 certificates, as Leopard's own `curl` does.
+In QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), each command tested did a real task, with the same result on both machines; developer_cmds' were tested in QEMU only, and so were the other shells, `bc`, `cal`, `units`, `uuencode`, `mail`, `ftp`, `tcpdump`, `periodic` and `newsyslog`. Compared with Leopard's binaries, most have the same instructions and strings, and each difference has a known cause. `curl` speaks HTTPS only to servers that still accept TLS 1.0 and SHA-1 certificates, as Leopard's own `curl` does.
 
 ## Projects, not commands
 
@@ -25,6 +25,16 @@ darwinbuild builds each project on the build machine, inside a BuildRoot filled 
 ### The shell and the base tools
 
 bash 76.2, bash 3.2 with Apple's changes, is `/bin/sh`. It links libSystem and three libraries of its own: libgcc, libiconv and ncurses. file_cmds and shell_cmds are small command projects, and diskdev_cmds holds the disk tools. adv_cmds 119 installs `ps` and other BSD tools. system_cmds and text_cmds come with the console login ([Logins, accounts and passwords](accounts.md)); system_cmds is built without `arch` ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43), below).
+
+### The other shells
+
+| Command | Project | Upstream |
+|---|---|---|
+| `tcsh`, also installed as `csh` | tcsh 60 | tcsh 6.14.00 |
+| `zsh` | zsh 48 | zsh 4.3.4 |
+| `ksh` | ksh 13 | ksh93s+, in AT&T's AST package of 2007-06-28 |
+
+`/etc/shells`, which the files project installs, lists all four, as Leopard's does. tcsh installs `/etc/csh.cshrc`, `csh.login` and `csh.logout`, and zsh `/etc/zprofile`; the login files of both, like bash's `/etc/profile`, set the path with `path_helper` from `/etc/paths`. zsh's modules are in `/usr/lib/zsh/4.3.4` and its functions in `/usr/share/zsh/4.3.4`.
 
 ### Text and files
 
@@ -39,6 +49,7 @@ bash 76.2, bash 3.2 with Apple's changes, is `/bin/sh`. It links libSystem and t
 | `nano` | nano 4 | nano 2.0.1 |
 | `file` | file 23 | |
 | `hexdump`, `od` | developer_cmds 49 | |
+| `uuencode`, `uudecode` | basic_cmds 48 | |
 
 developer_cmds also installs tools for programmers: `ctags`, `indent`, `unifdef`, `rpcgen`, `lorder`, `mkdep`, `vgrind`, `what`, `asa` and `error`. Of these, Leopard's base system has only `hexdump` and `od`; Xcode installs the others.
 
@@ -53,6 +64,15 @@ developer_cmds also installs tools for programmers: `ctags`, `indent`, `unifdef`
 
 Apple's own `quarantine.diff`, among gnutar's patches, makes `tar` mark the files it extracts from a quarantined archive, through the closed quarantine library ([libSystem, dyld and CoreFoundation](libsystem.md)). On the image `tar` marks no file, as nothing on the image is quarantined: the stubbed `qtn_file_alloc` returns `NULL` ([D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122), below).
 
+### Calculators and calendars
+
+| Command | Project | Upstream |
+|---|---|---|
+| `bc`, `dc` | bc 21 | GNU bc 1.06 |
+| `cal`, `calendar`, `units`, `leave`, `tsort` | misc_cmds 23 | |
+
+misc_cmds also installs the calendar files that `calendar` reads, in `/usr/share/calendar`, and the table of units, `/usr/share/misc/units.lib`.
+
 ### Processes and the system
 
 | Command | Project | Upstream |
@@ -62,6 +82,8 @@ Apple's own `quarantine.diff`, among gnutar's patches, makes `tar` mark the file
 | `lsof` | lsof 33 | |
 | `screen` | screen 12 | screen 4.0.3 |
 | `crontab`, `cron` | cron 30 | |
+| `periodic`, `newsyslog` | crontabs 34 | |
+| `write`, `mesg` | basic_cmds 48 | |
 | `sw_vers` | DarwinTools 1, of Darwin 8.0 | |
 
 ### Manual pages
@@ -70,8 +92,11 @@ Apple's own `quarantine.diff`, among gnutar's patches, makes `tar` mark the file
 |---|---|---|
 | `man` | man 12 | man 1.6c |
 | `nroff`, `tbl`, `eqn`, `refer` and the rest | groff 31 | groff 1.19.2 |
+| `makewhatis`, `checknr`, `colcrt`, `getNAME` | doc_cmds 47 | |
 
 `man` lays out a page with groff's `nroff`, `tbl` and `eqn`, shows it with `less`, and opens compressed pages with `gunzip` and `bzip2`. Its `configure` looks for each of them in the BuildRoot and writes the paths it finds into `/etc/man.conf`, though man's entry in the build list names none of them. At the end of the build order the BuildRoot holds them all, left there by the builds before, so the file is byte for byte the same as Leopard's.
+
+`makewhatis` reads the `NAME` line of every page and writes the `whatis` database of each folder of pages, which `apropos` and `whatis` search. The weekly job of `periodic` runs it (below).
 
 ### The network
 
@@ -83,10 +108,17 @@ Apple's own `quarantine.diff`, among gnutar's patches, makes `tar` mark the file
 | `telnet`, `logger`, `timed` and the daemons below, 35 programs | remote_cmds 13.0.2 | |
 | `dig`, `host`, `nslookup`, `named`, twelve programs in all | bind9 26.1.5 | BIND 9.4.3-P1 |
 | `ntpd`, `ntpdate`, `ntpq` | ntp 37.3 | |
+| `ftp` | lukemftp 11 | tnftp 20050625 |
+| `tcpdump` | tcpdump 23 | tcpdump 3.9.7, on libpcap 0.9.5 of libpcap 18 |
+| `mail`, also installed as `mailx`, `from`, `biff`, `msgs`, `comsat` | mail_cmds 22 | |
 
 `curl` is built with the same protocols and features as Leopard's, SSL, `libz`, GSS-Negotiate and LDAP among them (below). Its HTTPS has the limits of its OpenSSL ([HTTPS](#https)).
 
 `telnet` links libtelnet, a static library of the telnet protocol's authentication and encryption, which is a project of its own in the build list, libtelnet 7. The library itself stays off the image, as Leopard ships none.
+
+`tcpdump` captures packets through the kernel's packet filter, BPF, which libpcap opens as `/dev/bpf0` and the next ones, so it runs as root. libpcap's library and headers go on the image with it, as on Leopard.
+
+`mail` reads and writes the mailboxes in `/var/mail`, and hands each message it sends to `/usr/sbin/sendmail`, which on Leopard is Postfix's. Postfix is not built, so `mail` reads local mail but sends none ([What is missing](#what-is-missing)).
 
 ### Daemons
 
@@ -95,6 +127,8 @@ Some of these projects install daemons, which launchd starts from the job files 
 - syslogd, from syslog 69.0.4 with `aslmanager` and their launchd jobs, collects the messages that programs and the kernel log, and writes them to the files `/etc/syslog.conf` names, `/var/log/system.log` first among them. `logger` writes a line into it from the shell. What the log holds after a boot is in [launchd, startup and the system log](startup.md).
 - ntpd sets the clock from a time server and keeps it right. Its launchd job runs `ntpd-wrapper`, a short shell script that runs `ntpdate` once to set the clock in one step, then starts `ntpd`; [The clock, restart and power-off](clock-and-power.md) explains how it waits for the network at boot ([D83](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d83)). Leopard's Date & Time preferences, a closed program, write the server's name into `/etc/ntp.conf`, so `make-test-image` and `install-image` write that file instead, with the server chosen when the image is made or installed, and `time.apple.com` in a release image ([Making the image](../method/making-the-image.md#the-files-it-writes)).
 - cron's job starts `cron` once a table is in `/usr/lib/cron/tabs`, where `crontab` puts it.
+- crontabs installs `periodic` and `newsyslog` with their launchd jobs, which run them as on Leopard. `newsyslog` runs every hour: it rotates `/var/log/system.log` at midnight, keeping seven old copies compressed with bzip2, and most of the other logs that `/etc/newsyslog.conf` names once they pass 100 KB. `periodic` runs the scripts of `/etc/periodic/daily` every day at 3:15, `weekly` on Saturdays at 3:15 and `monthly` on the first of the month at 5:30, and writes their reports to `/var/log/daily.out`, `weekly.out` and `monthly.out`. The daily scripts remove old logs and files of `/tmp` and report the disks' and network's state, the weekly ones rebuild the database of `locate` and, with doc_cmds' `makewhatis`, those of `whatis`, and the monthly ones sum up the logins of the month with `ac`, from the `/var/log/wtmp` that newsyslog turned over.
+- mail_cmds' `comsat`, which tells `biff` users of new mail, is off, as on Leopard.
 - remote_cmds builds the daemons and the NIS tools that Leopard's does, among them `telnetd`, `tftpd`, `rlogind`, `ntalkd` and `ypbind`, with the launchd jobs of its source. They are the same files as Leopard's but tftpd's, which starts it with `-s` where Leopard's says `-i`. Each is off, as on Leopard, until its `Disabled` key is set to false or the file it waits for appears. bind9's `named` is off in the same way.
 
 One oddity of Apple's own: ntp's launchd job file has a `DOCTYPE` line whose quotes are missing. Apple's 9A581 Root has the same line, so the file is left as built.
@@ -125,8 +159,9 @@ The other commands come at the end of the build order: no earlier build needs th
 
 - awk 11, gnutar 442.0.1, gnuzip 25, file 23, lsof 33, top 39 and curl 42. Six built at the first try, in 5 seconds for top to 6 minutes for curl, which its entry builds for `ppc` and `ppc64`; gnutar needs D122 to link (below).
 - gnudiff 14, patch_cmds 11, man 12 with groff 31, netcat 7, rsync 35.2, zip 9, screen 12, nano 4, cron 30, bind9 26.1.5, remote_cmds 13.0.2 and developer_cmds 49. Each built at the first try, with no deviation, in less than a minute for most and 5 minutes for bind9, the longest.
+- bc 21, misc_cmds 23, basic_cmds 48, mail_cmds 22, lukemftp 11, libpcap 18, crontabs 34, doc_cmds 47, tcsh 60, zsh 48 and ksh 13. Each built at the first try, with no deviation, in 6 seconds for basic_cmds to 4 minutes for zsh and 16 minutes for ksh, whose build runs 1,462 feature tests. tcpdump 23 needs D151 to configure (below), and then built in a minute and a half.
 
-Two of these entries name fewer dependencies than their projects use. top's does not name CF, IOKitUser or ncurses, whose libraries it links, and curl's names none at all, though its `configure` looks for OpenSSL, zlib, Kerberos' GSSAPI and LDAP, and leaves out whichever it does not find. darwinbuild leaves every Root it installs in the BuildRoot, and at the end of the order all of them are there, so curl gets the same features as Leopard's.
+Three of these entries name fewer dependencies than their projects use. top's does not name CF, IOKitUser or ncurses, whose libraries it links; curl's names none at all, though its `configure` looks for OpenSSL, zlib, Kerberos' GSSAPI and LDAP, and leaves out whichever it does not find; and tcpdump's does not name OpenSSL, whose `libcrypto` it links, as Leopard's does, to decrypt IPsec's ESP. darwinbuild leaves every Root it installs in the BuildRoot, and at the end of the order all of them are there, so curl and tcpdump get the same features as Leopard's.
 
 remote_cmds names libtelnet among the dependencies whose headers and static libraries darwinbuild installs before the build. Without our build of libtelnet, darwinbuild would install Apple's archived Root, and its code would go into our `telnet`: a prebuilt Apple binary, which [rule 5](../method/rules.md#rule-5-open-source-only-in-the-image) keeps off the image. So libtelnet is built from source just before remote_cmds, and darwinbuild takes our Root.
 
@@ -182,6 +217,17 @@ Apple's `quarantine.diff` calls the closed quarantine library to mark extracted 
 
 D123 touches the page when the source is staged, as D20 touches bash's grammar, and the manual is made again with the build environment's `nroff`. Like D20, it changes the build environment and no source.
 
+### tcpdump's libpcap (D151)
+
+Without [D151](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d151), tcpdump's `configure` stops:
+
+```text
+checking for main in -lpcap... no
+configure: error: see the INSTALL doc for more info
+```
+
+tcpdump captures packets through libpcap, and Leopard's links `/usr/lib/libpcap.A.dylib`. Its entry in the build list does not name libpcap, so darwinbuild leaves libpcap out of the BuildRoot. D151 adds libpcap to the entry's build dependencies: the build list changes and the source does not, rule 2's first choice ([The rules](../method/rules.md#rule-2-the-smallest-fix-in-this-order)). libpcap is built from source just before tcpdump, so darwinbuild installs our Root of it, not Apple's archived one, which [rule 5](../method/rules.md#rule-5-open-source-only-in-the-image) keeps off the image.
+
 ### The smaller ones
 
 - [D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4): file_cmds includes OpenSSL's headers without listing OpenSSL, so the OpenSSL Root goes into the build environment first.
@@ -219,6 +265,12 @@ The programs of awk, gnutar, gnuzip, file, lsof, top and curl, and those of bzip
 - BIND's twelve programs, `dig`, `host`, `nslookup` and `named` among them, are 79 instructions shorter each, with the same strings but for the date of the build in `named` and `lwresd`. Its SHA-1 code, in `lib/isc/sha1.c`, swaps the bytes of each word it reads unless `configure` defines `WORDS_BIGENDIAN`. Ours defines it, as `configure` found a big-endian machine; the `ppc` slice of Leopard's swaps the bytes, so it computes SHA-1 as a little-endian machine would. BIND uses its SHA-1 for TSIG signatures, DNSSEC's DS digests and RSA-SHA1 signatures: for the same key, `dnssec-signzone` wrote a DS record whose SHA-1 digest was `F1A4EA14…` with Leopard's binary and `B0B858C6…` with ours, the digest that Python's `hashlib` computes from the record, and the same SHA-256 digest with both.
 - The data files are the same but for two kinds of difference: the compressed manual pages differ in their gzip headers only, and `file`'s compiled `magic.mgc` in byte order only, as Apple compiled Leopard's on an Intel Mac; `file` reads either.
 
+The programs and libraries of bc, misc_cmds, basic_cmds, mail_cmds, lukemftp, libpcap, tcpdump, crontabs, doc_cmds, tcsh, zsh and ksh were compared the same way with Leopard 10.5.8's, and zsh's and ksh's also with Apple's archived Roots of the same versions. Their data files are the same as Leopard's, the compressed manual pages once uncompressed.
+
+- `bc` and `dc`, the five programs of misc_cmds, `cal` among them, the four of basic_cmds, the six of mail_cmds, `ftp`, `libpcap.A.dylib`, `tcpdump`, `newsyslog`, the four of doc_cmds, `makewhatis` among them, and `tcsh`, also installed as `csh`, have the same instructions and strings as Leopard's.
+- `zsh` has the same instructions as Leopard's but in one call, to `strtod$UNIX2003`, where Leopard's own, of 10.5.0, calls `strtod`; Apple's 9A581 Root calls `strtod$UNIX2003`, as ours does, as for `awk`. Its strings differ from both in one: `$MACHTYPE`, which zsh's `configure` takes from the machine it runs on, is `powerpc` in ours and `i386` in the `ppc` slices of Leopard's and of the Root. 29 of its 30 modules have the same instructions and strings as Leopard's; the last, `zftp.so`, keeps its empty string at another place among its strings, so four of its functions load it from another address.
+- `ksh` has the same instructions as Leopard's, at other addresses, and the same strings but for its host type, given twice: `darwin.ppc` in ours, `darwin.i386` in Leopard's `ppc` slice. AST's build also runs a program, `features/sfinit.c`, that writes a table of the powers of ten of a `long double`, `sf_ldbl_pow10`, up to the largest that the machine running it holds: 10^308 on PowerPC, where a `long double` is two `double`s, so our table has 309 entries. Leopard's has 4,933, up to 10^4932, the largest of an Intel Mac's `long double`, 73,984 bytes more. With the smaller table, ksh's code starts 256 bytes later in its segment, and the addresses it uses move with it.
+
 ### Real tasks, in QEMU and on the iMac
 
 Two images were tested this way: one with awk, tar, gzip, file, lsof, top and curl, and a release image with every command of this chapter. `check-image` found every file of each in the Roots of the builds, but those that `make-test-image` writes ([Making the image](../method/making-the-image.md#checking-every-file)), and the checks of `make-release` found the release image fit to publish. Each was booted in QEMU, then installed with `install-image` on the iMac and started there, with files served by the current Mac. Each command did the same task on both machines, with the same result:
@@ -243,6 +295,20 @@ Two images were tested this way: one with awk, tar, gzip, file, lsof, top and cu
 - `host`, `dig` and `nslookup` resolved names, in QEMU through QEMU's DNS server, and `dnssec-signzone` wrote a DS record whose SHA-1 and SHA-256 digests were those that Python computes.
 
 developer_cmds was tested in QEMU only, on the test image with X11 ([X11](x11.md#in-qemu)). For a file of 24 bytes, text with a NUL and a byte `0xff` among it, `hexdump -C` and `od -c` printed the same lines as the current Mac's, byte for byte. `ctags -x` listed the two functions of a C file, `unifdef -DGREETING` kept only its `#ifdef GREETING` branch, and `indent` rewrote it into a file that gcc compiled and that ran. `rpcgen` turned a protocol of one procedure into a header, a client and a server that gcc compiled, `mkdep` wrote the file's dependencies, and `asa` turned a `1` in the first column into a form feed. `startx` makes its cookie with `hexdump`.
+
+The other shells and the commands of bc, misc_cmds, basic_cmds, mail_cmds, lukemftp, tcpdump, crontabs and doc_cmds were tested in QEMU only, on a test image that `check-image` found built but for `make-test-image`'s own files, with an account made by `configure-image`, and files served by the current Mac over HTTP and FTP:
+
+- `bc -l` computed π from `4*a(1)`, and `bc` 2^100 and 25 factorial exactly; `dc` gave the same 2^100 and printed 255 in hexadecimal;
+- `cal 9 1752` printed September 1752 without its eleven missing days, `calendar` picked the two events of 11 and 12 December from a file of three, `units` turned a mile into 1.609344 km and 60 mph into 26.8224 m/s, `tsort` ordered four pairs, and `leave` set its alarm and printed `Time to leave!`;
+- `uuencode` and `uudecode` gave back a file of 64 KB of random bytes with its MD5, plain and in base64;
+- `from` listed the two messages of a mailbox, `mail -f` printed the second, and `mailx` listed their headers; `mail -s` stopped with `mail: /usr/sbin/sendmail: No such file or directory`;
+- `ftp` fetched a 300,000-byte file from an HTTP URL and from an FTP server, by `get` and by an `ftp://` URL, and sent a file back with `put`, every MD5 unchanged;
+- `tcpdump` named its versions, tcpdump 3.9.7 and libpcap 0.9.5, listed `en0` and `lo0`, captured the packets of an HTTP connection on `en0` into a file and printed them from it;
+- `tcsh` ran a `foreach` loop and `csh` its arithmetic; `zsh` sorted an array, loaded its `mathfunc` and `datetime` modules and ran `compinit`; `ksh`, `Version M 1993-12-28 s+`, filled an associative array, did integer arithmetic and printed with `print -f`; `chsh` made each of the three the account's shell in turn, and SSH logins ran it;
+- launchd loaded the four jobs of crontabs, and `periodic daily`, `weekly` and `monthly`, run by hand, each ended with status 0 and wrote its report. The weekly one wrote the database in which `locate` found `libpcap.A.dylib`, and the `whatis` database, in which `apropos crontab` and `whatis tcpdump` found their pages. Its report has a `makewhatis: … No such file or directory` line for each folder of pages, as Leopard's own weekly report has, from the same scripts. The monthly report has `cd: /var/log/fax: No such file or directory`: Leopard's folder for fax logs comes from efax, a project not built;
+- `newsyslog -F` turned `/var/log/system.log` over into `system.log.0.bz2`, and syslogd wrote the next line from `logger` into the new file;
+- `checknr` found the unmatched font changes in `bc`'s page, and `colcrt` laid out `ls`'s page;
+- `comsat`'s job stayed off.
 
 Nothing from the commands appeared in the system log: on the iMac with either image, and in QEMU with the release image. With the image of the seven tools, the iMac's log held only the lines that a clean boot leaves ([launchd, startup and the system log](startup.md#what-is-left-in-the-system-log)), sshd answered 87 seconds after the restart, and our `bless` then made Leopard the startup disk again.
 
@@ -272,15 +338,16 @@ Current sites refuse the handshake: example.com with `sslv3 alert handshake fail
 
 ## What is missing
 
-- Other commands of Leopard's, such as `bc`, `ftp` and `zsh`, whose projects are not built ([What does not work yet](../synthesis/not-yet.md)).
+- Other commands of Leopard's, such as `dscl`, `pmset` and `xmllint`, whose projects are not built ([What does not work yet](../synthesis/not-yet.md)).
+- Sending mail: `mail` hands its messages to `sendmail`, which on Leopard comes from Postfix, a project not built.
 - HTTPS to current sites, which need TLS 1.2 ([HTTPS](#https)).
 - `arch`, which needs the closed Foundation ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43)).
 - Quarantine marks: `tar` marks no file it extracts, as the quarantine library is closed ([D122](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d122)).
 
 ## Where to look
 
-- DEVIATIONS.md: [D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4), [D19](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d19), [D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20), [D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43), [D121](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d121) to [D123](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d123); [D8](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d8), [D98](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d98) and [D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115), which they build on.
+- DEVIATIONS.md: [D4](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d4), [D19](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d19), [D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20), [D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43), [D121](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d121) to [D123](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d123), [D151](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d151); [D8](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d8), [D98](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d98) and [D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115), which they build on.
 - [patches/bash-76.2/touch](https://github.com/nyg/PowerDarwin/blob/master/patches/bash-76.2/touch), curl-42's [touch](https://github.com/nyg/PowerDarwin/blob/master/patches/curl-42/touch) list, [patches/system_cmds-433.8/](https://github.com/nyg/PowerDarwin/blob/master/patches/system_cmds-433.8/), [env/quarantine.h](https://github.com/nyg/PowerDarwin/blob/master/env/quarantine.h).
 - [scripts/stage-sources](https://github.com/nyg/PowerDarwin/blob/master/scripts/stage-sources), which touches the files of each `touch` list; [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image): `ntp.conf` and `SystemVersion.plist`; [scripts/check-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/check-image).
-- [manifest/9L30.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30.tsv), for the projects' versions; [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist): the entries of DarwinTools, top and curl, the last two naming fewer dependencies than they use.
+- [manifest/9L30.tsv](https://github.com/nyg/PowerDarwin/blob/master/manifest/9L30.tsv), for the projects' versions; [manifest/plists/9A581.plist](https://github.com/nyg/PowerDarwin/blob/master/manifest/plists/9A581.plist): the entries of DarwinTools, top, curl and tcpdump, the last three naming fewer dependencies than they use.
 - In bash-76.2: `patches/bash32-001`. In ncurses-21: `MKhashsize.sh`. In ntp-37.3: `ntpd-wrapper`.

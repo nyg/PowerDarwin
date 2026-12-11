@@ -303,6 +303,18 @@ build OpenDirectory
 build system_cmds
 build pam_modules
 build bootp
+build bc
+build misc_cmds
+build basic_cmds
+build mail_cmds
+build lukemftp
+build libpcap
+build tcpdump
+build crontabs
+build doc_cmds
+build tcsh
+build zsh
+build ksh
 stage openfwwf 5.2
 build OpenBCM43 1.0
 firmware openfwwf 5.2
