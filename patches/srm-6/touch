@@ -1,0 +1,7 @@
+srm/configure.in
+srm/aclocal.m4
+srm/Makefile.in
+srm/doc/Makefile.in
+srm/lib/Makefile.in
+srm/src/Makefile.in
+srm/config.h.in

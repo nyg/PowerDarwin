@@ -2,7 +2,7 @@
 
 ## What you will learn
 
-- How the 160 rows of DEVIATIONS.md divide among its seven kinds, and why a kind describes the fix rather than the fault.
+- How the 161 rows of DEVIATIONS.md divide among its seven kinds, and why a kind describes the fix rather than the fault.
 - The causes behind the rows: a build list that misses projects, the gap between CF-Lite and Apple's CoreFoundation, closed Foundation and dtrace, code that Apple's source export removed, Apple's own Xcode against the public one, sources never published, and a few more.
 - One worked example for each cause, and which chapters tell the others.
 - How one closed header and the closed Foundation reached OpenDirectory and the four projects that use it.
@@ -10,7 +10,7 @@
 
 ## A row for every change
 
-Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md) for every patch, every workaround in the build environment and every replacement ([The rules](../method/rules.md)). Each row gives the project, the kind of change, what was changed, the error it fixes, quoted exactly, and the later Apple release with the same fix, if any. There are 160 rows, D1 to D160. Each chapter on a part of the system tells the rows of that part; this chapter looks at all of them at once, to find what made them necessary.
+Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md) for every patch, every workaround in the build environment and every replacement ([The rules](../method/rules.md)). Each row gives the project, the kind of change, what was changed, the error it fixes, quoted exactly, and the later Apple release with the same fix, if any. There are 161 rows, D1 to D161. Each chapter on a part of the system tells the rows of that part; this chapter looks at all of them at once, to find what made them necessary.
 
 ### The seven kinds
 
@@ -26,10 +26,10 @@ Rule 3 asks for one row in [DEVIATIONS.md](https://github.com/nyg/PowerDarwin/bl
 
 ```mermaid
 xychart-beta horizontal
-    title "Rows of DEVIATIONS.md by kind, D1 to D160"
+    title "Rows of DEVIATIONS.md by kind, D1 to D161"
     x-axis ["build-env", "bug", "closed-dependency", "closed-replacement", "bitrot", "deferred", "dropped"]
     y-axis "Rows" 0 --> 45
-    bar [40, 44, 35, 29, 4, 3, 5]
+    bar [41, 44, 35, 29, 4, 3, 5]
 ```
 
 A quarter of the rows are `bug`, but few of them fix Apple's code. Of the 44, 22 change only the build list, 1 the order of a build script, 3 put back what the source export removed, 3 fill gaps in CF-Lite, 2 follow the public tools, Xcode's layout and darwinxref's order of flags, and 1 adds what the published source lacks; only 12 fix a fault in the code itself. The next kind, `build-env`, almost as large, changes no source at all. Most of the work of building Darwin 9 is not fixing Apple's code but supplying what the build around that code needs.
@@ -51,7 +51,7 @@ So the rest of this chapter sorts the rows a second way, by cause. Every row has
 | Closed parts the system needs | | | | D8, D13, D15, D67, D81, D94, D95, D112, D117, D118, D119, D122, D124, D129, D130, D145, D146, D148 | | | |
 | Other closed frameworks and libraries | D51, D69, D89, D107 | | | | D27, D41, D61, D87, D91, D102, D108, D113, D131, D132, D136, D137, D138, D139, D155, D157, D158 | | |
 | OpenDirectory | D128 | | | D126 | D127 | D42, D44 | D66, D80, D84 |
-| The archive: tarballs, lists, Roots | D1, D3, D6, D20, D123 | D2 | | | | | |
+| The archive: tarballs, lists, Roots | D1, D3, D6, D20, D123, D161 | D2 | | | | | |
 | What the published source lacks | | | D39 | | | | |
 | Faults in Apple's code | | | D17, D33, D46, D83, D116, D140, D142, D143, D144, D147, D149, D150 | | | | |
 | Waiting for an open project | | | | | | D72 | D26, D45 |
@@ -240,7 +240,7 @@ D42 and D44 were `closed-dependency` while the gap seemed closed for good; once 
 
 ### The archive
 
-Six rows come from the passage of time between Leopard and now. The build lists' web site is gone, so they are copied by hand ([D2](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d2)); some Roots survive only at an earlier build ([D3](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d3)); GitHub's tarballs name their top folder differently from what darwinbuild expects ([D1](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d1)) and give every file the same time ([D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20), [D123](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d123)); and system_cmds' archived Root has an `arch` that breaks `mig` ([D6](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d6)). D20 is the subtlest: without it, bash's patched grammar is no newer than the parser generated from it, so `make` compiles the old parser, and our `/bin/sh` reads `#` inside quotes inside backquotes as a comment ([Everyday commands](../system/commands.md)). D123 is the same in curl, whose built-in manual was compiled from the page without Apple's patch. A published tarball keeps a file's content, not its history.
+Seven rows come from the passage of time between Leopard and now. The build lists' web site is gone, so they are copied by hand ([D2](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d2)); some Roots survive only at an earlier build ([D3](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d3)); GitHub's tarballs name their top folder differently from what darwinbuild expects ([D1](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d1)) and give every file the same time ([D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20), [D123](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d123), [D161](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d161)); and system_cmds' archived Root has an `arch` that breaks `mig` ([D6](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d6)). D20 is the subtlest: without it, bash's patched grammar is no newer than the parser generated from it, so `make` compiles the old parser, and our `/bin/sh` reads `#` inside quotes inside backquotes as a comment ([Everyday commands](../system/commands.md)). D123 is the same in curl, whose built-in manual was compiled from the page without Apple's patch, and D161 in srm, whose `configure` was older than Apple's version in `configure.in`. A published tarball keeps a file's content, not its history.
 
 ### What the published source lacks
 
