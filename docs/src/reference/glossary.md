@@ -626,6 +626,8 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **`root~N`**: darwinbuild's numbering of one project's build attempts. The latest Root has the highest `N`. See [darwinbuild and the build machine](../method/darwinbuild.md).
 
+**Rosetta**: Leopard's translator for PowerPC programs on an Intel Mac, `/usr/libexec/oah/translate`, to which the kernel hands each PowerPC program it starts. See [darwinbuild and the build machine](../method/darwinbuild.md#on-an-intel-mac).
+
 **rubber band**: Apple's `rubber-band-connection`, a floor on one fan's target set by another's: the CPU fan's target is at least the ODD fan's less 500 rpm. See [OpenSMU](../synthesis/opensmu.md).
 
 **safe boot** (`-x`): a boot with Shift held, which ignores the driver cache and loads kexts one at a time. See [the boot chain](../background/boot-chain.md).

@@ -44,6 +44,8 @@ kext_projects="IOPCIFamily IOStorageFamily IOATAFamily AppleMacRiscPCI AppleMacR
 [ -n "$without_x11" ] || userland_projects="$userland_projects $x11_projects"
 
 latest() { ls -d $roots/$1/$1-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1; }
+thin=
+[ "$(uname -p)" = powerpc ] || thin="--arch ppc --arch ppc64"
 
 for project in $userland_projects xnu kext_tools $header_projects $kext_projects BootX; do
    [ -n "$(latest $project)" ] || { echo "no Root of $project in $roots" >&2; exit 1; }
@@ -182,7 +184,32 @@ if [ -z "$without_x11" ]; then
    sudo sed -i '' 's/^#X11Forwarding no$/X11Forwarding yes/' $mount/private/etc/sshd_config
    grep -q '^X11Forwarding yes$' $mount/private/etc/sshd_config || { echo "make-test-image: sshd_config has no #X11Forwarding no line to turn on" >&2; exit 1; }
    sudo sed "s/^# login:/# xdm:/" $mount/private/etc/pam.d/login | sudo tee $mount/private/etc/pam.d/xdm > /dev/null
+   if [ -n "$thin" ]; then
+      [ -x $folder/BuildRoot/usr/libexec/oah/translate ] || { echo "make-test-image: no Rosetta in $folder/BuildRoot to run fc-cache: mount the BuildRoot" >&2; exit 1; }
+      sudo ditto $folder/BuildRoot/usr/libexec/oah $mount/usr/libexec/oah
+      sudo install -m 555 $folder/BuildRoot/usr/lib/rdyld $mount/usr/lib/rdyld
+      sudo chroot $mount /usr/libexec/oah/sysctl -w kern.exec.archhandler.powerpc=/usr/libexec/oah/translate > /dev/null
+   fi
    sudo chroot $mount /usr/X11/bin/fc-cache -s
+   if [ -n "$thin" ]; then
+      sudo rm -rf $mount/usr/libexec/oah $mount/usr/lib/rdyld
+      sudo chroot $folder/BuildRoot /usr/libexec/oah/sysctl -w kern.exec.archhandler.powerpc=/usr/libexec/oah/translate > /dev/null
+   fi
+fi
+
+if [ -n "$thin" ]; then
+   fat=$(mktemp /tmp/make-test-image-fat.XXXXXX)
+   machos=$(mktemp /tmp/make-test-image-macho.XXXXXX)
+   sudo find $mount -type f -print0 | sudo perl -0 -ne 'chomp; open my $h, "<", $_ or next; my $n = read $h, my $d, 8; close $h; print "$_\n" if $n >= 4 && (substr($d, 0, 4) =~ /^(\xca\xfe\xba\xbe|\xfe\xed\xfa[\xce\xcf]|[\xce\xcf]\xfa\xed\xfe)$/ || $d eq "!<arch>\n")' > $machos
+   while IFS= read -r file; do sudo lipo -info "$file" 2> /dev/null; done < $machos | sed -n 's/^Architectures in the fat file: \(.*\) are: .*i386.*/\1/p' > $fat
+   while IFS= read -r file; do
+      sudo ditto $thin "$file" "$file.thin" && sudo mv "$file.thin" "$file"
+   done < $fat
+   echo "thinned $(wc -l < $fat | tr -d ' ') files to ppc and ppc64"
+   rm -f $fat
+   while IFS= read -r file; do sudo lipo -info "$file" 2> /dev/null; done < $machos | grep -E '(is architecture: | are: )[^/]*(i386|x86_64)[^/]*$' && rm -f $machos && { echo "make-test-image: Intel code left on the image" >&2; exit 1; }
+   echo "checked $(wc -l < $machos | tr -d ' ') Mach-O files and archives: no Intel code"
+   rm -f $machos
 fi
 
 sudo mkdir -p $doc/licenses $doc/notices
@@ -234,7 +261,15 @@ df -h $mount | tail -1
 sudo rm -rf $mount/.Trashes $mount/.com.apple.timemachine.supported
 sudo dd if=/dev/zero of=$mount/.zero bs=1048576 2> /dev/null || true
 sudo rm -f $mount/.zero
-hdiutil detach $mount
+detached=
+for try in 1 2 3 4 5 6; do
+   if hdiutil detach $mount; then detached=1; break; fi
+   sleep 10
+done
+if [ -z "$detached" ]; then
+   sync
+   hdiutil detach -force $mount || { echo "make-test-image: cannot detach $mount" >&2; exit 1; }
+fi
 hdiutil convert $image.dmg -format UDTO -o $image
 gzip -1 -c $image.cdr > $image.cdr.gz
 ls -l $image.cdr $image.cdr.gz

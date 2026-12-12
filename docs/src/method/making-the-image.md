@@ -10,11 +10,12 @@
 - How every other file on the image is checked against the project's builds, and how the image reaches QEMU and the test Mac, an iMac G5 (`PowerMac12,1`).
 - How `install-image` puts the image onto a partition of a PowerPC Mac and sets its time zone and NTP server, and how `configure-image`, there or on a raw image for QEMU, makes an administrator account and sets up SSH.
 - How both scripts leave X11 out, and why the two ways end in the same system.
+- How the image made on an Intel build machine keeps only PowerPC code.
 - How a release image differs from a test image, and what a release holds beside it: its source, its licences and notices, and checksums.
 
 ## One script
 
-The image is made by [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image), run on the build machine itself, not over SSH from the current Mac as the staging scripts are, after the builds a test needs. It reads the latest Roots from the build folder, `~/9L30/Roots`, or the one given as `--folder=<path>`, and writes the image to `/private/var/tmp/PowerDarwin.dmg`. `--ntp-server=<host>` and `--time-zone=<zone>` choose two of the files it writes (below), `--release=<name>` makes a release image instead of a test image ([Releases](#releases)), and `--without-x11` an image without X11 ([Without X11](#without-x11)). Everything it does is in that file, about 220 lines of shell, and in the script it takes from the repo, [scripts/collect-notices](https://github.com/nyg/PowerDarwin/blob/master/scripts/collect-notices), which it runs, so that what goes into an image is in the repo, beside the test that used it. [scripts/build-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/build-image) runs it once every project is built ([darwinbuild and the build machine](darwinbuild.md)).
+The image is made by [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image), run on the build machine itself, not over SSH from the current Mac as the staging scripts are, after the builds a test needs. It reads the latest Roots from the build folder, `~/9L30/Roots`, or the one given as `--folder=<path>`, and writes the image to `/private/var/tmp/PowerDarwin.dmg`. `--ntp-server=<host>` and `--time-zone=<zone>` choose two of the files it writes (below), `--release=<name>` makes a release image instead of a test image ([Releases](#releases)), and `--without-x11` an image without X11 ([Without X11](#without-x11)). Everything it does is in that file, about 280 lines of shell, and in the script it takes from the repo, [scripts/collect-notices](https://github.com/nyg/PowerDarwin/blob/master/scripts/collect-notices), which it runs, so that what goes into an image is in the repo, beside the test that used it. [scripts/build-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/build-image) runs it once every project is built ([darwinbuild and the build machine](darwinbuild.md)).
 
 ```mermaid
 flowchart TD
@@ -130,6 +131,16 @@ A test image takes root's password from the build machine: the script reads a DE
 
 `autodiskmount.plist` is needed because DiskArbitration waits for a console user before it mounts removable or external disks, and the image has no loginwindow to register one. The setting, which Apple uses on servers, lifts that wait ([Disks, CDs and file systems](../system/disks.md)).
 
+## On an Intel build machine
+
+On an Intel build machine ([darwinbuild and the build machine](darwinbuild.md#on-an-intel-mac)), most Roots hold an `i386` slice beside the PowerPC ones, and the script copies them as they are. Two steps then differ ([D163](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d163)).
+
+`fc-cache` is a PowerPC program there, since X11 is built for `ppc` alone. Before running it in the chroot of the image, the script copies the build environment's Rosetta into the image and sets the kernel's handler for PowerPC programs from inside the image's chroot, since the kernel finds the handler by file system and file number. After `fc-cache`, it removes Rosetta from the image and points the handler back at the build environment's copy. The caches are those a PowerPC Mac writes: fontconfig names them after the size of its own structures, which on a PowerPC Mac happen to match those of its `m68k` entry, so they end in `-m68k.cache-2`, as on the iMac.
+
+Then it thins the image. It finds every Mach-O file and archive on the volume by the first bytes of the file, lists the slices of each with `lipo -info`, one file at a time, since `lipo -info` stops at the first of several files that is not Mach-O, and rewrites each fat file that holds `i386` with `ditto --arch ppc --arch ppc64`, which keeps the PowerPC slices. It fails if any file still names `i386` or `x86_64` among its slices. A fat file left with one slice comes out thin, where the same file from the iMac keeps its fat header, and the Python modules that the iMac builds with an `i386` slice lose it.
+
+At the end, the volume can stay busy for a while after Rosetta has run in it, with no program holding it open, so the script tries to detach the image for a minute, then forces it.
+
 ## The driver cache
 
 ```sh
@@ -157,7 +168,7 @@ check-image <image.dmg> <build folder> [project...]
 ```
 
 1. It mounts the image read-only.
-2. It computes the MD5 of every file in the latest Root of each project named, or of every project in the build folder's `Roots/` if none is named. Those are the known files.
+2. It computes the MD5 of every file in the latest Root of each project named, or of every project in the build folder's `Roots/` if none is named, on an Intel build machine after thinning a copy of the Root as `make-test-image` thins the image. Those are the known files.
 3. It computes the MD5 of every file on the image.
 4. It prints how many files the image holds, and the path of each whose MD5 is not among the known ones.
 5. If the image has `/usr/X11`, it lists each program and library there that links a library the image lacks, such as a closed framework, and fails if there is one. It looks each library up with `chroot` into the image, so that a symbolic link resolves on the image and not on the build machine, whose Leopard has a `/usr/X11` of its own.

@@ -1,0 +1,16 @@
+PowerDarwin D166, 2026-12-11: changes to CF 476.19, under the licence of the files changed.
+--- a/BuildCFLite
++++ b/BuildCFLite
+@@ -56,6 +56,12 @@
+ 		echo "*** Linking $STYLE failed ***"
+ 		exit 1
+ 	fi
++	case " $ARCHFLAGS " in *" -arch i386 "*)
++		if [ "$UNICODE_DATA_FILE" = CFUnicodeData-B.mapping ]; then
++			echo "Relinking the i386 slice of $STYLE with CFUnicodeData-L.mapping ..."
++			/usr/bin/gcc $STYLE_LFLAGS -install_name /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation_$STYLE -arch i386 `echo "$LFLAGS" | sed s/CFUnicodeData-B.mapping/CFUnicodeData-L.mapping/` $OBJBASE/$STYLE/*.o -licucore.A -lobjc -o $OBJBASE/CoreFoundation_$STYLE.i386 && /usr/bin/lipo $OBJBASE/CoreFoundation_$STYLE -replace i386 $OBJBASE/CoreFoundation_$STYLE.i386 -output $OBJBASE/CoreFoundation_$STYLE || exit 1
++		fi ;;
++	esac
+ }
+ 
+ STYLE=normal

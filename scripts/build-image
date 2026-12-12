@@ -34,7 +34,7 @@ x11_projects=" $(tr '\n' ' ' < "$root/manifest/x11-projects") "
 
 check_machine() {
    [[ $(id -u) -eq 0 ]] || die "run it as root: sudo $0"
-   [[ $(uname -p) == powerpc ]] || die "it runs on a PowerPC Mac"
+   case $(uname -p) in powerpc) ;; i386) [[ -x /usr/libexec/oah/translate ]] || die "it needs Rosetta on an Intel Mac" ;; *) die "it runs on a PowerPC or Intel Mac" ;; esac
    [[ $(sw_vers -productVersion) == 10.5* ]] || die "it needs Mac OS X 10.5 Leopard, not $(sw_vers -productVersion)"
    /Developer/usr/bin/xcodebuild -version 2>/dev/null | grep -q 'Xcode 3\.1\.4' || die "it needs Xcode 3.1.4 in /Developer"
    [[ -d $root/sources && -d $root/roots && -d $root/inputs/antlr2 ]] || die "no sources/, roots/ or inputs/antlr2/ in $root: run download-kit on a current computer and copy its kit here"
@@ -88,6 +88,7 @@ init_folder() {
    echo "making the build folder $folder"
    mkdir -p "$folder/.build"
    cp "$root"/manifest/plists/*.plist "$folder/.build/"
+   [[ $(uname -p) == i386 ]] && "$root/env/intel/plist" "$root/manifest/plists/9A581.plist" "$root/manifest/x11-projects" > "$folder/.build/9A581.plist"
    (cd "$folder" && "$darwinbuild" -init 9L30)
 }
 
