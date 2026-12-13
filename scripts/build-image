@@ -3,9 +3,10 @@ set -euo pipefail
 
 usage="usage: sudo build-image [--folder=<build folder>] [--without-x11]
 
-Run on a PowerPC Mac with Leopard 10.5.8 and Xcode 3.1.4, from the folder that
-download-kit made. Builds every project of manifest/build-order with darwinbuild
-in the build folder (default ~/9L30), then makes /private/var/tmp/PowerDarwin.dmg.
+Run on a PowerPC Mac with Leopard 10.5.8 and Xcode 3.1.4, or an Intel Mac with
+Leopard 10.5.8, Xcode 3.1.4 and Rosetta, from the folder that download-kit made.
+Builds every project of manifest/build-order with darwinbuild in the build
+folder (default ~/9L30), then makes /private/var/tmp/PowerDarwin.dmg.
 With --without-x11, it builds none of the projects of manifest/x11-projects and
 makes the image without X11. Run it again after a failure: it goes on from the
 step that failed."

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-all_steps="plist D4 D5 D6 D7 D8 D9 D10 D13 D14 D15 D18 D19 D24 D30 D36 D37 D40 D49 D59 D60 D64 D67 D70 D73 D82 D89 D94 D97 D98 D99 D126 D153 D163"
+all_steps="plist D163 D4 D5 D6 D7 D8 D9 D10 D13 D14 D15 D18 D19 D24 D30 D36 D37 D40 D49 D59 D60 D64 D67 D70 D73 D82 D89 D94 D97 D98 D99 D126 D153"
 usage="usage: prepare-buildroot <ssh host> [--check] [--folder=<build folder on host>] [step...]
        prepare-buildroot --here=<build folder> [--check] [step...]
        (steps: all, $all_steps)"
@@ -422,7 +422,7 @@ step_D163() {
    put_file D163 "$here/env/intel/machine" "$build/bin/machine" 555
    put_file D163 "$here/env/arch" "$build/bin/arch" 555
    local oah=$build/usr/libexec/oah
-   if [[ -x $oah/translate && -x $build/usr/lib/rdyld && -x $oah/sysctl ]]; then
+   if [[ -x $oah/translate && -x $build/usr/lib/rdyld ]]; then
       say D163 "in place: BuildRoot/usr/libexec/oah"
    elif [[ -n $check ]]; then
       say D163 "missing: BuildRoot/usr/libexec/oah"
@@ -430,17 +430,16 @@ step_D163() {
       ditto /usr/libexec/oah "$oah"
       intel_dylinker "$oah/translate" /usr/lib/rdyld
       install -o root -g wheel -m 555 /usr/lib/dyld "$build/usr/lib/rdyld"
-      install -o root -g wheel -m 555 /usr/sbin/sysctl "$oah/sysctl"
       say D163 "installed Rosetta in BuildRoot/usr/libexec/oah, its dyld as BuildRoot/usr/lib/rdyld"
    fi
-   if [[ -z $check && ! -x $oah/ppcexec ]]; then
+   if [[ -x $oah/ppcexec ]]; then
+      say D163 "in place: BuildRoot/usr/libexec/oah/ppcexec"
+   elif [[ -n $check ]]; then
+      say D163 "missing: BuildRoot/usr/libexec/oah/ppcexec"
+   else
       gcc -arch i386 -Os -o "$oah/ppcexec" "$here/env/intel/ppcexec.c"
       chmod 555 "$oah/ppcexec"
       say D163 "built BuildRoot/usr/libexec/oah/ppcexec, which runs a fat program's ppc slice"
-   fi
-   if [[ -z $check && -f $build/usr/lib/libSystem.B.dylib ]]; then
-      chroot "$build" /usr/libexec/oah/sysctl -w kern.exec.archhandler.powerpc=/usr/libexec/oah/translate > /dev/null
-      say D163 "set kern.exec.archhandler.powerpc inside BuildRoot"
    fi
    local f
    for f in "$build"/usr/bin/gcc-4.0 "$build"/usr/bin/g++-4.0 "$build"/usr/bin/gcc-4.2 "$build"/usr/bin/g++-4.2; do
@@ -450,7 +449,7 @@ step_D163() {
       elif [[ -n $check ]]; then
          say D163 "fat: $(show "$f")"
       else
-         lipo "$f" -thin ppc7400 -output "$f.ppc" && install -o root -g wheel -m 555 "$f.ppc" "$f" && rm "$f.ppc"
+         lipo "$f" -thin ppc7400 -output "$f.ppc" && cat "$f.ppc" > "$f" && rm "$f.ppc"
          say D163 "thinned to ppc: $(show "$f")"
       fi
    done
@@ -464,7 +463,7 @@ step_D163() {
          if [[ -n $check ]]; then
             say D163 "fat: $(show "$f")"
          else
-            lipo "$f" -thin ppc7400 -output "$f.ppc" && install -o root -g wheel -m 555 "$f.ppc" "$f" && rm "$f.ppc"
+            lipo "$f" -thin ppc7400 -output "$f.ppc" && cat "$f.ppc" > "$f" && rm "$f.ppc"
             say D163 "thinned to ppc: $(show "$f")"
          fi
       done
