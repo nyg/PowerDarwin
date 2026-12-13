@@ -416,6 +416,11 @@ intel_dylinker() {
    ' "$1" "$2"
 }
 
+thin_driver() {
+   lipo "$1" -thin ppc7400 -output "$1.ppc" && cat "$1.ppc" > "$1" && rm "$1.ppc" || { echo "prepare-buildroot: D163 cannot thin $1 to ppc7400" >&2; exit 1; }
+   say D163 "thinned to ppc: $(show "$1")"
+}
+
 step_D163() {
    [[ $(uname -p) == i386 ]] || { say D163 "not an Intel Mac: nothing to do"; return; }
    put_file D163 "$here/env/intel/uname" "$build/bin/uname" 555
@@ -449,8 +454,7 @@ step_D163() {
       elif [[ -n $check ]]; then
          say D163 "fat: $(show "$f")"
       else
-         lipo "$f" -thin ppc7400 -output "$f.ppc" && cat "$f.ppc" > "$f" && rm "$f.ppc"
-         say D163 "thinned to ppc: $(show "$f")"
+         thin_driver "$f"
       fi
    done
    local project root
@@ -463,8 +467,7 @@ step_D163() {
          if [[ -n $check ]]; then
             say D163 "fat: $(show "$f")"
          else
-            lipo "$f" -thin ppc7400 -output "$f.ppc" && cat "$f.ppc" > "$f" && rm "$f.ppc"
-            say D163 "thinned to ppc: $(show "$f")"
+            thin_driver "$f"
          fi
       done
    done
