@@ -1,0 +1,11 @@
+PowerDarwin D167, 2026-12-11: changes to libgcc 8.1, under the licence of the files changed.
+--- a/Makefile
++++ b/Makefile
+@@ -14,6 +14,7 @@
+ 	--host $(BUILD)$(DARWIN_VERS) \
+ 	--target `echo $$arch | $(TRANSLATE_ARCH)`-apple-darwin$(DARWIN_VERS) \
+ 	--with-slibdir="$(Install_Prefix)/lib"
++Extra_Configure_Flags += $$(test $$arch = i386 && echo --disable-multilib)
+ GnuAfterInstall       = post-install install-plist
+ Environment	     += AS_FOR_TARGET="$(AS) -arch $$arch" \
+ 			LD_FOR_TARGET="$(LD) -arch $$arch" \

@@ -10,11 +10,12 @@
 - How every other file on the image is checked against the project's builds, and how the image reaches QEMU and the test Mac, an iMac G5 (`PowerMac12,1`).
 - How `install-image` puts the image onto a partition of a PowerPC Mac and sets its time zone and NTP server, and how `configure-image`, there or on a raw image for QEMU, makes an administrator account and sets up SSH.
 - How both scripts leave X11 out, and why the two ways end in the same system.
+- How the image made on an Intel build machine keeps only PowerPC code.
 - How a release image differs from a test image, and what a release holds beside it: its source, its licences and notices, and checksums.
 
 ## One script
 
-The image is made by [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image), run on the build machine itself, not over SSH from the current Mac as the staging scripts are, after the builds a test needs. It reads the latest Roots from the build folder, `~/9L30/Roots`, or the one given as `--folder=<path>`, and writes the image to `/private/var/tmp/PowerDarwin.dmg`. `--ntp-server=<host>` and `--time-zone=<zone>` choose two of the files it writes (below), `--release=<name>` makes a release image instead of a test image ([Releases](#releases)), and `--without-x11` an image without X11 ([Without X11](#without-x11)). Everything it does is in that file, about 220 lines of shell, and in the script it takes from the repo, [scripts/collect-notices](https://github.com/nyg/PowerDarwin/blob/master/scripts/collect-notices), which it runs, so that what goes into an image is in the repo, beside the test that used it. [scripts/build-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/build-image) runs it once every project is built ([darwinbuild and the build machine](darwinbuild.md)).
+The image is made by [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image), run on the build machine itself, not over SSH from the current Mac as the staging scripts are, after the builds a test needs. It reads the latest Roots from the build folder, `~/9L30/Roots`, or the one given as `--folder=<path>`, and writes the image to `/private/var/tmp/PowerDarwin.dmg`. `--ntp-server=<host>` and `--time-zone=<zone>` choose two of the files it writes (below), `--release=<name>` makes a release image instead of a test image ([Releases](#releases)), and `--without-x11` an image without X11 ([Without X11](#without-x11)). Everything it does is in that file, about 290 lines of shell, and in the script it takes from the repo, [scripts/collect-notices](https://github.com/nyg/PowerDarwin/blob/master/scripts/collect-notices), which it runs, so that what goes into an image is in the repo, beside the test that used it. [scripts/build-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/build-image) runs it once every project is built ([darwinbuild and the build machine](darwinbuild.md)).
 
 ```mermaid
 flowchart TD
@@ -82,6 +83,7 @@ Then the script removes what a Root installs and the image must not hold:
 | `/usr/share/misc/bootblockdata` | 68k boot blocks, prebuilt in bless' source ([D91](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d91)) | rule 5 |
 | `/Developer` | Xcode's folder, where some of the toolchain's Roots install documentation | not part of the system |
 | `wininst-*.exe` in Python's `distutils` | Windows programs, prebuilt in Python's source, from which `distutils` makes Windows installers | rule 5 |
+| On an Intel build machine, the folders `i386` of `/usr/include/mach`, `pexpert` and `libkern`, of Kernel.framework's and System.framework's headers and of IOKit.framework's, libstdc++'s `i686-apple-darwin8` and `i686-apple-darwin9` headers, and all of `/usr/include/i386` but `_limits.h` and `limits.h` | the Intel machine headers that xnu and libstdcxx install for the build environment's Intel slices ([D163](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d163)) | a PowerPC build installs none of them ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)) |
 
 ### The drivers
 
@@ -130,6 +132,18 @@ A test image takes root's password from the build machine: the script reads a DE
 
 `autodiskmount.plist` is needed because DiskArbitration waits for a console user before it mounts removable or external disks, and the image has no loginwindow to register one. The setting, which Apple uses on servers, lifts that wait ([Disks, CDs and file systems](../system/disks.md)).
 
+## On an Intel build machine
+
+On an Intel build machine ([darwinbuild and the build machine](darwinbuild.md#on-an-intel-mac)), most Roots hold an `i386` slice beside the PowerPC ones. The script differs there in four ways ([D163](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d163)).
+
+It removes the Intel machine headers that xnu and libstdcxx install for the build environment's Intel slices ([What it removes](#what-it-removes)).
+
+`fc-cache` is a PowerPC program there, since X11 is built for `ppc` alone. Before running it in the chroot of the image, the script copies the build environment's Rosetta into the image, since the kernel looks the handler's path up inside the chroot. After `fc-cache`, it removes Rosetta from the image again; if the script stops in between, its exit removes it. The caches are those a PowerPC Mac writes: fontconfig names them after the size of its own structures, which on a PowerPC Mac happen to match those of its `m68k` entry, so they end in `-m68k.cache-2`, as on the iMac.
+
+Rosetta's `translate` is an Intel program, which loads the Intel slices of the image's libraries, such as libstdc++'s, so the script thins the image only then. It finds every Mach-O file and archive on the volume by the first bytes of the file, lists the slices of each with `lipo -info`, one file at a time, since `lipo -info` stops at the first of several files that is not Mach-O, and for each fat file that holds `i386` writes the PowerPC slices that `ditto --arch ppc --arch ppc64` keeps back into the same file, which so keeps its owner, mode, set-user-ID bit, flags and hard links. Then it fails if any file still names `i386` or `x86_64` among its slices. A fat file left with one slice comes out thin, where the same file from the iMac keeps its fat header, and Python's extension modules, which the iMac's build gives an `i386` slice ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)), lose it.
+
+At the end, the volume can stay busy for a while after Rosetta has run in it, with no program holding it open, so the script tries to detach the image for a minute, then forces it.
+
 ## The driver cache
 
 ```sh
@@ -157,7 +171,7 @@ check-image <image.dmg> <build folder> [project...]
 ```
 
 1. It mounts the image read-only.
-2. It computes the MD5 of every file in the latest Root of each project named, or of every project in the build folder's `Roots/` if none is named. Those are the known files.
+2. It computes the MD5 of every file in the latest Root of each project named, or of every project in the build folder's `Roots/` if none is named, on an Intel build machine after thinning a copy of the Root as `make-test-image` thins the image. Those are the known files.
 3. It computes the MD5 of every file on the image.
 4. It prints how many files the image holds, and the path of each whose MD5 is not among the known ones.
 5. If the image has `/usr/X11`, it lists each program and library there that links a library the image lacks, such as a closed framework, and fails if there is one. It looks each library up with `chroot` into the image, so that a symbolic link resolves on the image and not on the build machine, whose Leopard has a `/usr/X11` of its own.
@@ -295,7 +309,7 @@ This is the project's reading of the licences, not legal advice.
 
 - [scripts/make-test-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-test-image), [manifest/x11-projects](https://github.com/nyg/PowerDarwin/blob/master/manifest/x11-projects), [scripts/check-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/check-image), [scripts/install-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/install-image), [scripts/configure-image](https://github.com/nyg/PowerDarwin/blob/master/scripts/configure-image), [scripts/collect-notices](https://github.com/nyg/PowerDarwin/blob/master/scripts/collect-notices), [scripts/make-release](https://github.com/nyg/PowerDarwin/blob/master/scripts/make-release) and [scripts/publish-release](https://github.com/nyg/PowerDarwin/blob/master/scripts/publish-release).
 - [LICENSES/APSL-2.0.txt](https://github.com/nyg/PowerDarwin/blob/master/LICENSES/APSL-2.0.txt), sections 2.1 to 2.3, and the GNU General Public License, version 2, in bash's `COPYING`, sections 1 and 3.
-- Deviations: [D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21), [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44), [D78](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d78), [D89](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d89), [D91](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d91), [D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94), [D111](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d111), [D112](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d112), [D113](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d113), [D121](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d121), [D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124), [D125](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d125).
+- Deviations: [D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21), [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44), [D78](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d78), [D89](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d89), [D91](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d91), [D94](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d94), [D111](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d111), [D112](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d112), [D113](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d113), [D121](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d121), [D124](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d124), [D125](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d125), [D163](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d163), for an Intel build machine.
 - [README.md](https://github.com/nyg/PowerDarwin/blob/master/README.md), "Install it", for `install-image`.
 - In OpenSSH-95.1.5: `sshd-keygen-wrapper` and `launchd-ssh.plist`, for the host keys. In sudo-28: `sudo/sudoers` and `patches/patch-sudoers`, for the group `admin`. In configd-212.2: `Plugins/IPMonitor/set-hostname.c`, for `HOSTNAME` in `/etc/hostconfig`.
 - [The boot chain](../background/boot-chain.md), for what Open Firmware and BootX do with the blessed folder and the driver cache.

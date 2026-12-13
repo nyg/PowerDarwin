@@ -1,0 +1,32 @@
+PowerDarwin D168, 2026-12-12: changes to gcc_42 5531, under the licence of the files changed.
+--- a/build_gcc
++++ b/build_gcc
+@@ -174,7 +174,7 @@
+ PATH=$DIR/bin:$PATH
+ 
+ # Build the cross-compilers, using the compiler we just built.
+-for t in $TARGETS ; do
++for t in `echo $TARGETS $HOSTS | sort -u` ; do
+  if [ $t != $BUILD ] ; then
+   mkdir -p $DIR/obj-$BUILD-$t $DIR/dst-$BUILD-$t || exit 1
+    cd $DIR/obj-$BUILD-$t || exit 1
+@@ -369,7 +369,9 @@
+ 
+ # Build driver-driver using fully-named drivers
+ for h in $HOSTS ; do
+-    $DEST_DIR$DEST_ROOT/bin/$h-apple-darwin$DARWIN_VERS-gcc-$VERS                          \
++    DRIVER=$DEST_DIR$DEST_ROOT/bin/$h-apple-darwin$DARWIN_VERS-gcc-$VERS
++    [ -x $DRIVER ] || DRIVER=$DIR/dst-$BUILD-$h$DEST_ROOT/bin/$h-apple-darwin$DARWIN_VERS-gcc-$VERS
++    $DRIVER \
+ 	$ORIG_SRC_DIR/driverdriver.c                               \
+ 	-DPDN="\"-apple-darwin$DARWIN_VERS-gcc-$VERS\""                                    \
+ 	-DIL="\"$DEST_ROOT/bin/\"" -I  $ORIG_SRC_DIR/include                   \
+@@ -379,7 +381,7 @@
+         -L$DIR/obj-$h-$BUILD/libiberty/                                        \
+ 	-o $DEST_DIR/$DEST_ROOT/bin/tmp-$h-gcc-$MAJ_VERS || exit 1
+ 
+-    $DEST_DIR$DEST_ROOT/bin/$h-apple-darwin$DARWIN_VERS-gcc-$VERS                          \
++    $DRIVER \
+ 	$ORIG_SRC_DIR/driverdriver.c                               \
+ 	-DPDN="\"-apple-darwin$DARWIN_VERS-g++-$VERS\""                                    \
+ 	-DIL="\"$DEST_ROOT/bin/\"" -I  $ORIG_SRC_DIR/include                   \

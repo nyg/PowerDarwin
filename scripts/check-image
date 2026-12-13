@@ -45,7 +45,13 @@ hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image" > /dev/null
          echo "no Root of $project in $roots" >&2
          continue
       fi
-      sudo find "$root" -type f -print0 | sudo xargs -0 md5 -r
+      if [[ $(uname -p) == powerpc ]]; then
+         sudo find "$root" -type f -print0 | sudo xargs -0 md5 -r
+      else
+         sudo ditto --arch ppc --arch ppc64 "$root" "$work/thin"
+         sudo find "$work/thin" -type f -print0 | sudo xargs -0 md5 -r
+         sudo rm -rf "$work/thin"
+      fi
    done
 } | awk '{ print $1 }' | sort -u > "$work/known.md5"
 
@@ -61,11 +67,11 @@ sudo find "$mount/usr/X11" -type f -print0 | sudo xargs -0 file | sed -n '/(for 
 while IFS= read -r file; do
    sudo otool -L "$file" | awk -v file="${file#"$mount"}" '/^\t\// { print $1 "\t" file }'
 done < "$work/x11.macho" | sort -u > "$work/x11.links"
-cut -f1 "$work/x11.links" | sort -u | sudo chroot "$mount" /bin/sh -c 'while read -r library; do [ -e "$library" ] || echo "$library"; done' > "$work/x11.absent"
+cut -f1 "$work/x11.links" | sort -u | sudo perl -e 'chroot $ARGV[0] or die "chroot: $!\n"; chdir "/"; while (<STDIN>) { chomp; print "$_\n" unless -e $_ }' "$mount" > "$work/x11.absent"
 awk -F '\t' 'NR == FNR { absent[$1] = 1; next } $1 in absent { print $2 ": " $1 }' "$work/x11.absent" "$work/x11.links" > "$work/x11.missing"
 echo "$(wc -l < "$work/x11.macho" | tr -d ' ') Mach-O files in /usr/X11; links to libraries the image lacks:"
 cat "$work/x11.missing"
-sudo find "$mount/usr/X11" -type l | sed "s|^$mount||" | sudo chroot "$mount" /bin/sh -c 'while read -r link; do target=$(readlink "$link"); case $target in /private/var/tmp/*|/tmp/*) echo "$link -> $target" ;; *) [ -e "$link" ] || echo "$link -> $target" ;; esac; done' > "$work/x11.links-bad"
+sudo find "$mount/usr/X11" -type l | sed "s|^$mount||" | sudo perl -e 'chroot $ARGV[0] or die "chroot: $!\n"; chdir "/"; while (<STDIN>) { chomp; my $target = readlink $_; print "$_ -> $target\n" if $target =~ m{^/(private/var/tmp|tmp)/} || !-e $_ }' "$mount" > "$work/x11.links-bad"
 echo "symbolic links in /usr/X11 that dangle or point into a build folder:"
 cat "$work/x11.links-bad"
 if [[ -s $work/x11.missing || -s $work/x11.links-bad ]]; then

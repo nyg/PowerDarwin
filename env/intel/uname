@@ -1,0 +1,25 @@
+#!/bin/sh
+real=/usr/bin/uname
+[ $# -eq 0 ] && set -- -s
+flags=
+for arg; do
+   case $arg in
+      -*) flags=$flags${arg#-} ;;
+      *) exec $real "$@" ;;
+   esac
+done
+case $flags in *[!amnprsv]*) exec $real "$@" ;; esac
+case $flags in *a*) flags=snrvm ;; esac
+out=
+for f in s n r v m p; do
+   case $flags in
+      *$f*)
+         case $f in
+            m) v="Power Macintosh" ;;
+            p) v=powerpc ;;
+            *) v=$($real -$f) ;;
+         esac
+         out="${out:+$out }$v" ;;
+   esac
+done
+echo "$out"

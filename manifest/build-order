@@ -1,5 +1,6 @@
 stage CarbonHeaders 18.1
 build bootstrap_cmds
+prepare D163
 prepare D4
 build file_cmds
 build -loadonly launchd
@@ -257,7 +258,9 @@ build architecture
 build -headers Librpcsvc
 build Librpcsvc
 build gcc
+prepare D163
 build gcc_42
+prepare D163
 build cctools
 build ld64
 build gcc_select

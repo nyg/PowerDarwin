@@ -13,7 +13,7 @@ A guide for coding agents working in this repo. What the project is and its rule
 ## Machines
 
 - A current Mac fetches the sources and Roots with `scripts/fetch-sources` and `scripts/fetch-roots`, since Leopard cannot reach GitHub or archive.org over TLS. They land in `sources/` and `roots/`, which git ignores, and `manifest/` holds their hashes. `scripts/download-kit` runs both and packs them with the repo into `PowerDarwin-kit.tar`.
-- A PowerPC Mac with Leopard, Xcode 3.1.4 and darwinbuild's `Darwin9` branch builds, in the build folder `~/9L30`. The scripts reach it through the SSH host name given as `<host>`, or run on it with `--here=<build folder>`. `scripts/build-image` runs every step of `manifest/build-order` there from an unpacked kit, and `scripts/install-image` puts the image onto a partition.
+- A PowerPC Mac with Leopard, Xcode 3.1.4 and darwinbuild's `Darwin9` branch builds, in the build folder `~/9L30`; an Intel Mac with Leopard, Xcode 3.1.4 and Rosetta, or a Leopard guest under KVM, can build too (D163 to D168). The scripts reach it through the SSH host name given as `<host>`, or run on it with `--here=<build folder>`. `scripts/build-image` runs every step of `manifest/build-order` there from an unpacked kit, and `scripts/install-image` puts the image onto a partition.
 - Keep the access details of your own machines in a git-ignored file, such as `CLAUDE.local.md`.
 
 ## Making a change
