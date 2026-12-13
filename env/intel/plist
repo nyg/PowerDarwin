@@ -13,6 +13,7 @@ my %set = (
    gcc => [RC_ARCHS => '"ppc i386"', TARGETS => 'ppc'],
    gcc_42 => [RC_ARCHS => '"ppc i386"', TARGETS => 'ppc'],
    ICU => [LEAK_CHECKER => '/usr/libexec/oah/ppcexec'],
+   cxxfilt => [RC_ARCHS => 'ppc'],
    map { $_ => [RC_ARCHS => 'ppc'] } @x11,
 );
 
