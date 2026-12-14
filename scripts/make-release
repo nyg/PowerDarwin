@@ -10,8 +10,9 @@ password, account, host key or SSH turned on, nothing of the build machine in an
 file, and no file from outside the builds but those make-test-image writes. Then
 writes into <folder> (default /private/var/tmp/PowerDarwin-<name>):
 PowerDarwin-<name>.img.gz, the raw image, gzipped; PowerDarwin-<name>-source.tar,
-this kit without its Roots; SHA256SUMS; and release-notes.md, the text of the
-release. scripts/publish-release uploads them from a current computer.
+this kit without its Roots; SHA256SUMS; and release-notes.md, the start of the
+release's text. scripts/publish-release adds the changelog and uploads them
+from a current computer.
 --public names a host or user name of the build machine that the release may
 hold: Perl, Vim, Samba and lsof record the host and user that built them.
 build-image builds them as root on powerdarwin.invalid, which needs no --public."
