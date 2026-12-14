@@ -371,7 +371,6 @@ Between 1% and 8% of the pings of each five-minute round were lost. The cause is
 - No setting of the country: the driver keeps to the network's own announcement, and to 1 to 11 without one.
 - The DHCP client does not read the network's name, since bootp is built without its Wi-Fi part ([D69](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d69)).
 - Only the iMac has run it. Other PowerPC Macs carry other Wi-Fi chips, or this one on another board. No Wi-Fi chip other than the BCM4318 is driven, though others with the same 802.11 core could follow.
-- No run of `build-image` from an empty folder has finished with the Wi-Fi steps; each was run on its own.
 
 ## Where to look
 
