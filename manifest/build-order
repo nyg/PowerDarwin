@@ -323,6 +323,8 @@ build OpenBCM43 1.0
 firmware openfwwf 5.2
 build X11proto
 build X11misc
+build -loadonly X11libs
+prepare D163
 build X11libs
 build X11server
 build X11apps

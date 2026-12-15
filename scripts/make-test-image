@@ -44,8 +44,8 @@ kext_projects="IOPCIFamily IOStorageFamily IOATAFamily AppleMacRiscPCI AppleMacR
 [ -n "$without_x11" ] || userland_projects="$userland_projects $x11_projects"
 
 latest() { ls -d $roots/$1/$1-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1; }
-thin=
-[ "$(uname -p)" = powerpc ] || thin="--arch ppc --arch ppc64"
+intel=
+[ "$(uname -p)" = powerpc ] || intel=1
 
 for project in $userland_projects xnu kext_tools $header_projects $kext_projects BootX; do
    [ -n "$(latest $project)" ] || { echo "no Root of $project in $roots" >&2; exit 1; }
@@ -104,7 +104,7 @@ sudo rm -f $mount/usr/lib/libncurses.5.dylib
 sudo rm -f $mount/usr/share/misc/bootblockdata
 sudo rm -rf $mount/Developer
 sudo rm -f $mount/System/Library/Frameworks/Python.framework/Versions/2.5/lib/python2.5/distutils/command/wininst-*.exe
-if [ -n "$thin" ]; then
+if [ -n "$intel" ]; then
    for dir in usr/include/mach/i386 usr/include/pexpert/i386 usr/include/libkern/i386 usr/include/c++/4.0.0/i686-apple-darwin8 usr/include/c++/4.0.0/i686-apple-darwin9 System/Library/Frameworks/IOKit.framework/Versions/A/Headers/i386; do
       sudo rm -rf $mount/$dir
    done
@@ -114,6 +114,11 @@ if [ -n "$thin" ]; then
       done
    done
    sudo find $mount/usr/include/i386 -mindepth 1 ! -name _limits.h ! -name limits.h -exec rm -rf {} +
+   sudo rm -f $mount/usr/share/man/man3/log.s
+   bashbug=$(mktemp /tmp/make-test-image-bashbug.XXXXXX)
+   sudo sed 's/ -arch i386//g' $mount/usr/bin/bashbug > $bashbug
+   sudo sh -c 'cat "$1" > "$2"' sh $bashbug $mount/usr/bin/bashbug
+   rm -f $bashbug
 fi
 printf '#!/bin/sh\nexit 0\n' | sudo tee $mount/usr/bin/dsymutil > /dev/null
 sudo chmod 755 $mount/usr/bin/dsymutil
@@ -199,35 +204,42 @@ if [ -z "$without_x11" ]; then
    sudo sed -i '' 's/^#X11Forwarding no$/X11Forwarding yes/' $mount/private/etc/sshd_config
    grep -q '^X11Forwarding yes$' $mount/private/etc/sshd_config || { echo "make-test-image: sshd_config has no #X11Forwarding no line to turn on" >&2; exit 1; }
    sudo sed "s/^# login:/# xdm:/" $mount/private/etc/pam.d/login | sudo tee $mount/private/etc/pam.d/xdm > /dev/null
-   if [ -n "$thin" ]; then
+   if [ -n "$intel" ]; then
       [ -x $folder/BuildRoot/usr/libexec/oah/translate ] || { echo "make-test-image: no Rosetta in $folder/BuildRoot to run fc-cache: mount the BuildRoot" >&2; exit 1; }
       rosetta=1
       sudo ditto $folder/BuildRoot/usr/libexec/oah $mount/usr/libexec/oah
       sudo install -m 555 $folder/BuildRoot/usr/lib/rdyld $mount/usr/lib/rdyld
    fi
    sudo chroot $mount /usr/X11/bin/fc-cache -s
-   if [ -n "$thin" ]; then
+   if [ -n "$intel" ]; then
       sudo rm -rf $mount/usr/libexec/oah $mount/usr/lib/rdyld
       rosetta=
    fi
 fi
 
-if [ -n "$thin" ]; then
-   machos=$(mktemp /tmp/make-test-image-macho.XXXXXX)
-   fat=$(mktemp /tmp/make-test-image-fat.XXXXXX)
-   slices=$(mktemp -d /tmp/make-test-image-thin.XXXXXX)
-   sudo find $mount -type f -print0 | sudo perl -0 -ne 'chomp; open my $h, "<", $_ or next; my $n = read $h, my $d, 8; close $h; print "$_\n" if $n >= 4 && (substr($d, 0, 4) =~ /^(\xca\xfe\xba\xbe|\xfe\xed\xfa[\xce\xcf]|[\xce\xcf]\xfa\xed\xfe)$/ || $d eq "!<arch>\n")' > $machos
-   while IFS= read -r file; do sudo lipo -info "$file" 2> /dev/null; done < $machos | sed -n 's/^Architectures in the fat file: \(.*\) are: .*i386.*/\1/p' > $fat
-   while IFS= read -r file; do
-      sudo ditto $thin "$file" $slices/file && sudo sh -c 'cat "$1" > "$2"' sh $slices/file "$file" || { echo "make-test-image: cannot thin $file" >&2; exit 1; }
-   done < $fat
-   echo "thinned $(wc -l < $fat | tr -d ' ') files to ppc and ppc64"
-   sudo rm -rf $fat $slices
-   slices=
-   while IFS= read -r file; do sudo lipo -info "$file" 2> /dev/null; done < $machos | grep -E '(is architecture: | are: )[^/]*(i386|x86_64)[^/]*$' && rm -f $machos && { echo "make-test-image: Intel code left on the image" >&2; exit 1; }
-   echo "checked $(wc -l < $machos | tr -d ' ') Mach-O files and archives: no Intel code"
-   rm -f $machos
-fi
+machos=$(mktemp /tmp/make-test-image-macho.XXXXXX)
+fat=$(mktemp /tmp/make-test-image-fat.XXXXXX)
+slices=$(mktemp -d /tmp/make-test-image-thin.XXXXXX)
+sudo find $mount -type f -print0 | sudo perl -0 -ne 'chomp; open my $h, "<", $_ or next; my $n = read $h, my $d, 8; close $h; print "$_\n" if $n >= 4 && (substr($d, 0, 4) =~ /^(\xca\xfe\xba\xbe|\xfe\xed\xfa[\xce\xcf]|[\xce\xcf]\xfa\xed\xfe)$/ || $d eq "!<arch>\n")' > $machos
+while IFS= read -r file; do
+   remove=
+   keep=
+   for arch in $(sudo lipo -info "$file" 2> /dev/null | sed -n 's/^Architectures in the fat file: .* are: //p'); do
+      case $arch in i386|x86_64) remove="$remove -remove $arch" ;; *) keep="$keep $arch" ;; esac
+   done
+   [ -n "$remove" ] || continue
+   if [ $(echo $keep | wc -w) -eq 1 ] && grep -qx "${file#$mount/}" $repo/env/intel/thin-files; then
+      remove="-thin $keep"
+   fi
+   sudo lipo "$file" $remove -output $slices/file && sudo sh -c 'cat "$1" > "$2"' sh $slices/file "$file" || { echo "make-test-image: cannot thin $file" >&2; exit 1; }
+   echo "$file" >> $fat
+done < $machos
+echo "thinned $(wc -l < $fat | tr -d ' ') files to their PowerPC slices"
+sudo rm -rf $fat $slices
+slices=
+while IFS= read -r file; do sudo lipo -info "$file" 2> /dev/null; done < $machos | grep -E '(is architecture: | are: )[^/]*(i386|x86_64)[^/]*$' && rm -f $machos && { echo "make-test-image: Intel code left on the image" >&2; exit 1; }
+echo "checked $(wc -l < $machos | tr -d ' ') Mach-O files and archives: no Intel code"
+rm -f $machos
 
 sudo mkdir -p $doc/licenses $doc/notices
 sudo install -m 644 $repo/LICENSES/APSL-2.0.txt $repo/LICENSES/APSL-1.1.txt $repo/LICENSES/Apache-2.0.txt $doc/licenses/
@@ -278,7 +290,7 @@ df -h $mount | tail -1
 sudo rm -rf $mount/.Trashes $mount/.com.apple.timemachine.supported
 sudo dd if=/dev/zero of=$mount/.zero bs=1048576 2> /dev/null || true
 sudo rm -f $mount/.zero
-if [ -z "$thin" ]; then
+if [ -z "$intel" ]; then
    hdiutil detach $mount
 else
    detached=

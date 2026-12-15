@@ -10,7 +10,7 @@
 - How every other file on the image is checked against the project's builds, and how the image reaches QEMU and the test Mac, an iMac G5 (`PowerMac12,1`).
 - How `install-image` puts the image onto a partition of a PowerPC Mac and sets its time zone and NTP server, and how `configure-image`, there or on a raw image for QEMU, makes an administrator account and sets up SSH.
 - How both scripts leave X11 out, and why the two ways end in the same system.
-- How the image made on an Intel build machine keeps only PowerPC code.
+- How it keeps only PowerPC code on the image, and what it does differently on an Intel build machine.
 - How a release image differs from a test image, and what a release holds beside it: its source, its licences and notices, and checksums.
 
 ## One script
@@ -27,7 +27,8 @@ flowchart TD
     F --> G["remove plug-ins that<br/>cannot load"]
     G --> H["copy BootX"]
     H --> I["write or edit files"]
-    I --> I2["write the licences<br/>and notices"]
+    I --> T["remove every<br/>Intel slice"]
+    T --> I2["write the licences<br/>and notices"]
     I2 --> J["make the driver cache<br/>with our kextcache"]
     J --> K["bless the volume"]
     K --> K2["fill the free space<br/>with zeros"]
@@ -84,6 +85,7 @@ Then the script removes what a Root installs and the image must not hold:
 | `/Developer` | Xcode's folder, where some of the toolchain's Roots install documentation | not part of the system |
 | `wininst-*.exe` in Python's `distutils` | Windows programs, prebuilt in Python's source, from which `distutils` makes Windows installers | rule 5 |
 | On an Intel build machine, the folders `i386` of `/usr/include/mach`, `pexpert` and `libkern`, of Kernel.framework's and System.framework's headers and of IOKit.framework's, libstdc++'s `i686-apple-darwin8` and `i686-apple-darwin9` headers, and all of `/usr/include/i386` but `_limits.h` and `limits.h` | the Intel machine headers that xnu and libstdcxx install for the build environment's Intel slices ([D163](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d163)) | a PowerPC build installs none of them ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)) |
+| On an Intel build machine, `/usr/share/man/man3/log.s` | a source file of Libm, which its Xcode project's man page phase installs from its Intel build ([D163](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d163)) | a PowerPC build installs no such file |
 
 ### The drivers
 
@@ -132,15 +134,19 @@ A test image takes root's password from the build machine: the script reads a DE
 
 `autodiskmount.plist` is needed because DiskArbitration waits for a console user before it mounts removable or external disks, and the image has no loginwindow to register one. The setting, which Apple uses on servers, lifts that wait ([Disks, CDs and file systems](../system/disks.md)).
 
+## Only PowerPC code
+
+The script then removes every Intel slice from the image ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)). It finds every Mach-O file and archive on the volume by the first bytes of the file, and lists the slices of each with `lipo -info`, one file at a time, since `lipo -info` stops at the first of several files that is not Mach-O. From each fat file that holds `i386` or `x86_64` it removes those slices with `lipo -remove` and writes what is left back into the same file, which so keeps its owner, mode, set-user-ID bit, flags and hard links. A fat file left with one slice stays a fat file, as `lipo -create` makes it, since several builds make such files on purpose, such as gcc's for its compilers. The exception is the seven programs listed in `env/intel/thin-files`, from bash, gnumake, procmail and dyld: an Intel build machine builds them with an Intel slice, which a PowerPC build machine does not, and there the compiler writes them thin, so the script keeps their PowerPC slice as a thin file. Then it fails if any file still names `i386` or `x86_64` among its slices.
+
+On a PowerPC build machine, only Python's 62 extension modules hold an Intel slice: Python's build gives them `ppc7400 ppc64 i386`, while Python itself has `ppc7400 ppc64`.
+
 ## On an Intel build machine
 
-On an Intel build machine ([darwinbuild and the build machine](darwinbuild.md#on-an-intel-mac)), most Roots hold an `i386` slice beside the PowerPC ones. The script differs there in four ways ([D163](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d163)).
+On an Intel build machine ([darwinbuild and the build machine](darwinbuild.md#on-an-intel-mac)), the Roots of the libraries that the build environment's Intel programs load, and those of the compilers, hold an `i386` slice beside the PowerPC ones ([D164](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d164)). The script differs there in three ways ([D163](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d163)).
 
-It removes the Intel machine headers that xnu and libstdcxx install for the build environment's Intel slices ([What it removes](#what-it-removes)).
+It removes the Intel machine headers that xnu and libstdcxx install for the build environment's Intel slices, and `/usr/share/man/man3/log.s`, which Libm installs from its Intel build ([What it removes](#what-it-removes)). It also removes the two `-arch i386` from the compiler options that `/usr/bin/bashbug` quotes in its reports, since bash is built with an Intel slice there.
 
-`fc-cache` is a PowerPC program there, since X11 is built for `ppc` alone. Before running it in the chroot of the image, the script copies the build environment's Rosetta into the image, since the kernel looks the handler's path up inside the chroot. After `fc-cache`, it removes Rosetta from the image again; if the script stops in between, its exit removes it. The caches are those a PowerPC Mac writes: fontconfig names them after the size of its own structures, which on a PowerPC Mac happen to match those of its `m68k` entry, so they end in `-m68k.cache-2`, as on the iMac.
-
-Rosetta's `translate` is an Intel program, which loads the Intel slices of the image's libraries, such as libstdc++'s, so the script thins the image only then. It finds every Mach-O file and archive on the volume by the first bytes of the file, lists the slices of each with `lipo -info`, one file at a time, since `lipo -info` stops at the first of several files that is not Mach-O, and for each fat file that holds `i386` writes the PowerPC slices that `ditto --arch ppc --arch ppc64` keeps back into the same file, which so keeps its owner, mode, set-user-ID bit, flags and hard links. Then it fails if any file still names `i386` or `x86_64` among its slices. A fat file left with one slice comes out thin, where the same file from the iMac keeps its fat header, and Python's extension modules, which the iMac's build gives an `i386` slice ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)), lose it.
+`fc-cache` is a PowerPC program there, since X11 is built for `ppc` alone. Before running it in the chroot of the image, the script copies the build environment's Rosetta into the image, since the kernel looks the handler's path up inside the chroot. After `fc-cache`, it removes Rosetta from the image again; if the script stops in between, its exit removes it. The caches are those a PowerPC Mac writes: fontconfig names them after the size of its own structures, which on a PowerPC Mac happen to match those of its `m68k` entry, so they end in `-m68k.cache-2`, as on the iMac. Rosetta's `translate` is an Intel program, which loads the Intel slices of the image's libraries, such as libstdc++'s, so the Intel slices go only after `fc-cache` ([Only PowerPC code](#only-powerpc-code)).
 
 At the end, the volume can stay busy for a while after Rosetta has run in it, with no program holding it open, so the script tries to detach the image for a minute, then forces it.
 
@@ -171,7 +177,7 @@ check-image <image.dmg> <build folder> [project...]
 ```
 
 1. It mounts the image read-only.
-2. It computes the MD5 of every file in the latest Root of each project named, or of every project in the build folder's `Roots/` if none is named, on an Intel build machine after thinning a copy of the Root as `make-test-image` thins the image. Those are the known files.
+2. It computes the MD5 of every file in the latest Root of each project named, or of every project in the build folder's `Roots/` if none is named, and of each fat file there once its Intel slices are removed as `make-test-image` removes them, or once its one PowerPC slice is taken out as a thin file, and of bash's `bashbug` without `-arch i386`. Those are the known files.
 3. It computes the MD5 of every file on the image.
 4. It prints how many files the image holds, and the path of each whose MD5 is not among the known ones.
 5. If the image has `/usr/X11`, it lists each program and library there that links a library the image lacks, such as a closed framework, and fails if there is one. It looks each library up with `chroot` into the image, so that a symbolic link resolves on the image and not on the build machine, whose Leopard has a `/usr/X11` of its own.

@@ -179,7 +179,7 @@ step_plist() {
    local plist name intel=
    if [[ $(uname -p) == i386 ]]; then
       intel=$(mktemp /tmp/prepare-buildroot-plist.XXXXXX)
-      "$here/env/intel/plist" "$here/manifest/plists/9A581.plist" "$here/manifest/x11-projects" > "$intel"
+      "$here/env/intel/plist" "$here/manifest/plists/9A581.plist" > "$intel"
    fi
    for plist in "$here"/manifest/plists/*.plist; do
       name=${plist##*/}
@@ -416,8 +416,8 @@ intel_dylinker() {
    ' "$1" "$2"
 }
 
-thin_driver() {
-   lipo "$1" -thin ppc7400 -output "$1.ppc" && cat "$1.ppc" > "$1" && rm "$1.ppc" || { echo "prepare-buildroot: D163 cannot thin $1 to ppc7400" >&2; exit 1; }
+thin_to_ppc() {
+   lipo "$1" -remove i386 -output "$1.ppc" && cat "$1.ppc" > "$1" && rm "$1.ppc" || { echo "prepare-buildroot: D163 cannot remove the i386 slice of $1" >&2; exit 1; }
    say D163 "thinned to ppc: $(show "$1")"
 }
 
@@ -437,24 +437,15 @@ step_D163() {
       install -o root -g wheel -m 555 /usr/lib/dyld "$build/usr/lib/rdyld"
       say D163 "installed Rosetta in BuildRoot/usr/libexec/oah, its dyld as BuildRoot/usr/lib/rdyld"
    fi
-   if [[ -x $oah/ppcexec ]]; then
-      say D163 "in place: BuildRoot/usr/libexec/oah/ppcexec"
-   elif [[ -n $check ]]; then
-      say D163 "missing: BuildRoot/usr/libexec/oah/ppcexec"
-   else
-      gcc -arch i386 -Os -o "$oah/ppcexec" "$here/env/intel/ppcexec.c"
-      chmod 555 "$oah/ppcexec"
-      say D163 "built BuildRoot/usr/libexec/oah/ppcexec, which runs a fat program's ppc slice"
-   fi
    local f
-   for f in "$build"/usr/bin/gcc-4.0 "$build"/usr/bin/g++-4.0 "$build"/usr/bin/gcc-4.2 "$build"/usr/bin/g++-4.2; do
+   for f in "$build"/usr/bin/gcc-4.0 "$build"/usr/bin/g++-4.0 "$build"/usr/bin/gcc-4.2 "$build"/usr/bin/g++-4.2 "$build"/usr/bin/nm "$build"/usr/bin/otool "$build"/usr/bin/size "$build"/usr/bin/xsltproc "$build"/usr/bin/distccd "$build"/usr/local/bin/tconf; do
       [[ -f $f && ! -L $f ]] || continue
       if ! lipo -info "$f" | grep -q i386; then
          say D163 "in place: $(show "$f") without i386"
       elif [[ -n $check ]]; then
          say D163 "fat: $(show "$f")"
       else
-         thin_driver "$f"
+         thin_to_ppc "$f"
       fi
    done
    local project root
@@ -467,7 +458,7 @@ step_D163() {
          if [[ -n $check ]]; then
             say D163 "fat: $(show "$f")"
          else
-            thin_driver "$f"
+            thin_to_ppc "$f"
          fi
       done
    done

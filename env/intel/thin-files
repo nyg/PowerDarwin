@@ -1,0 +1,7 @@
+bin/bash
+bin/sh
+usr/bin/formail
+usr/bin/gnumake
+usr/bin/lockfile
+usr/bin/procmail
+usr/bin/update_dyld_shared_cache

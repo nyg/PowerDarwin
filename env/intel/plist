@@ -2,31 +2,34 @@
 use strict;
 use warnings;
 
-@ARGV == 2 or die "usage: plist <9A581.plist> <manifest/x11-projects>\n";
-my ($plist, $x11) = @ARGV;
+@ARGV == 1 or die "usage: plist <9A581.plist>\n";
+my ($plist) = @ARGV;
 
-open my $list, '<', $x11 or die "$x11: $!\n";
-my @x11 = grep { /\S/ } map { (my $line = $_) =~ s/\s+$//; $line } <$list>;
-close $list;
-
-my %set = (
-   gcc => [RC_ARCHS => '"ppc i386"', TARGETS => 'ppc'],
-   gcc_42 => [RC_ARCHS => '"ppc i386"', TARGETS => 'ppc'],
-   ICU => [LEAK_CHECKER => '/usr/libexec/oah/ppcexec'],
-   cxxfilt => [RC_ARCHS => 'ppc'],
-   map { $_ => [RC_ARCHS => 'ppc'] } @x11,
+my @intel = qw(
+   CommonCrypto Csu Libc Libc_debug Libc_profile Libinfo Libm Libnotify Libsyscall Libsystem
+   SystemStubs UserNotification cctools_ofiles copyfile dyld keymgr launchd_libs libdyld
+   libiconv libstdcxx libutil mDNSResponder ncurses removefile zlib
 );
+my %set = (
+   bash => [RC_ARCHS => '"ppc i386"'],
+   gnumake => [RC_ARCHS => '"ppc i386"'],
+   procmail => [RC_ARCHS => '"ppc i386"'],
+   gcc => [RC_ARCHS => '"ppc i386"', TARGETS => 'ppc', gcc_cv_as_powerpc_mfcrf => 'yes'],
+   gcc_42 => [RC_ARCHS => '"ppc i386"', TARGETS => 'ppc', gcc_cv_as_powerpc_mfcrf => 'yes'],
+   libgcc => [RC_ARCHS => '"ppc i386"'],
+   ncurses => [cf_cv_typeof_chtype => 'int'],
+   perl => [POWERDARWIN_G5_ANSWERS => 'YES'],
+   ruby => [ac_cv_type_getgroups => 'gid_t'],
+);
+my %intel = map { $_ => 1 } @intel;
 
 open my $in, '<', $plist or die "$plist: $!\n";
 my $text = do { local $/; <$in> };
 close $in;
 
-$text =~ s/^(\tenvironment = \{\n(?:\t\t.*\n)*?\t\tRC_ARCHS = )ppc;$/$1"ppc i386";/m
-   or die "$plist: no default RC_ARCHS = ppc\n";
-
 my %seen;
 $text =~ s{^\t\t(\S+) = \{\n(.*?)^\t\t\};\n}{entry($1, $2)}gems;
-for my $name (sort keys %set) {
+for my $name (sort(keys %set), @intel) {
    $seen{$name} or die "$plist: no entry for $name\n";
 }
 print $text;
@@ -34,7 +37,10 @@ print $text;
 sub entry {
    my ($name, $body) = @_;
    $seen{$name} = 1;
-   $body =~ s/^(\t\t\t\tRC_ARCHS = )"ppc ppc64";$/$1"ppc ppc64 i386";/m;
+   if ($intel{$name}) {
+      $body =~ s/^(\t\t\t\tRC_ARCHS = )"ppc ppc64";$/$1"ppc ppc64 i386";/m
+         or die "$plist: $name has no RC_ARCHS = \"ppc ppc64\"\n";
+   }
    my @pairs = @{ $set{$name} || [] };
    while (my ($key, $value) = splice @pairs, 0, 2) {
       if ($body =~ s/^(\t\t\t\t$key = ).*;$/$1$value;/m) {

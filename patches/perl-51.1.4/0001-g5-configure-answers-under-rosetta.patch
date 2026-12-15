@@ -1,0 +1,43 @@
+PowerDarwin D171, 2026-12-15: changes to perl 51.1.4, under the licence of the files changed.
+--- a/GNUmakefile
++++ b/GNUmakefile
+@@ -133,6 +133,7 @@
+ 	chmod u+w $(PROJECT)/hints/darwin.sh $(PROJECT)/handy.h \
+ 	    $(PROJECT)/lib/Pod/Perldoc.pm $(PROJECT)/perl.c && \
+ 	cat hints.append >> $(PROJECT)/hints/darwin.sh && \
++	cp fix/config.over $(PROJECT)/config.over && \
+ 	ed - $(PROJECT)/cop.h < fix/cop.h.ed && \
+ 	ed - $(PROJECT)/handy.h < fix/handy.h.ed && \
+ 	ed - $(PROJECT)/hints/darwin.sh < fix/darwin.sh.ed && \
+--- /dev/null
++++ b/fix/config.over
+@@ -0,0 +1,29 @@
++case "$POWERDARWIN_G5_ANSWERS" in
++YES)
++	cppsymbols='_BIG_ENDIAN=1 __BIG_ENDIAN__=1 __GNUC__=4 __GNUC_MINOR__=0 _LP64=1 __LP64__=1 __MACH__=1 __PIC__=1 __STDC__=1'
++	d_nv_preserves_uv='undef'
++	gidformat='"u"'
++	i32type='int'
++	i64type='long'
++	ivsize='8'
++	longsize='8'
++	nv_preserves_uv_bits='53'
++	ptrsize='8'
++	quadkind='2'
++	quadtype='long'
++	sPRIXU64='"lX"'
++	sPRId64='"ld"'
++	sPRIi64='"li"'
++	sPRIo64='"lo"'
++	sPRIu64='"lu"'
++	sPRIx64='"lx"'
++	sizesize='8'
++	u32type='unsigned int'
++	u64type='unsigned long'
++	uidformat='"u"'
++	uquadtype='unsigned long'
++	use64bitall='define'
++	use64bitint='define'
++	uvsize='8'
++	;;
++esac
