@@ -26,6 +26,7 @@ The reader knows Unix: a shell, `make`, a C compiler, the split between a kernel
 - Numbers come from the project's own builds and tests, never measured again for the book. In prose, "30 seconds", "4 GB", "65 °C"; in tables, `s` and `rpm` are fine.
 - PowerPC assembly stays out.
 - No speculation about why Apple did something: say what the sources and binaries show.
+- Whoever wrote a cited message or post is named as it shows them, by name or by handle.
 
 ## Code, logs and names
 
