@@ -89,7 +89,7 @@ init_folder() {
    echo "making the build folder $folder"
    mkdir -p "$folder/.build"
    cp "$root"/manifest/plists/*.plist "$folder/.build/"
-   [[ $(uname -p) == i386 ]] && "$root/env/intel/plist" "$root/manifest/plists/9A581.plist" "$root/manifest/x11-projects" > "$folder/.build/9A581.plist"
+   [[ $(uname -p) == i386 ]] && "$root/env/intel/plist" "$root/manifest/plists/9A581.plist" > "$folder/.build/9A581.plist"
    (cd "$folder" && "$darwinbuild" -init 9L30)
 }
 
@@ -119,14 +119,72 @@ ensure_buildroot() {
    hdiutil attach "$folder/.build/buildroot.sparsebundle" -readwrite -owners on -nobrowse > /dev/null
 }
 
+watch_rosetta() {
+   set +e
+   local hung=$1 state=$2 top=$3
+   while sleep 60; do
+      kill -0 "$top" 2> /dev/null || exit 0
+      ps -axo pid=,ppid=,stat=,pcpu=,flags= | awk -v state="$state" -v top="$top" '
+         BEGIN { while ((getline line < state) > 0) { split(line, f, " "); seen[f[1]] = f[2] } }
+         { stat[$1] = $3; parent[$1] = $2; cpu[$1] = $4; flags[$1] = $5 }
+         function ours(x,  n) {
+            for (n = 0; x > 1 && n < 200; n++) { if (x == top) return 1; x = parent[x] }
+            return 0
+         }
+         function translated(x,  s) {
+            s = flags[x]
+            if (length(s) < 5) return 0
+            return int((index("0123456789abcdef", tolower(substr(s, length(s) - 4, 1))) - 1) / 2) % 2
+         }
+         END {
+            out = ""
+            for (p in stat) {
+               q = parent[p]
+               if (stat[p] !~ /^Z/ || stat[q] !~ /^R/ || cpu[q] < 80 || !translated(q) || !ours(q)) continue
+               k = q ":" p
+               n = seen[k] + 1
+               out = out k " " n "\n"
+               if (n >= 3 && !(q in killed)) { killed[q] = 1; print q }
+            }
+            printf "%s", out > state
+         }' | while read -r pid; do
+         ps -o command= -p "$pid" >> "$hung"
+         kill -9 "$pid"
+      done
+   done
+}
+
 run_build() {
-   local number=$1 out start status project newest
+   local number=$1 out start status project newest watcher hung state tries=0
    shift
    out=$folder/Logs/build-image/$(printf '%03d' "$number")-$(echo "$*" | tr ' /=' '___').out
    mkdir -p "$folder/Logs/build-image"
    start=$(date +%s)
-   status=0
-   "$root/scripts/run-darwinbuild" "$folder" "$@" < /dev/null > "$out" 2>&1 || status=$?
+   while :; do
+      status=0
+      hung=$(mktemp /tmp/build-image-hung.XXXXXX)
+      state=$(mktemp /tmp/build-image-rosetta.XXXXXX)
+      watcher=
+      if [[ $(uname -p) == i386 ]]; then
+         watch_rosetta "$hung" "$state" $$ &
+         watcher=$!
+      fi
+      "$root/scripts/run-darwinbuild" "$folder" "$@" < /dev/null > "$out" 2>&1 || status=$?
+      [[ -z $watcher ]] || { kill "$watcher"; wait "$watcher" 2> /dev/null || true; }
+      rm -f "$state"
+      if [[ -s $hung && $tries -lt 3 ]]; then
+         tries=$((tries + 1))
+         say "   Rosetta hung in $(head -1 "$hung" | cut -c1-100), killed: building it again"
+         rm -f "$hung"
+         continue
+      fi
+      if [[ -s $hung ]]; then
+         say "   Rosetta hung in $(head -1 "$hung" | cut -c1-100), killed, for the fourth time"
+         [[ $status -ne 0 ]] || status=1
+      fi
+      rm -f "$hung"
+      break
+   done
    if [[ $status -ne 0 ]]; then
       for project; do [[ $project == -* ]] || break; done
       newest=$(ls -t "$folder/Logs/$project"/* 2>/dev/null | head -1 || true)

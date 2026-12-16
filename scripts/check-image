@@ -45,13 +45,27 @@ hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image" > /dev/null
          echo "no Root of $project in $roots" >&2
          continue
       fi
-      if [[ $(uname -p) == powerpc ]]; then
-         sudo find "$root" -type f -print0 | sudo xargs -0 md5 -r
-      else
-         sudo ditto --arch ppc --arch ppc64 "$root" "$work/thin"
-         sudo find "$work/thin" -type f -print0 | sudo xargs -0 md5 -r
-         sudo rm -rf "$work/thin"
+      sudo find "$root" -type f -print0 | sudo xargs -0 md5 -r
+      if [[ -f $root/usr/bin/bashbug ]]; then
+         sudo sed 's/ -arch i386//g' "$root/usr/bin/bashbug" | md5 -q
       fi
+      sudo find "$root" -type f -print0 | sudo perl -0 -ne 'chomp; open my $h, "<", $_ or next; read $h, my $d, 4; close $h; print "$_\0" if $d eq "\xca\xfe\xba\xbe"' | while IFS= read -r -d '' file; do
+         remove=()
+         keep=()
+         for arch in $(sudo lipo -info "$file" 2> /dev/null | sed -n 's/^Architectures in the fat file: .* are: //p'); do
+            if [[ $arch == i386 || $arch == x86_64 ]]; then remove+=(-remove "$arch"); else keep+=("$arch"); fi
+         done
+         if [[ ${#remove[@]} -gt 0 ]]; then
+            sudo lipo "$file" "${remove[@]}" -output "$work/thin"
+            sudo md5 -r "$work/thin"
+            sudo rm -f "$work/thin"
+            if [[ ${#keep[@]} -eq 1 ]]; then
+               sudo lipo "$file" -thin "${keep[0]}" -output "$work/thin"
+               sudo md5 -r "$work/thin"
+               sudo rm -f "$work/thin"
+            fi
+         fi
+      done
    done
 } | awk '{ print $1 }' | sort -u > "$work/known.md5"
 

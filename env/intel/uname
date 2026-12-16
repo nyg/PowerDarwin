@@ -17,6 +17,7 @@ for f in s n r v m p; do
          case $f in
             m) v="Power Macintosh" ;;
             p) v=powerpc ;;
+            v) v="Darwin Kernel Version 9.8.0: Wed Jul 15 16:57:01 PDT 2009; root:xnu-1228.15.4~1/RELEASE_PPC" ;;
             *) v=$($real -$f) ;;
          esac
          out="${out:+$out }$v" ;;

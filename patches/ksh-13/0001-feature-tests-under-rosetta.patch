@@ -1,0 +1,48 @@
+PowerDarwin D170, 2026-12-15: changes to ksh 13, under the licence of the files changed.
+--- a/ksh/src/lib/libast/features/lib
++++ b/ksh/src/lib/libast/features/lib
+@@ -181,6 +181,8 @@
+ }end
+ 
+ tst	lib_vfork unistd.h stdlib.h vfork.h note{ vfork exists and it works }end execute{
++	#include <sys/types.h>
++	#include <sys/sysctl.h>
+ 	#include <signal.h>
+ 	int
+ 	main(argc, argv)
+@@ -190,7 +192,13 @@
+ 		int	status;
+ 		char*	cmd[3];
+ 		if (argv[1])
++		{
++			int	native = 1;
++			size_t	size = sizeof(native);
++			if (!sysctlbyname("sysctl.proc_native", &native, &size, 0, 0) && !native)
++				_exit(0);
+ 			_exit(signal(SIGHUP, SIG_DFL) != SIG_IGN);
++		}
+ 		signal(SIGHUP, SIG_IGN);
+ 		switch (vfork())
+ 		{
+@@ -227,6 +235,7 @@
+ tst	lib_posix_spawn unistd.h stdlib.h spawn.h -Dfork=______fork note{ posix_spawn exists and it works and its worth using }end status{
+ 	#include <sys/types.h>
+ 	#include <sys/stat.h>
++	#include <sys/sysctl.h>
+ 	#include <sys/wait.h>
+ 	#include <spawn.h>
+ 	#include <signal.h>
+@@ -250,7 +259,13 @@
+ 		char*			cmd[3];
+ 		char			tmp[1024];
+ 		if (argv[1])
++		{
++			int	native = 1;
++			size_t	size = sizeof(native);
++			if (!sysctlbyname("sysctl.proc_native", &native, &size, 0, 0) && !native)
++				_exit(0);
+ 			_exit(signal(SIGHUP, SIG_DFL) != SIG_IGN);
++		}
+ 		signal(SIGHUP, SIG_IGN);
+ 		if (posix_spawnattr_init(&attr))
+ 			_exit(0);

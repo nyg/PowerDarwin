@@ -1,0 +1,35 @@
+PowerDarwin D169, 2026-12-14: changes to gcc_42 5531, under the licence of the files changed.
+--- a/build_gcc
++++ b/build_gcc
+@@ -139,7 +139,7 @@
+ RC_DEBUG_OPTIONS= \
+   make $MAKEFLAGS CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+ make $MAKEFLAGS html CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+-make $MAKEFLAGS DESTDIR=$DIR/dst-$BUILD-$BUILD install-gcc install-target \
++make $MAKEFLAGS -j1 DESTDIR=$DIR/dst-$BUILD-$BUILD install-gcc install-target \
+   CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+ 
+ # Add the compiler we just built to the path, giving it appropriate names.
+@@ -184,7 +184,7 @@
+       --host=$BUILD-apple-darwin$DARWIN_VERS --target=$t-apple-darwin$DARWIN_VERS || exit 1
+    fi
+    make $MAKEFLAGS all CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+-   make $MAKEFLAGS DESTDIR=$DIR/dst-$BUILD-$t install-gcc install-target \
++   make $MAKEFLAGS -j1 DESTDIR=$DIR/dst-$BUILD-$t install-gcc install-target \
+      CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+ 
+     # Add the compiler we just built to the path.
+@@ -220,11 +220,11 @@
+       fi
+       if [ $h = $t ] ; then
+ 	  make $MAKEFLAGS all CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+-	  make $MAKEFLAGS DESTDIR=$DIR/dst-$h-$t install-gcc install-target \
++	  make $MAKEFLAGS -j1 DESTDIR=$DIR/dst-$h-$t install-gcc install-target \
+ 	      CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+       else
+ 	  make $MAKEFLAGS all-gcc CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+-	  make $MAKEFLAGS DESTDIR=$DIR/dst-$h-$t install-gcc \
++	  make $MAKEFLAGS -j1 DESTDIR=$DIR/dst-$h-$t install-gcc \
+ 	      CFLAGS="$CFLAGS" CXXFLAGS="$CFLAGS" || exit 1
+       fi
+     done
