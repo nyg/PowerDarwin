@@ -47,7 +47,7 @@ position() {
 }
 
 resolve_roots() {
-   local build index name version origin rootbuild hdrsbuild status new_used
+   local build name version origin rootbuild hdrsbuild status
    for build in "${chain[@]}"; do
       mkdir -p "$dest/$build"
       [[ -s $dest/$build/.listing ]] && continue
@@ -55,6 +55,7 @@ resolve_roots() {
       "$wayback_fetch" "$index" "https://web.archive.org/web/2011/http://$site/$build/" || { echo "no listing for $build" >&2; exit 1; }
       grep -oE 'href="[^"]+\.tar\.gz"' "$index" | sed -E 's|.*/||; s|^href="||; s|"$||' | sort -u > "$dest/$build/.listing"
       rm -f "$index"
+      index=
       [[ -s $dest/$build/.listing ]] || { echo "no listing for $build" >&2; exit 1; }
       echo "$build: $(wc -l < "$dest/$build/.listing" | tr -d ' ') files listed"
    done
@@ -71,9 +72,19 @@ resolve_roots() {
       printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$version" "$origin" "${rootbuild:--}" "$status" "${hdrsbuild:--}" >> "$new_used"
    done < "$list"
    mv "$new_used" "$used"
+   new_used=
 }
 
 queue=$(mktemp)
+new_used=
+index=
+remove_temporary() {
+   local file
+   for file in "$queue" "$new_used" "$index"; do
+      [[ -z $file ]] || rm -f "$file"
+   done
+}
+trap remove_temporary EXIT
 if [[ -n $resolve ]]; then
    resolve_roots
 else

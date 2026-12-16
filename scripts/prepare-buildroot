@@ -29,7 +29,7 @@ make_stage() {
    trap 'rm -rf "$stage"' EXIT
    mkdir -p "$stage/scripts" "$stage/inputs" "$stage/manifest/plists"
    cp "$0" "$stage/scripts/prepare-buildroot"
-   cp "$root/scripts/check-sha256" "$stage/scripts/check-sha256"
+   cp "$root/scripts/check-sha256" "$root/scripts/latest-root" "$stage/scripts/"
    cp -R "$root/env" "$root/replacements" "$stage/"
    cp "$root/manifest/9L30-roots.sha256" "$root/manifest/9L30-roots-used.tsv" "$root/manifest/x11-projects" "$stage/manifest/"
    cp "$root"/manifest/plists/*.plist "$stage/manifest/plists/"
@@ -142,9 +142,11 @@ put_tarball() {
    [[ -f $tarball ]] || { say "$step" "waiting: no $tarball (scripts/stage-roots)"; return; }
    check_root "$tarball"
    work=$(mktemp -d /tmp/prepare-buildroot.XXXXXX)
+   trap "rm -rf '$work'" EXIT
    tar -xzpf "$tarball" -C "$work"
    state=$(tree_state "$work" "$build")
    rm -rf "$work"
+   trap - EXIT
    [[ $state != empty ]] || { echo "prepare-buildroot: $tarball holds no files" >&2; exit 1; }
    if [[ $state == same ]]; then say "$step" "in place: $(basename "$tarball")"; return; fi
    if [[ -n $check ]]; then say "$step" "$state: $(basename "$tarball")"; return; fi
@@ -152,7 +154,7 @@ put_tarball() {
    say "$step" "unpacked $(basename "$tarball")"
 }
 
-latest() { ls -d "$folder/$1/$2/$2"-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1 || true; }
+latest() { "$here/scripts/latest-root" "$folder/$1" "$2" || true; }
 
 put_root() {
    local step=$1 project=$2 found
@@ -179,6 +181,7 @@ step_plist() {
    local plist name intel=
    if [[ $(uname -p) == i386 ]]; then
       intel=$(mktemp /tmp/prepare-buildroot-plist.XXXXXX)
+      trap "rm -f '$intel'" EXIT
       "$here/env/intel/plist" "$here/manifest/plists/9A581.plist" > "$intel"
    fi
    for plist in "$here"/manifest/plists/*.plist; do
@@ -190,7 +193,7 @@ step_plist() {
       (cd "$folder" && /usr/local/bin/darwinxref loadIndex ".build/$name")
       say plist "copied and loaded .build/$name"
    done
-   [[ -z $intel ]] || rm -f "$intel"
+   [[ -z $intel ]] || { rm -f "$intel"; trap - EXIT; }
 }
 
 step_D4() { put_tarball D4 "$folder/Roots/.DownloadCache/OpenSSL.root.tar.gz"; }
@@ -205,9 +208,15 @@ step_D5() {
 step_D6() { put_file D6 "$here/env/arch" "$build/usr/bin/arch" 555; }
 
 step_D7() {
-   local wrapper=$build/usr/bin/dsymutil
-   if [[ $(file_state "$here/env/dsymutil" "$wrapper") == same && -x $wrapper.real ]]; then say D7 "in place: usr/bin/dsymutil, usr/bin/dsymutil.real"; return; fi
+   local wrapper=$build/usr/bin/dsymutil state
+   state=$(file_state "$here/env/dsymutil" "$wrapper")
+   if [[ $state == same && -x $wrapper.real ]]; then say D7 "in place: usr/bin/dsymutil, usr/bin/dsymutil.real"; return; fi
    [[ -e $wrapper ]] || { say D7 "waiting: darwinbuild has not copied dsymutil into the build environment yet"; return; }
+   if [[ $state == same ]]; then
+      if [[ -n $check ]]; then say D7 "missing: usr/bin/dsymutil.real, while usr/bin/dsymutil is the wrapper"; return; fi
+      echo "prepare-buildroot: D7: usr/bin/dsymutil is the wrapper and usr/bin/dsymutil.real is gone; copy the build machine's /usr/bin/dsymutil to BuildRoot/usr/bin/dsymutil.real" >&2
+      exit 1
+   fi
    if [[ -n $check ]]; then say D7 "differs: usr/bin/dsymutil"; return; fi
    [[ -e $wrapper.real ]] || mv "$wrapper" "$wrapper.real"
    install -o root -g wheel -m 755 "$here/env/dsymutil" "$wrapper"

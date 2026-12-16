@@ -43,5 +43,6 @@ while read -r file; do
 done <<< "$files"
 
 find -L "$stage" -type l -exec sh -c 'echo "missing: $(readlink "$1")" >&2' _ {} \;
-COPYFILE_DISABLE=1 tar -chf - -C "$stage" . | ssh "$target" "mkdir -p $folder/Roots/.DownloadCache && tar -xf - -C $folder/Roots/.DownloadCache"
-ssh "$target" "ls $folder/Roots/.DownloadCache | wc -l"
+cache=$(printf %q "$folder/Roots/.DownloadCache")
+COPYFILE_DISABLE=1 tar -chf - --no-mac-metadata -C "$stage" . | ssh "$target" "mkdir -p $cache && tar -xf - -C $cache"
+ssh "$target" "ls $cache | wc -l"

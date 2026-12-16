@@ -43,7 +43,7 @@ The reader knows Unix: a shell, `make`, a C compiler, the split between a kernel
 ## Diagrams and images
 
 - Mermaid in fenced `mermaid` blocks, which both the book and GitHub draw. Short labels, the default theme, no colours of their own, so that light and dark themes both work.
-- SVG only where Mermaid cannot draw the picture, in `src/images/`, with a transparent background and mid-tone strokes.
+- SVG only where Mermaid cannot draw the picture, in `src/images/`, with a transparent background and mid-tone strokes. `python3 docs/tools/make-svgs.py docs/src/images` writes them into the folder it is given, all but `hardware-basics-byte-order.svg`, which has no generator and is edited by hand.
 - Photos of the iMac's screen only, cropped to the screen, with every metadata field removed (`exiftool -all= <file>`), named after their chapter (`clock-and-power-shutdown.jpg`).
 
 ## Glossary

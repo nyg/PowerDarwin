@@ -320,7 +320,8 @@ The top of the iMac's tree, with a few of the nodes below:
 
 ```mermaid
 flowchart TB
-    ROOT["/ (PowerMac12,1)"] --> CPU["PowerPC,G5@0"]
+    ROOT["/ (PowerMac12,1)"] --> CPUS["cpus"]
+    CPUS --> CPU["PowerPC,G5@0"]
     ROOT --> NVRAM["nvram@0,fff04000"]
     ROOT --> U4["u4@0,f8000000"]
     U4 --> I2C["i2c@f8001000"]

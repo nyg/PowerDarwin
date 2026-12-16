@@ -284,9 +284,11 @@ static int readWave(const char *path, Source *source)
       perror(path);
       return 0;
    }
-   fseek(file, 0, SEEK_END);
-   length = ftell(file);
-   fseek(file, 0, SEEK_SET);
+   if (fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0 || fseek(file, 0, SEEK_SET)) {
+      perror(path);
+      fclose(file);
+      return 0;
+   }
    bytes = malloc(length);
    if (!bytes || fread(bytes, 1, length, file) != (size_t)length) {
       fprintf(stderr, "openplay: cannot read %s\n", path);

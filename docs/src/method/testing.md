@@ -43,7 +43,7 @@ exec qemu-system-ppc \
    ${display_args[@]+"${display_args[@]}"} \
    -nic user,model=sungem,hostfwd=tcp:127.0.0.1:"$ssh_port"-:22 \
    -monitor unix:"$monitor",server,nowait \
-   -serial file:"${image%.*}.serial.log"
+   -serial file:"$serial_log.serial.log"
 ```
 
 - `via=pmu` gives the machine a PMU, the power controller of many G4 Macs, and puts its keyboard on USB.

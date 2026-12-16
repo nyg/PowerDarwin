@@ -25,8 +25,14 @@ spawn ssh -p $port \
    -o HostKeyAlgorithms=+ssh-rsa \
    -o KexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1,diffie-hellman-group-exchange-sha1 \
    root@$host $command
+set answered 0
 expect {
    -re "assword:" {
+      if {$answered} {
+         puts stderr "ssh-root: $host:$port refused the password"
+         exit 1
+      }
+      set answered 1
       log_user 0
       send -- "$env(DARWIN9_ROOT_PASSWORD)\r"
       log_user 1

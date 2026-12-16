@@ -39,8 +39,8 @@ A guide for coding agents working in this repo. What the project is and its rule
 ## Page views
 
 - `docs/src/count.js` is an unmodified copy of one of GoatCounter's numbered `count.vN.js` files. The `Update GoatCounter script` workflow opens a pull request with the newest one every month; never edit the file.
-- `docs/theme/head.hbs` loads it on every page of the book, points it at the Worker's `/hit` endpoint, and swaps `sendBeacon` for `fetch`, because blockers drop third-party beacons. `count.js` does not count pages served from `localhost`.
-- The Worker in `worker/` accepts only `POST /hit` from `ALLOWED_ORIGIN`, and forwards the hit with the visitor's country, user agent and language, never the IP address. GoatCounter cannot group hits by visitor without it, so every page view counts as a visit. `GOATCOUNTER_TOKEN` is a Wrangler secret (`worker/.dev.vars` locally), never committed. Deploying the Worker is a manual `pnpm run deploy` in `worker/`: the Book workflow does not touch it.
+- `docs/theme/head.hbs` loads it on every page of the book, points it at the Worker's `/hit` endpoint, and swaps `sendBeacon` for `fetch` on the whole page, because blockers drop third-party beacons; nothing else on the book's pages calls `sendBeacon`. `count.js` does not count pages served from `localhost`.
+- The Worker in `worker/` accepts only `POST /hit` from `ALLOWED_ORIGIN`, with a path of at most 512 characters under `ALLOWED_PATH_PREFIX`, and forwards the hit with the visitor's country, user agent and language, never the IP address. GoatCounter cannot group hits by visitor without it, so every page view counts as a visit. A browser set to send no referrer sends `Origin: null`, so its page views are refused and not counted. Cloudflare keeps a log of each request with its URL, whose query holds the page's path, title and referrer (`observability` in `worker/wrangler.jsonc`). `GOATCOUNTER_TOKEN` is a Wrangler secret (`worker/.dev.vars` locally), never committed. Deploying the Worker is a manual `pnpm run deploy` in `worker/`: the Book workflow does not touch it.
 
 ## Commits and documents
 

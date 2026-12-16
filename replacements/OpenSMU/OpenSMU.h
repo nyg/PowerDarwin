@@ -91,7 +91,6 @@ private:
    IOReturn readI2C(OpenSMUSensor *sensor, UInt8 subAddress, UInt8 *buffer, UInt32 count);
    IOReturn setFanRPM(OpenSMUFan *fan, UInt32 rpm);
    IOReturn getFanRPM(OpenSMUFan *fan, UInt32 *rpm);
-   void enterFailsafe(const char *reason, const char *location);
    void publishState(void);
 };
 
