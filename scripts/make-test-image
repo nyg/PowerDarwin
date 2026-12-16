@@ -228,7 +228,7 @@ while IFS= read -r file; do
       case $arch in i386|x86_64) remove="$remove -remove $arch" ;; *) keep="$keep $arch" ;; esac
    done
    [ -n "$remove" ] || continue
-   if [ $(echo $keep | wc -w) -eq 1 ] && grep -qx "${file#$mount/}" $repo/env/intel/thin-files; then
+   if [ $(echo $keep | wc -w) -eq 1 ] && grep -qxF "${file#$mount/}" $repo/env/intel/thin-files; then
       remove="-thin $keep"
    fi
    sudo lipo "$file" $remove -output $slices/file && sudo sh -c 'cat "$1" > "$2"' sh $slices/file "$file" || { echo "make-test-image: cannot thin $file" >&2; exit 1; }

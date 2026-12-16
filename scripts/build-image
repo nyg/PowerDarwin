@@ -121,19 +121,32 @@ ensure_buildroot() {
 
 watch_rosetta() {
    set +e
-   local hung=$1 state=$2
+   local hung=$1 state=$2 top=$3
    while sleep 60; do
-      ps -axo pid=,ppid=,stat=,pcpu= | awk -v state="$state" '
-         BEGIN { while ((getline line < state) > 0) { split(line, f, " "); seen[f[1]] = f[2] } }
-         { stat[$1] = $3; parent[$1] = $2; cpu[$1] = $4 }
+      kill -0 "$top" 2> /dev/null || exit 0
+      ps -axo pid=,ppid=,stat=,pcpu=,flags=,time= | awk -v state="$state" -v top="$top" '
+         BEGIN { while ((getline line < state) > 0) { split(line, f, " "); seen[f[1]] = f[2]; was[f[1]] = f[3] } }
+         { stat[$1] = $3; parent[$1] = $2; cpu[$1] = $4; flags[$1] = $5; time[$1] = $6 }
+         function ours(x,  n) {
+            for (n = 0; x > 1 && n < 200; n++) { if (x == top) return 1; x = parent[x] }
+            return 0
+         }
+         function translated(x,  s) {
+            s = flags[x]
+            if (length(s) < 5) return 0
+            return int((index("0123456789abcdef", tolower(substr(s, length(s) - 4, 1))) - 1) / 2) % 2
+         }
          END {
             out = ""
             for (p in stat) {
                q = parent[p]
-               if (stat[p] !~ /^Z/ || stat[q] !~ /^R/ || cpu[q] < 80) continue
-               n = seen[q ":" p] + 1
-               out = out q ":" p " " n "\n"
-               if (n >= 3) print q
+               if (stat[p] !~ /^Z/ || !translated(q) || !ours(q)) continue
+               k = q ":" p
+               if (stat[q] ~ /^R/ && cpu[q] >= 80) n = seen[k] + 1
+               else if ((k in seen) && time[q] == was[k]) n = seen[k] + 1
+               else n = 0
+               out = out k " " n " " time[q] "\n"
+               if (n >= 3 && !(q in killed)) { killed[q] = 1; print q }
             }
             printf "%s", out > state
          }' | while read -r pid; do
@@ -155,7 +168,7 @@ run_build() {
       state=$(mktemp /tmp/build-image-rosetta.XXXXXX)
       watcher=
       if [[ $(uname -p) == i386 ]]; then
-         watch_rosetta "$hung" "$state" &
+         watch_rosetta "$hung" "$state" $$ &
          watcher=$!
       fi
       "$root/scripts/run-darwinbuild" "$folder" "$@" < /dev/null > "$out" 2>&1 || status=$?
