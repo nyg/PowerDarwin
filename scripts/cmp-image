@@ -61,7 +61,8 @@ runs() {
 count() { wc -l < "$1" | tr -d ' '; }
 same() { cmp -s "$1" "$2" && echo yes || echo no; }
 
-find "$mount" -type f ! -name '*.mkext' -print0 | perl -0 -ne 'chomp; open my $h, "<", $_ or next; read $h, my $d, 8; close $h; print "$_\n" if $d eq "!<arch>\n" || substr($d, 0, 4) =~ /^(\xca\xfe\xba\xbe|\xfe\xed\xfa[\xce\xcf])$/' | LC_ALL=C sort > "$work/files"
+# A Java class file starts with a fat file's four bytes; its next four are a version of 45 or more, a fat file's a count of slices.
+find "$mount" -type f ! -name '*.mkext' -print0 | perl -0 -ne 'chomp; open my $h, "<", $_ or next; read $h, my $d, 8; close $h; print "$_\n" if $d eq "!<arch>\n" || $d =~ /^\xfe\xed\xfa[\xce\xcf]/ || ($d =~ /^\xca\xfe\xba\xbe/ && unpack("N", substr($d, 4, 4)) < 45)' | LC_ALL=C sort > "$work/files"
 
 sed "s|^$mount||" "$work/files" > "$work/paths"
 for bom in "$leopard"/Library/Receipts/boms/*.bom; do

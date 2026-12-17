@@ -70,7 +70,11 @@ def powerpc(archs):
 
 def slices(row):
    ours = ', '.join(row['archs'].split())
-   if row['apple_archs'] == '-' or sorted(powerpc(row['apple_archs'])) == sorted(row['archs'].split()):
+   if row['apple_archs'] == '-':
+      return ours
+   if powerpc(row['archs']) != row['archs'].split():
+      return f"{ours}; Apple's: {', '.join(row['apple_archs'].split())}"
+   if sorted(powerpc(row['apple_archs'])) == sorted(row['archs'].split()):
       return ours
    return f"{ours}; Apple's: {', '.join(powerpc(row['apple_archs'])) or 'none'}"
 
@@ -122,7 +126,7 @@ def main():
       sys.exit(f'make-book-binaries: expected one docs/binaries-<release>.tsv, found {len(tables)}')
    release = tables[0].stem[len('binaries-'):]
    with tables[0].open(newline='') as table:
-      rows = sorted(csv.DictReader(table, delimiter='\t'), key=lambda row: row['path'])
+      rows = sorted(csv.DictReader(table, delimiter='\t', quoting=csv.QUOTE_NONE), key=lambda row: row['path'])
    both = [row for row in rows if row['apple_archs'] != '-']
    ours_only = [row for row in rows if row['apple_archs'] == '-']
    xcode = [row for row in both if from_xcode(row)]
@@ -144,7 +148,7 @@ def main():
    lines += ['', '## How to read the tables', '',
              "- **Whole file identical** counts the files that are the same byte for byte. Most of Apple's also hold Intel slices, which are not compared: every other measure is of the `ppc` slice, or of the `ppc64` slice where our file has no other.",
              "- **Project**: the project whose build installed our file.",
-             "- **Slices**: our file's architectures. Apple's PowerPC slices follow where they differ; its Intel slices are left out.",
+             "- **Slices**: our file's architectures. Apple's PowerPC slices follow where they differ, without its Intel slices. Where our file holds an Intel slice too, as Python's extension modules do ([Only PowerPC code](../method/making-the-image.md#only-powerpc-code)), all of Apple's slices follow.",
              "- **Imports** and **Exports**: `same` and the number of symbols when both files list the same ones, or else our number against Apple's.",
              "- **Code, bytes**: the size of the `__text` section, ours against Apple's where they differ.",
              "- **Code alike**: `identical` when the two sections hold the same bytes. Otherwise, the share of the runs of four instructions that both sections hold, wherever a run sits, with the fields that hold addresses left out, over the runs of the larger section. `100 %` means that the two sections hold the same runs, and differ only in those fields or in the order of their parts. `–` marks a file without code.", '']
