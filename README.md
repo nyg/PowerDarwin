@@ -146,7 +146,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 - [RESOURCES.md](RESOURCES.md): other people's work, tools, and where Apple's sources and binaries live.
 - [AGENTS.md](AGENTS.md): a guide for coding agents working in this repo.
 
-To build the book on a current computer, install [mdBook](https://github.com/rust-lang/mdBook) and [mdbook-mermaid](https://github.com/badboy/mdbook-mermaid), at the versions that [the Book workflow](.github/workflows/book.yml) names, then run `mdbook-mermaid install docs`, `scripts/make-book-indexes` and `mdbook serve docs`. Two of the scripts that run the image need a tool of the current computer: `scripts/ssh-root` is an `expect` script, and `expect` comes with macOS and as a package of that name on Linux; `scripts/qemu-type` converts its screenshots with `sips`, which only macOS has.
+To build the book on a current computer, install [mdBook](https://github.com/rust-lang/mdBook) and [mdbook-mermaid](https://github.com/badboy/mdbook-mermaid), at the versions that [the Book workflow](.github/workflows/book.yml) names, then run `mdbook-mermaid install docs`, `scripts/make-book-indexes`, `scripts/make-book-binaries` and `mdbook serve docs`. Two of the scripts that run the image need a tool of the current computer: `scripts/ssh-root` is an `expect` script, and `expect` comes with macOS and as a package of that name on Linux; `scripts/qemu-type` converts its screenshots with `sips`, which only macOS has.
 
 ## Licence
 

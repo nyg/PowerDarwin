@@ -27,7 +27,7 @@ roots=${3:+$3/Roots}
 [[ -z $roots || -d $roots ]] || { echo "no Roots folder at $roots" >&2; exit 1; }
 [[ $(id -u) -eq 0 ]] || { echo "run it as root: sudo $0" >&2; exit 1; }
 
-latest() { ls -d "$roots/$1/$1"-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1 || true; }
+latest() { "$(dirname "$0")/latest-root" "$roots" "$1" || true; }
 
 work=$(mktemp -d /tmp/cmp-image.XXXXXX)
 mount=$(mktemp -d /tmp/cmp-image-mount.XXXXXX)
