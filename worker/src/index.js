@@ -1,3 +1,7 @@
+const maxPathLength = 512
+
+const isCountedPath = (path, prefix) => Boolean(path) && path.length <= maxPathLength && path.startsWith(prefix)
+
 const toLocation = country => (['XX', 'T1'].includes(country) ? '' : country ?? '')
 
 const toHit = (params, { headers, cf }) => ({
@@ -39,7 +43,7 @@ export default {
       if (request.headers.get('Origin') !== env.ALLOWED_ORIGIN) {
          return new Response(null, { status: 403 })
       }
-      if (!url.searchParams.get('p')) {
+      if (!isCountedPath(url.searchParams.get('p'), env.ALLOWED_PATH_PREFIX)) {
          return new Response(null, { status: 400 })
       }
 

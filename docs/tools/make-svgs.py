@@ -14,11 +14,12 @@ KINDS = {
 def box(x, y, w, h, title, driver, kind):
     fill, opacity, dash = KINDS[kind]
     dash_attr = f' stroke-dasharray="{dash}"' if dash else ''
+    family = ' font-family="Menlo, Consolas, monospace"' if kind != 'none' else ''
     out = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="4" fill="{fill}" fill-opacity="{opacity}" stroke="{STROKE}" stroke-width="1.5"{dash_attr}/>']
     cx = x + w / 2
     if driver:
         out.append(f'<text x="{cx}" y="{y + h / 2 - 4}" text-anchor="middle" font-size="12.5">{escape(title)}</text>')
-        out.append(f'<text x="{cx}" y="{y + h / 2 + 13}" text-anchor="middle" font-size="11"{' font-family="Menlo, Consolas, monospace"' if kind != 'none' else ''}>{escape(driver)}</text>')
+        out.append(f'<text x="{cx}" y="{y + h / 2 + 13}" text-anchor="middle" font-size="11"{family}>{escape(driver)}</text>')
     else:
         out.append(f'<text x="{cx}" y="{y + h / 2 + 4}" text-anchor="middle" font-size="12.5">{escape(title)}</text>')
     return out
@@ -145,6 +146,8 @@ def disk():
     return svg(760, 405, 'Layout of the test image: block 0, the partition map, and the PowerDarwin HFS+ volume with its blessed folder, BootX, mach_kernel and the driver cache', p)
 
 
+if len(sys.argv) != 2:
+    sys.exit('usage: make-svgs.py <output folder>')
 out = sys.argv[1]
 open(f'{out}/powerpc-macs-mac99.svg', 'w').write(mac99())
 open(f'{out}/powerpc-macs-imac-g5.svg', 'w').write(imac())

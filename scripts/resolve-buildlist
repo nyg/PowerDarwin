@@ -73,4 +73,6 @@ def main(directory, build):
 
 
 if __name__ == '__main__':
+    if len(sys.argv) != 3:
+        sys.exit('usage: resolve-buildlist <folder of build lists> <build>')
     main(*sys.argv[1:3])

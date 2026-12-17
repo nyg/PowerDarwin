@@ -1,13 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 
-usage="usage: stage-sources <ssh host> <project>[=<version>]...
-       stage-sources --here=<build folder> <project>[=<version>]..."
+usage="usage: stage-sources <ssh host> [--folder=<build folder on host>] <project>[=<version>]...
+       stage-sources --here=<build folder> <project>[=<version>]...
+
+The build folder on the host is absolute, or relative to the home folder there,
+with or without ~/ or \$HOME/ in front. Without --folder it is 9L30."
 
 target=${1:?$usage}
 shift
-here=
+here= folder=9L30 given=
 [[ $target == --here=* ]] && here=${target#--here=}
+[[ ${1:-} == --folder=* ]] && { folder=${1#--folder=}; given=1; shift; }
+[[ $# -gt 0 && ( -z $here || -z $given ) ]] || { echo "$usage" >&2; exit 1; }
+folder=${folder#'~/'}
+folder=${folder#'$HOME/'}
+[[ -n $folder ]] || { echo "$usage" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/.." && pwd)
 stage=$(mktemp -d /tmp/stage-sources.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
@@ -37,12 +45,12 @@ for arg in "$@"; do
    echo "$project-$version"
    copy_list="$root/patches/$project-$version/replacements"
    if [[ -f $copy_list ]]; then
-      while read -r folder path || [[ -n $folder ]]; do
-         [[ -n $folder && -n $path ]] || { echo "$copy_list: a line needs a folder of replacements/ and a path: '$folder'" >&2; exit 1; }
+      while read -r replacement path || [[ -n $replacement ]]; do
+         [[ -n $replacement && -n $path ]] || { echo "$copy_list: a line needs a folder of replacements/ and a path: '$replacement'" >&2; exit 1; }
          [[ ! -e $stage/$project-$version/$path ]] || { echo "already in the source: $path" >&2; exit 1; }
          mkdir -p "$stage/$project-$version/$path"
-         cp -R "$root/replacements/$folder/." "$stage/$project-$version/$path/"
-         echo "   copied replacements/$folder to $path"
+         cp -R "$root/replacements/$replacement/." "$stage/$project-$version/$path/"
+         echo "   copied replacements/$replacement to $path"
       done < "$copy_list"
    fi
    for patch in "$root/patches/$project-$version"/*.patch; do
@@ -61,10 +69,12 @@ done
 
 if [[ -n $here ]]; then
    mkdir -p "$here/Sources"
-   for folder in "$stage"/*; do
-      rm -rf "$here/Sources/${folder##*/}"
-      mv "$folder" "$here/Sources/"
+   for staged in "$stage"/*; do
+      rm -rf "$here/Sources/${staged##*/}"
+      mv "$staged" "$here/Sources/"
    done
 else
-   COPYFILE_DISABLE=1 tar -cf - --no-mac-metadata -C "$stage" . | ssh "$target" "tar -xf - -C 9L30/Sources"
+   sources=$(printf %q "$folder/Sources")
+   staged=$(cd "$stage" && printf '%q ' *)
+   COPYFILE_DISABLE=1 tar -cf - --no-mac-metadata -C "$stage" . | ssh "$target" "mkdir -p $sources && cd $sources && rm -rf $staged && tar -xf -"
 fi

@@ -214,6 +214,11 @@ bool OpenSMU::start(IOService *provider)
 
 void OpenSMU::free(void)
 {
+   UInt32 i;
+
+   for (i = 0; i < kMaxZones; i++)
+      if (fSensors[i].nub)
+         fSensors[i].nub->release();
    if (fCommand)
       IOFreeAligned((void *)fCommand, PAGE_SIZE);
    if (fLock)

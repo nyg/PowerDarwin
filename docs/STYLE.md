@@ -26,6 +26,7 @@ The reader knows Unix: a shell, `make`, a C compiler, the split between a kernel
 - Numbers come from the project's own builds and tests, never measured again for the book. In prose, "30 seconds", "4 GB", "65 °C"; in tables, `s` and `rpm` are fine.
 - PowerPC assembly stays out.
 - No speculation about why Apple did something: say what the sources and binaries show.
+- Whoever wrote a cited message or post is named as it shows them, by name or by handle.
 
 ## Code, logs and names
 
@@ -43,7 +44,7 @@ The reader knows Unix: a shell, `make`, a C compiler, the split between a kernel
 ## Diagrams and images
 
 - Mermaid in fenced `mermaid` blocks, which both the book and GitHub draw. Short labels, the default theme, no colours of their own, so that light and dark themes both work.
-- SVG only where Mermaid cannot draw the picture, in `src/images/`, with a transparent background and mid-tone strokes.
+- SVG only where Mermaid cannot draw the picture, in `src/images/`, with a transparent background and mid-tone strokes. `python3 docs/tools/make-svgs.py docs/src/images` writes them into the folder it is given, all but `hardware-basics-byte-order.svg`, which has no generator and is edited by hand.
 - Photos of the iMac's screen only, cropped to the screen, with every metadata field removed (`exiftool -all= <file>`), named after their chapter (`clock-and-power-shutdown.jpg`).
 
 ## Glossary

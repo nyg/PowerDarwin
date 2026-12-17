@@ -82,7 +82,7 @@ Apple's install then keeps unstripped copies of the modules, and that step fails
 cp: directory /private/var/tmp/python/python-30.1.3.sym/lib-dynload does not exist
 ```
 
-Apple's `ditto`, given several files and a folder, creates the folder. It is closed, and the shell-script stand-in that darwinbuild puts in its place does not; [env/ditto](https://github.com/nyg/PowerDarwin/blob/master/env/ditto) is darwinbuild's script with that one change ([D99](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d99)), a change to the build environment only.
+Apple's `ditto`, given several files and a folder, creates the folder. It is closed, and the shell-script stand-in that darwinbuild puts in its place does not; [env/ditto](https://github.com/nyg/PowerDarwin/blob/master/env/ditto) is darwinbuild's script with that change, and with its sources quoted, so that a source whose name holds a space stays one source ([D99](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d99)), changes to the build environment only.
 
 ### `libSystemStubs.a` on the image (D110)
 

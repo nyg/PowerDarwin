@@ -1,5 +1,5 @@
 #!/bin/sh
-# darwinbuild's ditto.sh (macosforge/darwinbuild, Darwin9 branch at 4848b7f), copyright Apple Inc., under the BSD licence in manifest/plists/LICENSE. Changed on 2026-11-22: given more than one source, it creates the destination folder.
+# darwinbuild's ditto.sh (macosforge/darwinbuild, Darwin9 branch at 4848b7f), copyright Apple Inc., under the BSD licence in manifest/plists/LICENSE. Changed on 2026-11-22: given more than one source, it creates the destination folder. Changed on 2026-12-16: a source whose name holds a space is one source.
 
 INDEX=0
 COUNT=$#
@@ -17,7 +17,7 @@ DST=${@:$COUNT:1}
 if [ $(($COUNT - $INDEX)) -gt 1 ]; then
 	mkdir -p "$DST"
 fi
-for SRC in ${@:$INDEX:$(($COUNT - $INDEX))} ; do
+for SRC in "${@:$INDEX:$(($COUNT - $INDEX))}" ; do
 	if [ -d "$SRC" ]; then
 		if [ ! -d "$DST" ]; then
 			mkdir -p "$DST"

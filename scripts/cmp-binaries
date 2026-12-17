@@ -16,7 +16,7 @@ shift 2
 [[ -d $roots ]] || { echo "no Roots folder at $roots" >&2; exit 1; }
 [[ -d $leopard/System || -d $leopard/usr ]] || { echo "no Leopard system or Roots at ${leopard:-/}" >&2; exit 1; }
 
-latest() { ls -d "$roots/$1/$1"-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1 || true; }
+latest() { "$(dirname "$0")/latest-root" "$roots" "$1" || true; }
 
 work=$(mktemp -d /tmp/cmp-binaries.XXXXXX)
 trap 'rm -rf "$work"' EXIT
