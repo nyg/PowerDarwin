@@ -52,4 +52,5 @@
 
 - [Kinds of deviation, with worked examples](synthesis/kinds-of-deviation.md)
 - [Glossary](reference/glossary.md)
+- [Binaries compared with Leopard's](reference/binaries.md)
 - [Indexes](reference/indexes.md)

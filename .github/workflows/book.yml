@@ -6,6 +6,7 @@ on:
     paths:
       - DEVIATIONS.md
       - scripts/make-book-indexes
+      - scripts/make-book-binaries
       - docs/**
       - .github/workflows/book.yml
   workflow_dispatch:
@@ -42,6 +43,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: mdbook-mermaid install docs
       - run: scripts/make-book-indexes
+      - run: scripts/make-book-binaries
       - run: mdbook build docs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         if: ${{ !github.event.repository.private }}

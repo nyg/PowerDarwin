@@ -104,7 +104,7 @@ procmail's build runs its own configuration script, which looks for `sendmail` a
 
 ### Against Leopard's binaries
 
-The programs of these projects were compared with Leopard 10.5.8's, function by function, by the disassembly and the strings of each `ppc` slice ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)). Ours are PowerPC only, where Apple's also carry `i386` ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)).
+The programs of these projects were compared with Leopard 10.5.8's, function by function, by the disassembly and the strings of each `ppc` slice ([How testing is done](../method/testing.md#comparing-with-leopards-binaries), [Binaries compared with Leopard's](../reference/binaries.md)). Ours are PowerPC only, where Apple's also carry `i386` ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)).
 
 - The eight programs of NFS, `fetchmail`, `formail`, `lockfile`, the twelve commands of Postfix, `sendmail` and `postconf` among them, 18 of its 29 daemons, `master` and `pickup` among them, `automountd`, `autofsd`, `pmap_dump`, `pmap_set`, `libcups.2.dylib`, `libcupsimage.2.dylib` and all of CUPS's other programs but `cupsd` and the `ipp` backend have the same instructions and strings as Leopard's.
 - `procmail`, `ftpd` and `portmap` have the same instructions and strings as Leopard's but in one call each, to `strtod$UNIX2003` in `procmail` and to `daemon$1050` in the other two, where Leopard's own, of 10.5.0, call `strtod` and `daemon`, as for `awk` and `cron` ([Everyday commands](commands.md#against-leopards-binaries)).

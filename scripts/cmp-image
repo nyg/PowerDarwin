@@ -1,0 +1,118 @@
+#!/bin/bash
+set -euo pipefail
+
+usage="usage: cmp-image <image.dmg> <Leopard root> [<build folder>]
+
+Run on the build machine, as root. Mounts the image read-only and compares
+every Mach-O file and static archive on it with Leopard's file at the same
+path under <Leopard root> (/ for the running system). Prints a table, one line
+per file with tabs between its fields, under a header line: the path, the
+projects whose latest Root in <build folder>/Roots holds the path, the
+architectures of both files, whether the two files are the same, and for the
+ppc slice (ppc64 where our file has no other) the numbers of imports and of
+exports of both and whether the lists are the same, the bytes of code of
+both, the __text section of __TEXT, and whether they are the same, the
+numbers of runs of four instructions in both and in common, wherever a run
+sits, with the fields that hold addresses set to zero, and the packages whose
+receipts under <Leopard root> list the path. A file that Leopard lacks has -
+in Apple's fields, and every file has - as its project without a build folder.
+docs/binaries-<release>.tsv is this table for the image of a release."
+
+[[ $# -eq 2 || $# -eq 3 ]] || { echo "$usage" >&2; exit 1; }
+image=$1
+leopard=${2%/}
+roots=${3:+$3/Roots}
+[[ -f $image ]] || { echo "no image at $image" >&2; exit 1; }
+[[ -d $leopard/System || -d $leopard/usr ]] || { echo "no Leopard system at ${leopard:-/}" >&2; exit 1; }
+[[ -z $roots || -d $roots ]] || { echo "no Roots folder at $roots" >&2; exit 1; }
+[[ $(id -u) -eq 0 ]] || { echo "run it as root: sudo $0" >&2; exit 1; }
+
+latest() { ls -d "$roots/$1/$1"-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1 || true; }
+
+work=$(mktemp -d /tmp/cmp-image.XXXXXX)
+mount=$(mktemp -d /tmp/cmp-image-mount.XXXXXX)
+cleanup() {
+   hdiutil detach "$mount" > /dev/null 2>&1 || true
+   rmdir "$mount" 2> /dev/null || true
+   rm -rf "$work"
+}
+trap cleanup EXIT
+
+hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image" > /dev/null
+
+archs() { lipo -info "$1" 2> /dev/null | tail -1 | sed -e 's/.*: //' -e 's/ *$//' || true; }
+symbols() { nm -arch "$slice" "$1" "$2" 2> /dev/null | awk -v header="$2(" 'NF && index($0, header) != 1' || true; }
+imports() { symbols -u "$1" | LC_ALL=C sort > "$2"; }
+exports() { symbols -g "$1" | awk '$1 != "U" { print $3 }' | LC_ALL=C sort > "$2"; }
+words() {
+   local arch=$slice
+   if [[ $2 != *' '* && ( $2 == "$slice" || ( $slice == ppc && $2 == ppc[0-9]* && $2 != ppc64 ) ) ]]; then arch=; fi
+   { otool ${arch:+-arch "$arch"} -s __TEXT __text "$1" 2> /dev/null || true; } | awk '/^[0-9a-f]+[ \t]/ { for (i = 2; i <= NF; i++) print $i }' > "$3"
+}
+runs() {
+   perl -ne '
+      chomp; $w = hex; $op = $w >> 26; $base = ($w >> 16) & 31;
+      if ($op == 18) { $w &= 0xfc000003 }
+      elsif ($op == 15 || ($op == 14 && $base > 1) || ($op >= 32 && $op <= 55 && $base != 1)) { $w &= 0xffff0000 }
+      elsif (($op == 58 || $op == 62) && $base != 1) { $w &= 0xffff0003 }
+      push @run, sprintf("%08x", $w); shift @run if @run > 4; print "@run\n" if @run == 4;
+   ' "$1" | LC_ALL=C sort > "$2"
+}
+count() { wc -l < "$1" | tr -d ' '; }
+same() { cmp -s "$1" "$2" && echo yes || echo no; }
+
+find "$mount" -type f ! -name '*.mkext' -print0 | perl -0 -ne 'chomp; open my $h, "<", $_ or next; read $h, my $d, 8; close $h; print "$_\n" if $d eq "!<arch>\n" || substr($d, 0, 4) =~ /^(\xca\xfe\xba\xbe|\xfe\xed\xfa[\xce\xcf])$/' | LC_ALL=C sort > "$work/files"
+
+sed "s|^$mount||" "$work/files" > "$work/paths"
+for bom in "$leopard"/Library/Receipts/boms/*.bom; do
+   [[ -f $bom ]] || continue
+   { lsbom -s -f "$bom" 2> /dev/null || true; } | awk -v package="$(basename "$bom" .bom)" 'NR == FNR { wanted[$0] = 1; next } { sub(/^\./, "") } $0 in wanted { print $0 "\t" package }' "$work/paths" -
+done | LC_ALL=C sort -u > "$work/packages"
+: > "$work/projects"
+if [[ -n $roots ]]; then
+   for folder in "$roots"/*/; do
+      project=$(basename "$folder")
+      root=$(latest "$project")
+      [[ -n $root ]] || continue
+      find "$root" -type f | awk -v skip="${#root}" -v project="$project" 'NR == FNR { wanted[$0] = 1; next } { path = substr($0, skip + 1) } path in wanted { print path "\t" project }' "$work/paths" -
+   done | LC_ALL=C sort -u > "$work/projects"
+fi
+listed() { awk -F '\t' -v path="$1" '$1 == path { list = list (list ? "," : "") $2 } END { print list ? list : "-" }' "$2"; }
+
+printf 'path\tproject\tarchs\tapple_archs\tsame_file\timports\tapple_imports\tsame_imports\texports\tapple_exports\tsame_exports\tcode\tapple_code\tsame_code\truns\tapple_runs\tcommon_runs\tapple_packages\n'
+while IFS= read -r file; do
+   path=${file#"$mount"}
+   apple=$leopard$path
+   project=$(listed "$path" "$work/projects")
+   ours_archs=$(archs "$file")
+   slice=ppc
+   [[ $ours_archs == ppc64 ]] && slice=ppc64
+   imports "$file" "$work/ours.imports"
+   exports "$file" "$work/ours.exports"
+   words "$file" "$ours_archs" "$work/ours.words"
+   ours_words=$(count "$work/ours.words")
+   ours_runs=$((ours_words > 3 ? ours_words - 3 : 0))
+   apple_archs=
+   [[ -f $apple ]] && apple_archs=$(archs "$apple")
+   if [[ -z $apple_archs ]]; then
+      printf '%s\t%s\t%s\t-\t-\t%s\t-\t-\t%s\t-\t-\t%s\t-\t-\t%s\t-\t-\t-\n' "$path" "$project" "$ours_archs" "$(count "$work/ours.imports")" "$(count "$work/ours.exports")" $((ours_words * 4)) "$ours_runs"
+      continue
+   fi
+   imports "$apple" "$work/apple.imports"
+   exports "$apple" "$work/apple.exports"
+   words "$apple" "$apple_archs" "$work/apple.words"
+   apple_words=$(count "$work/apple.words")
+   apple_runs=$((apple_words > 3 ? apple_words - 3 : 0))
+   same_code=$(same "$work/ours.words" "$work/apple.words")
+   if [[ $same_code == yes ]]; then
+      common=$ours_runs
+   else
+      runs "$work/ours.words" "$work/ours.runs"
+      runs "$work/apple.words" "$work/apple.runs"
+      common=$(LC_ALL=C comm -12 "$work/ours.runs" "$work/apple.runs" | wc -l | tr -d ' ')
+   fi
+   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$path" "$project" "$ours_archs" "$apple_archs" "$(same "$file" "$apple")" \
+      "$(count "$work/ours.imports")" "$(count "$work/apple.imports")" "$(same "$work/ours.imports" "$work/apple.imports")" \
+      "$(count "$work/ours.exports")" "$(count "$work/apple.exports")" "$(same "$work/ours.exports" "$work/apple.exports")" \
+      $((ours_words * 4)) $((apple_words * 4)) "$same_code" "$ours_runs" "$apple_runs" "$common" "$(listed "$path" "$work/packages")"
+done < "$work/files"
