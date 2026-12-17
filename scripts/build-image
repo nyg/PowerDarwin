@@ -218,7 +218,7 @@ is_x11() {
 
 run_firmware() {
    local gcc out=$folder/Roots/$1/$1-$2.root~1
-   gcc=$(ls -d "$folder"/Roots/gcc/gcc-*.root~* | sort -t~ -k2 -n | tail -1)
+   gcc=$("$root/scripts/latest-root" "$folder/Roots" gcc) || { echo "   no Root of gcc in $folder/Roots" | tee -a "$log"; return 1; }
    "$root/scripts/assemble-openfwwf" "$gcc" "$root/sources" "$out/usr/share/firmware/$1" 2>&1 | sed 's/^/   /' | tee -a "$log" || return 1
    chown -R root:wheel "$out"
 }

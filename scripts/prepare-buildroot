@@ -4,7 +4,10 @@ set -euo pipefail
 all_steps="plist D163 D4 D5 D6 D7 D8 D9 D10 D13 D14 D15 D18 D19 D24 D30 D36 D37 D40 D49 D59 D60 D64 D67 D70 D73 D82 D89 D94 D97 D98 D99 D126 D153"
 usage="usage: prepare-buildroot <ssh host> [--check] [--folder=<build folder on host>] [step...]
        prepare-buildroot --here=<build folder> [--check] [step...]
-       (steps: all, $all_steps)"
+       (steps: all, $all_steps)
+
+The build folder on the host is absolute, or relative to the home folder there,
+with or without ~/ or \$HOME/ in front. Without --folder it is 9L30."
 
 parse() {
    check= folder= steps=()
@@ -61,7 +64,9 @@ on_mac() {
    local host=${1:?$usage}
    shift
    parse "$@"
-   [[ -n $folder ]] || folder='$HOME/9L30'
+   [[ -n $folder ]] || folder=9L30
+   folder=${folder#'~/'}
+   [[ $folder == /* || $folder == '$HOME/'* ]] || folder="\$HOME/$folder"
    make_stage
 
    local remote
@@ -213,8 +218,8 @@ step_D7() {
    if [[ $state == same && -x $wrapper.real ]]; then say D7 "in place: usr/bin/dsymutil, usr/bin/dsymutil.real"; return; fi
    [[ -e $wrapper ]] || { say D7 "waiting: darwinbuild has not copied dsymutil into the build environment yet"; return; }
    if [[ $state == same ]]; then
-      if [[ -n $check ]]; then say D7 "missing: usr/bin/dsymutil.real, while usr/bin/dsymutil is the wrapper"; return; fi
-      echo "prepare-buildroot: D7: usr/bin/dsymutil is the wrapper and usr/bin/dsymutil.real is gone; copy the build machine's /usr/bin/dsymutil to BuildRoot/usr/bin/dsymutil.real" >&2
+      if [[ -n $check ]]; then say D7 "missing or not executable: usr/bin/dsymutil.real, while usr/bin/dsymutil is the wrapper"; return; fi
+      echo "prepare-buildroot: D7: usr/bin/dsymutil is the wrapper and usr/bin/dsymutil.real is gone or not executable; copy the build machine's /usr/bin/dsymutil to BuildRoot/usr/bin/dsymutil.real" >&2
       exit 1
    fi
    if [[ -n $check ]]; then say D7 "differs: usr/bin/dsymutil"; return; fi
@@ -459,7 +464,7 @@ step_D163() {
    done
    local project root
    for project in gcc gcc_42; do
-      root=$(ls -d "$folder/Roots/$project/$project"-*~* 2> /dev/null | sort -t~ -k2 -n | tail -1 || true)
+      root=$(latest Roots "$project")
       [[ -n $root ]] || continue
       for f in "$root"/usr/bin/gcc-4.? "$root"/usr/bin/g++-4.?; do
          [[ -f $f && ! -L $f ]] || continue

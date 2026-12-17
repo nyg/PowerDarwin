@@ -29,7 +29,7 @@ set answered 0
 expect {
    -re "assword:" {
       if {$answered} {
-         puts stderr "ssh-root: $host:$port refused the password"
+         puts stderr "ssh-root: $host:$port asked for a password a second time: sshd refused the test password, or the command asks for one"
          exit 1
       }
       set answered 1

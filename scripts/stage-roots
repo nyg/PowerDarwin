@@ -2,10 +2,15 @@
 set -euo pipefail
 
 usage="usage: stage-roots <ssh host> [build folder on host]
-       stage-roots --here=<build folder>"
+       stage-roots --here=<build folder>
+
+The build folder on the host is absolute, or relative to the home folder there,
+with or without ~/ or \$HOME/ in front. Without one it is 9L30."
 
 target=${1:?$usage}
 folder=${2:-9L30}
+folder=${folder#'~/'}
+folder=${folder#'$HOME/'}
 root=$(cd "$(dirname "$0")/.." && pwd)
 used="$root/manifest/9L30-roots-used.tsv"
 
