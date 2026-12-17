@@ -96,7 +96,7 @@ So the driver cache that boots the internal disk also holds the drivers for the 
 
 ## How it is built
 
-darwinbuild builds each project on the build machine, inside a BuildRoot filled with the Roots of its dependencies ([darwinbuild](../method/darwinbuild.md)). The comparisons below are with Leopard's own binaries ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)).
+darwinbuild builds each project on the build machine, inside a BuildRoot filled with the Roots of its dependencies ([darwinbuild](../method/darwinbuild.md)). The comparisons below are with Leopard's own binaries ([How testing is done](../method/testing.md#comparing-with-leopards-binaries), [Binaries compared with Leopard's](../reference/binaries.md)).
 
 xnu 1228.15.4 is built for `ppc` alone ([D115](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d115)). Built as Apple's build list asks, as a [fat binary](../method/darwinbuild.md), one file with one copy, or slice, per architecture, here `i386` and `ppc`, it took 22.5 minutes and made a `mach_kernel` of 10,354,156 bytes, against 10,367,028 for Apple's. Leopard's announces itself as `Darwin Kernel Version 9.8.0: Wed Jul 15 16:57:01 PDT 2009; root:xnu-1228.15.4~1/RELEASE_PPC` ([the boot chain](../background/boot-chain.md#mach-then-iokit)); ours gives the date of its own build, in UTC, and its line ends `UTC 2026; root:xnu-1228.15.4.obj/RELEASE_PPC` ([darwinbuild and the build machine](../method/darwinbuild.md#what-a-build-records)).
 

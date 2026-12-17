@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+import csv
+import sys
+from pathlib import Path
+
+USAGE = '''usage: make-book-binaries [<repo>]
+
+Writes <repo>/docs/src/reference/binaries.md, the book's page of binaries
+compared with Leopard's, from <repo>/docs/binaries-<release>.tsv (default
+repo: the current folder).
+
+docs/binaries-<release>.tsv is what scripts/cmp-image prints for the image of
+that release on the build machine; a new release replaces the file.'''
+
+REPO_URL = 'https://github.com/nyg/PowerDarwin'
+GROUPS = [
+   ('The kernel and its extensions', ('/mach_kernel', '/System/Library/Extensions/')),
+   ('Frameworks', ('/System/Library/Frameworks/', '/System/Library/PrivateFrameworks/')),
+   ('Libraries', ('/usr/lib/',)),
+   ('Commands and daemons', ('/bin/', '/sbin/', '/usr/bin/', '/usr/sbin/', '/usr/libexec/')),
+   ('Perl, Python and Ruby modules', ('/System/Library/Perl/', '/System/Library/Frameworks/Python.framework/Versions/2.5/lib/', '/System/Library/Frameworks/Ruby.framework/Versions/1.8/usr/lib/')),
+   ('X11', ('/usr/X11/',)),
+]
+OTHER = 'Other places'
+XCODE = 'Files that Xcode 3.1.4 installs'
+XCODE_PACKAGES = {'com.apple.pkg.' + name + 'Leo' for name in (
+   'BluetoothSDK', 'CHUD', 'CoreAudioSDK', 'DevSDK', 'DevToolsDocumentation', 'DeveloperToolsCLI', 'DeveloperToolsSystemSupport',
+   'DistributedBuildsSupport', 'FireWireSDK', 'JavaSDK', 'OpenGLSDK', 'QuickTimeSDK', 'VersionedDeveloperToolsSystemSupport',
+   'WebKitSDK', 'X11Documentation', 'X11SDK', 'Xcode3.xExtras', 'gcc4.0', 'gcc4.2')}
+TABLE = ['| Binary | Project | Slices | Imports | Exports | Code, bytes | Code alike |', '|---|---|---|---|---|---|---|']
+
+
+def number(value):
+   return f'{int(value):,}'
+
+
+def has_code(row):
+   return bool(int(row['code']) or int(row['apple_code']))
+
+
+def share(row):
+   return int(row['common_runs']) / max(int(row['runs']), int(row['apple_runs']), 1)
+
+
+def alike(row):
+   if not has_code(row):
+      return '–'
+   if row['same_code'] == 'yes':
+      return 'identical'
+   if share(row) == 1:
+      return '100 %'
+   return f'{int(share(row) * 1000) / 10:.1f} %'
+
+
+def pair(ours, apple, same):
+   if same == 'yes':
+      return f'same, {number(ours)}'
+   return f'{number(ours)} against {number(apple)}'
+
+
+def code(row):
+   if row['code'] == row['apple_code']:
+      return number(row['code'])
+   return f"{number(row['code'])} against {number(row['apple_code'])}"
+
+
+def powerpc(archs):
+   return [arch for arch in archs.split() if arch.startswith('ppc')]
+
+
+def slices(row):
+   ours = ', '.join(row['archs'].split())
+   if row['apple_archs'] == '-':
+      return ours
+   if powerpc(row['archs']) != row['archs'].split():
+      return f"{ours}; Apple's: {', '.join(row['apple_archs'].split())}"
+   if sorted(powerpc(row['apple_archs'])) == sorted(row['archs'].split()):
+      return ours
+   return f"{ours}; Apple's: {', '.join(powerpc(row['apple_archs'])) or 'none'}"
+
+
+def project(row):
+   return ', '.join(f'`{name}`' for name in row['project'].split(',')) if row['project'] != '-' else '–'
+
+
+def from_xcode(row):
+   packages = row['apple_packages']
+   return packages != '-' and set(packages.split(',')) <= XCODE_PACKAGES
+
+
+def group_of(row):
+   if from_xcode(row):
+      return XCODE
+   matches = [(len(place), title) for title, places in GROUPS for place in places if row['path'].startswith(place)]
+   return max(matches)[1] if matches else OTHER
+
+
+def totals(rows):
+   differing = [row for row in rows if has_code(row) and row['same_code'] != 'yes']
+   return [
+      len(rows),
+      sum(row['same_file'] == 'yes' for row in rows),
+      sum(row['same_imports'] == 'yes' and row['same_exports'] == 'yes' for row in rows),
+      sum(row['same_imports'] != 'yes' and row['same_exports'] == 'yes' for row in rows),
+      sum(row['same_exports'] != 'yes' for row in rows),
+      sum(has_code(row) for row in rows) - len(differing),
+      sum(share(row) == 1 for row in differing),
+      sum(0.99 <= share(row) < 1 for row in differing),
+      sum(0.9 <= share(row) < 0.99 for row in differing),
+      sum(share(row) < 0.9 for row in differing),
+      sum(not has_code(row) for row in rows),
+   ]
+
+
+def line(row):
+   return (f"| `{row['path']}` | {project(row)} | {slices(row)} | {pair(row['imports'], row['apple_imports'], row['same_imports'])} | "
+           f"{pair(row['exports'], row['apple_exports'], row['same_exports'])} | {code(row)} | {alike(row)} |")
+
+
+def main():
+   if len(sys.argv) > 2 or sys.argv[1:2] in (['-h'], ['--help']):
+      sys.exit(USAGE)
+   repo = Path(sys.argv[1] if len(sys.argv) == 2 else '.').resolve()
+   tables = sorted((repo / 'docs').glob('binaries-*.tsv'))
+   if len(tables) != 1:
+      sys.exit(f'make-book-binaries: expected one docs/binaries-<release>.tsv, found {len(tables)}')
+   release = tables[0].stem[len('binaries-'):]
+   with tables[0].open(newline='') as table:
+      rows = sorted(csv.DictReader(table, delimiter='\t', quoting=csv.QUOTE_NONE), key=lambda row: row['path'])
+   both = [row for row in rows if row['apple_archs'] != '-']
+   ours_only = [row for row in rows if row['apple_archs'] == '-']
+   xcode = [row for row in both if from_xcode(row)]
+   leopard = [row for row in both if not from_xcode(row)]
+   labels = ['files at the same path', 'whole file identical', 'same imports and same exports', 'same exports, other imports', 'other exports', 'code identical',
+             'code 100 % alike', 'code 99 % alike or more', 'code 90 % to 99 % alike', 'code under 90 % alike', 'no code in either file']
+
+   lines = ["# Binaries compared with Leopard's", '',
+            f'This page is made by [scripts/make-book-binaries]({REPO_URL}/blob/master/scripts/make-book-binaries) '
+            f'from [docs/{tables[0].name}]({REPO_URL}/blob/master/docs/{tables[0].name}), each time the book is built. '
+            f'The table is what [scripts/cmp-image]({REPO_URL}/blob/master/scripts/cmp-image) printed on the build machine for the image of release `{release}`: '
+            "every Mach-O file and static archive on the image, against the file at the same path on the build machine's Leopard 10.5.8. "
+            "[How testing is done](../method/testing.md#every-binary-of-a-release) explains each measure.", '',
+            '## Totals', '',
+            f'The image holds {number(len(rows))} Mach-O files and static archives. The build machine has a file at the same path for {number(len(both))} of them: '
+            f"{number(len(leopard))} are Leopard's own, and {number(len(xcode))} come from Xcode 3.1.4, which Leopard does not include.", '',
+            "| | Leopard's | Xcode 3.1.4's |", '|---|---|---|']
+   lines += [f'| {label} | {number(ours)} | {number(theirs)} |' for label, ours, theirs in zip(labels, totals(leopard), totals(xcode))]
+   lines += ['', '## How to read the tables', '',
+             "- **Whole file identical** counts the files that are the same byte for byte. Most of Apple's also hold Intel slices, which are not compared: every other measure is of the `ppc` slice, or of the `ppc64` slice where our file has no other.",
+             "- **Project**: the project whose build installed our file.",
+             "- **Slices**: our file's architectures. Apple's PowerPC slices follow where they differ, without its Intel slices. Where our file holds an Intel slice too, as Python's extension modules do ([Only PowerPC code](../method/making-the-image.md#only-powerpc-code)), all of Apple's slices follow.",
+             "- **Imports** and **Exports**: `same` and the number of symbols when both files list the same ones, or else our number against Apple's.",
+             "- **Code, bytes**: the size of the `__text` section, ours against Apple's where they differ.",
+             "- **Code alike**: `identical` when the two sections hold the same bytes. Otherwise, the share of the runs of four instructions that both sections hold, wherever a run sits, with the fields that hold addresses left out, over the runs of the larger section. `100 %` means that the two sections hold the same runs, and differ only in those fields or in the order of their parts. `–` marks a file without code.", '']
+
+   by_group = {}
+   for row in both:
+      by_group.setdefault(group_of(row), []).append(row)
+   for title in [title for title, _ in GROUPS] + [OTHER]:
+      if title in by_group:
+         lines += [f'## {title}', '', *TABLE, *map(line, by_group[title]), '']
+   if xcode:
+      lines += [f'## {XCODE}', '',
+                "Leopard installs no file at these paths: the build machine has them from Xcode 3.1.4. Its compilers, assembler and linker are later versions than those of Leopard's build list, which the image holds: `gcc` 5493 against 5465, `gcc_42` 5577 against 5531, `cctools` 698.1 against 667.3 and `ld64` 85.2.1 against 77.1.", '',
+                *TABLE, *map(line, xcode), '']
+
+   lines += ['## Binaries the build machine does not have', '',
+             "Neither Leopard nor Xcode 3.1.4 has a file at these paths: the project's own drivers and programs, such as OpenSMU, the libraries and tools that the builds install under `/usr/local`, debug and profile builds, and a few programs that Leopard does not install.", '',
+             '| Binary | Project | Slices | Imports | Exports | Code, bytes |', '|---|---|---|---|---|---|']
+   for row in ours_only:
+      lines.append(f"| `{row['path']}` | {project(row)} | {slices(row)} | {number(row['imports'])} | {number(row['exports'])} | {number(row['code'])} |")
+
+   (repo / 'docs' / 'src' / 'reference' / 'binaries.md').write_text('\n'.join(lines) + '\n')
+
+
+main()

@@ -37,7 +37,7 @@ Apple's last bootable Darwin was [8.0.1](https://opensource.apple.com/static/iso
 - **Method**: where the sources come from, how darwinbuild builds them, the project's rules, how the disk image is made, and how it is tested.
 - **The system**: one chapter per part of the system, each with what works, how it works and is built, what differs from Apple's and why, how it is proved, and what is missing. The project's own drivers for the power controllers and Wi-Fi, OpenSMU, OpenPMU and OpenBCM43, have chapters of their own.
 - **Limits**: what stays closed and why, what does not work yet, and two studies, of Wi-Fi's chips and of Bluetooth.
-- **Reference**: the kinds of change the project had to make, the glossary, and indexes of deviations and projects.
+- **Reference**: the kinds of change the project had to make, the glossary, every binary compared with Leopard's, and indexes of deviations and projects.
 
 ## Three ways to read it
 

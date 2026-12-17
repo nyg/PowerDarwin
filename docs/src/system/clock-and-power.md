@@ -321,7 +321,7 @@ An image with the link to the build machine's zone, booted in QEMU, gave local t
 
 On a test image that `check-image` found built but for `make-test-image`'s own files, configd loaded the bundle, which published `State:/IOKit/PowerManagement/CurrentSettings` and `Assertions`. `pmset -g` printed the settings, `pmset -a displaysleep 7` changed one and wrote it into `com.apple.PowerManagement.plist`, after which `pmset -g` printed the new value. `pmset schedule wake` added a wake that `pmset -g sched` listed, and `pmset schedule cancel wake` removed it.
 
-Against Leopard 10.5.8's binaries ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)), `ioupsd` has the same instructions and strings. Leopard's `pmset` accepts four settings of hibernation, `hibernatemode`, `hibernatefile`, `hibernatefreeratio` and `hibernatefreetime`, which its manual page describes and the published `pmset.c` lacks, so ours lacks them. Leopard's bundle holds strings for a battery's health, such as `Fair`, `Poor` and `DesignCycleCount`, which the published source lacks too, and D156's notice.
+Against Leopard 10.5.8's binaries ([How testing is done](../method/testing.md#comparing-with-leopards-binaries), [Binaries compared with Leopard's](../reference/binaries.md)), `ioupsd` has the same instructions and strings. Leopard's `pmset` accepts four settings of hibernation, `hibernatemode`, `hibernatefile`, `hibernatefreeratio` and `hibernatefreetime`, which its manual page describes and the published `pmset.c` lacks, so ours lacks them. Leopard's bundle holds strings for a battery's health, such as `Fair`, `Poor` and `DesignCycleCount`, which the published source lacks too, and D156's notice.
 
 ## What is missing
 

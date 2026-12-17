@@ -96,7 +96,7 @@ Three of them need another project's Root installed before them, for its headers
 
 ### Compared with Leopard's
 
-AppleK2SATARoot, AppleK2SATA, AppleFlashNVRAM, AppleI2C and IOGraphics import and export the same symbols as Apple's, except IOGraphics' IONDRVSupport, which imports one symbol fewer and lacks the 37 exports of two classes for old ATI cards that are not in the published source. AppleMacRISC4PE and IOATABlockStorage differ more, as their stories below tell ([How testing is done](../method/testing.md#comparing-with-leopards-binaries)).
+AppleK2SATARoot, AppleK2SATA, AppleFlashNVRAM, AppleI2C and IOGraphics import and export the same symbols as Apple's, except IOGraphics' IONDRVSupport, which imports one symbol fewer and lacks the 37 exports of two classes for old ATI cards that are not in the published source. AppleMacRISC4PE and IOATABlockStorage differ more, as their stories below tell ([How testing is done](../method/testing.md#comparing-with-leopards-binaries), [Binaries compared with Leopard's](../reference/binaries.md)).
 
 ## What differs from Apple's
 

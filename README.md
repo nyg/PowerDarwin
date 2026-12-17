@@ -137,7 +137,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 - `env/`: build-environment workarounds, each with the error it fixes.
 - `replacements/`: open code that stands in for a closed part of Leopard.
 - `LICENSES/`: the texts of the licences that the patches and the copied files are under.
-- `scripts/`: the four that build, install and set up PowerDarwin (`download-kit`, `build-image`, `install-image`, `configure-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `check-sha256`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `latest-root`, `run-darwinbuild`, `assemble-openfwwf`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`, `check-x11`, `check-xdarwin`), and the book's indexes (`make-book-indexes`). The book's Method chapters explain each one.
+- `scripts/`: the four that build, install and set up PowerDarwin (`download-kit`, `build-image`, `install-image`, `configure-image`); fetching, staging and building (`fetch-sources`, `fetch-roots`, `wayback-fetch`, `check-sha256`, `resolve-buildlist`, `stage-sources`, `stage-roots`, `prepare-buildroot`, `latest-root`, `run-darwinbuild`, `assemble-openfwwf`), making, checking and publishing the image (`make-test-image`, `collect-notices`, `check-image`, `cmp-binaries`, `cmp-image`, `cmp-disassembly`, `check-family-imports`, `make-release`, `publish-release`), running it (`boot-qemu`, `qemu-type`, `ssh-root`, `check-x11`, `check-xdarwin`), and the book's generated pages (`make-book-indexes`, `make-book-binaries`). The book's Method chapters explain each one.
 - `hardware/`: one page per machine, with the drivers it needs.
 - `reference/`: listings and logs from Leopard, against which the image is compared, and a description of Andrew-R's darwinbuild patch.
 - `docs/`: the book, an mdBook.
@@ -146,7 +146,7 @@ Plug the key into one of the Mac's own USB ports, with no other USB disk or driv
 - [RESOURCES.md](RESOURCES.md): other people's work, tools, and where Apple's sources and binaries live.
 - [AGENTS.md](AGENTS.md): a guide for coding agents working in this repo.
 
-To build the book on a current computer, install [mdBook](https://github.com/rust-lang/mdBook) and [mdbook-mermaid](https://github.com/badboy/mdbook-mermaid), at the versions that [the Book workflow](.github/workflows/book.yml) names, then run `mdbook-mermaid install docs`, `scripts/make-book-indexes` and `mdbook serve docs`. Two of the scripts that run the image need a tool of the current computer: `scripts/ssh-root` is an `expect` script, and `expect` comes with macOS and as a package of that name on Linux; `scripts/qemu-type` converts its screenshots with `sips`, which only macOS has.
+To build the book on a current computer, install [mdBook](https://github.com/rust-lang/mdBook) and [mdbook-mermaid](https://github.com/badboy/mdbook-mermaid), at the versions that [the Book workflow](.github/workflows/book.yml) names, then run `mdbook-mermaid install docs`, `scripts/make-book-indexes`, `scripts/make-book-binaries` and `mdbook serve docs`. Two of the scripts that run the image need a tool of the current computer: `scripts/ssh-root` is an `expect` script, and `expect` comes with macOS and as a package of that name on Linux; `scripts/qemu-type` converts its screenshots with `sips`, which only macOS has.
 
 ## Licence
 
