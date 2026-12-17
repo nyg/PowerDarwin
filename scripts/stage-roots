@@ -2,10 +2,16 @@
 set -euo pipefail
 
 usage="usage: stage-roots <ssh host> [build folder on host]
-       stage-roots --here=<build folder>"
+       stage-roots --here=<build folder>
+
+The build folder on the host is absolute, or relative to the home folder there,
+with or without ~/ or \$HOME/ in front. Without one it is 9L30."
 
 target=${1:?$usage}
 folder=${2:-9L30}
+folder=${folder#'~/'}
+folder=${folder#'$HOME/'}
+[[ -n $folder ]] || { echo "$usage" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/.." && pwd)
 used="$root/manifest/9L30-roots-used.tsv"
 
@@ -43,5 +49,6 @@ while read -r file; do
 done <<< "$files"
 
 find -L "$stage" -type l -exec sh -c 'echo "missing: $(readlink "$1")" >&2' _ {} \;
-COPYFILE_DISABLE=1 tar -chf - -C "$stage" . | ssh "$target" "mkdir -p $folder/Roots/.DownloadCache && tar -xf - -C $folder/Roots/.DownloadCache"
-ssh "$target" "ls $folder/Roots/.DownloadCache | wc -l"
+cache=$(printf %q "$folder/Roots/.DownloadCache")
+COPYFILE_DISABLE=1 tar -chf - --no-mac-metadata -C "$stage" . | ssh "$target" "mkdir -p $cache && tar -xf - -C $cache"
+ssh "$target" "ls $cache | wc -l"

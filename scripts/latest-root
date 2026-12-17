@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+
+usage="usage: latest-root <folder> <project>
+
+Prints the newest of <project>'s folders in <folder>/<project>, where <folder>
+is a build folder's Roots or Headers: the one of the highest version, and of
+the highest build number in that version, the N of <project>-<version>.root~N.
+Prints nothing when there is none."
+
+[[ $# -eq 2 ]] || { echo "$usage" >&2; exit 1; }
+
+ls -d "$1/$2/$2"-*~* 2>/dev/null | awk -v skip="${#2}" '{
+   name = $0
+   sub(/.*\//, "", name)
+   version = substr(name, skip + 2)
+   build = version
+   sub(/.*~/, "", build)
+   sub(/\.[^.~]*~[0-9]*$/, "", version)
+   count = split(version, part, ".")
+   key = ""
+   for (i = 1; i <= 8; i++) key = key sprintf("%010d", i <= count ? part[i] + 0 : 0)
+   printf "%s%010d\t%s\n", key, build + 0, $0
+}' | LC_ALL=C sort | tail -1 | cut -f2-

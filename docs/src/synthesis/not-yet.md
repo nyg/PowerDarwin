@@ -7,7 +7,7 @@
 - Which closed parts stand behind most of them.
 - Which chapter tells each subject in full.
 
-This chapter lists what PowerDarwin does not do on QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), and what each item would take. Apart from the test of a FireWire disk, every item is an idea, not a commitment.
+This chapter lists what PowerDarwin does not do on QEMU's `mac99` and on an iMac G5 (`PowerMac12,1`), and what each item would take. Every item is an idea, not a commitment.
 
 ## Drivers and devices
 

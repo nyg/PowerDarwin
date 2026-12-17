@@ -9,6 +9,8 @@ usb_args=()
 [[ -n ${4:-} ]] && usb_args=(-device usb-ehci,id=ehci,addr=0x11 -drive if=none,id=usbdisk,file="$4",format=raw -device usb-storage,bus=ehci.0,drive=usbdisk)
 monitor=${QEMU_MONITOR:-/tmp/darwin9-qemu.sock}
 ssh_port=${QEMU_SSH_PORT:-2222}
+serial_log=$image
+[[ ${image##*/} == *.* ]] && serial_log=${image%.*}
 display_args=()
 [[ $(uname -s) == Darwin ]] && display_args=(-display cocoa,zoom-to-fit=on)
 
@@ -24,4 +26,4 @@ exec qemu-system-ppc \
    ${display_args[@]+"${display_args[@]}"} \
    -nic user,model=sungem,hostfwd=tcp:127.0.0.1:"$ssh_port"-:22 \
    -monitor unix:"$monitor",server,nowait \
-   -serial file:"${image%.*}.serial.log"
+   -serial file:"$serial_log.serial.log"

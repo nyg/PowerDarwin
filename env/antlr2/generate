@@ -4,6 +4,7 @@ set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out=${1:?usage: generate <output folder>}
 work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 java=${JAVA:-java}
 "$root/scripts/check-sha256" "$root/manifest/9L30.sha256" "$root/sources" Security-55471.tar.gz libsecurity_codesigning-36924.tar.gz
 
@@ -20,4 +21,3 @@ rm -f "$out/usr/local/include/antlr/Makefile.in"
 cp "$antlr2"/src/*.cpp "$out/src/antlr2/"
 rm "$out/src/antlr2/dll.cpp"
 cp "$(dirname "$0")/build" "$out/src/build-antlr2"
-rm -rf "$work"

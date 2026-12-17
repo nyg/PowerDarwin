@@ -43,7 +43,7 @@ kext_projects="IOPCIFamily IOStorageFamily IOATAFamily AppleMacRiscPCI AppleMacR
 
 [ -n "$without_x11" ] || userland_projects="$userland_projects $x11_projects"
 
-latest() { ls -d $roots/$1/$1-*~* 2>/dev/null | sort -t~ -k2 -n | tail -1; }
+latest() { "$repo/scripts/latest-root" "$roots" "$1" || true; }
 intel=
 [ "$(uname -p)" = powerpc ] || intel=1
 

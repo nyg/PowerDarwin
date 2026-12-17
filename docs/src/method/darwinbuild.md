@@ -148,10 +148,10 @@ So the build environment turns from Apple's into ours project by project. Once o
 
 ### The `~N` numbers
 
-`N` counts the attempts at one project and version: it is one more than the highest number already in `Logs/`, `Symbols/`, `Headers/` or `Roots/` for that project and version. A failed build leaves a log and no Root, so the Roots of one project may be numbered `root~1`, `root~3`, `root~6`. The book names Roots this way when it matters which build was tested, such as CF `root~5` and `root~6` or OpenSMU `root~7`; the logs of those builds are not published. The project's scripts always take the latest, each with a shell function like this one:
+`N` counts the attempts at one project and version: it is one more than the highest number already in `Logs/`, `Symbols/`, `Headers/` or `Roots/` for that project and version. A failed build leaves a log and no Root, so the Roots of one project may be numbered `root~1`, `root~3`, `root~6`. The book names Roots this way when it matters which build was tested, such as CF `root~5` and `root~6` or OpenSMU `root~7`; the logs of those builds are not published. The project's scripts always take the latest, through [scripts/latest-root](https://github.com/nyg/PowerDarwin/blob/master/scripts/latest-root) `<folder> <project>`, where the folder is a build folder's `Roots` or `Headers`. `N` starts again at 1 for each version, so the script takes the highest version first, and in it the highest `N`:
 
 ```sh
-latest() { ls -d $roots/$1/$1-*~* | sort -t~ -k2 -n | tail -1; }
+scripts/latest-root ~/9L30/Roots xnu
 ```
 
 ### Options
@@ -211,14 +211,14 @@ The fault is in the build environment, so the fix goes there, as rule 2 asks fir
 
 ### Sources
 
-[scripts/stage-sources](https://github.com/nyg/PowerDarwin/blob/master/scripts/stage-sources) `<host> <project>[=<version>]...` puts sources on the build machine, and `--here=<build folder>` in place of the host does the same on the build machine itself:
+[scripts/stage-sources](https://github.com/nyg/PowerDarwin/blob/master/scripts/stage-sources) `<host> [--folder=<build folder on host>] <project>[=<version>]...` puts sources on the build machine, and `--here=<build folder>` in place of the host does the same on the build machine itself:
 
 1. It finds the project's version in `manifest/9L30.tsv`, or takes the one given as `<project>=<version>`.
 2. It checks the tarball's SHA-256 against `manifest/9L30.sha256` with [scripts/check-sha256](https://github.com/nyg/PowerDarwin/blob/master/scripts/check-sha256), and stops if it differs or is not recorded. Then it unpacks the tarball from `sources/` into a temporary folder, renaming its one top folder, `<project>-<project>-<version>` in a tarball from GitHub, to `<project>-<version>` ([D1](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d1)). It renames with `mv`, since the `tar` of Leopard, GNU tar 1.15.1, cannot rename as it unpacks. A project of [replacements/](https://github.com/nyg/PowerDarwin/blob/master/replacements/), such as OpenSMU, has no tarball and is copied from there. Such a project is not in `manifest/9L30.tsv`, so its version is always given, as `OpenSMU=1.0` ([D81](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d81)).
 3. It copies each folder that `patches/<project>-<version>/replacements` names, one per line with the path it goes to, from `replacements/` into the project's tree, and stops if that path is already in the source: XDarwin, X.Org's X server, goes into X11server's kdrive tree as `hw/darwin` ([D145](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d145)).
 4. It applies each patch in `patches/<project>-<version>/`, in order, with `patch -p1`.
 5. It touches the files named in that folder's `touch` file, so that `make` rebuilds what is generated from them ([D20](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d20)).
-6. It sends the result over SSH as a `tar` stream into `~/9L30/Sources/`, without the extended attributes a current Mac adds to files, or, with `--here`, moves it into that build folder's `Sources/`, replacing an older copy.
+6. It sends the result over SSH as a `tar` stream into `~/9L30/Sources/`, or into the `Sources/` of the build folder that `--folder` names, without the extended attributes a current Mac adds to files, or, with `--here`, moves it into that build folder's `Sources/`. Either way it replaces an older copy. For this script, `stage-roots` and `prepare-buildroot`, the build folder on the host is absolute, or relative to the home folder there, with or without `~/` or `$HOME/` in front.
 
 darwinbuild then finds an unpacked folder in `Sources/` and never downloads the source, and the patches are applied once, by the repo, rather than by darwinbuild's own patch mechanism.
 

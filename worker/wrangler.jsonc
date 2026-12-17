@@ -10,6 +10,7 @@
   },
   "vars": {
     "ALLOWED_ORIGIN": "https://nyg.github.io",
+    "ALLOWED_PATH_PREFIX": "/PowerDarwin/",
     "GOATCOUNTER_URL": "https://powerdarwin.goatcounter.com"
   }
 }
