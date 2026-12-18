@@ -1,0 +1,34 @@
+PowerDarwin D177, 2026-12-18: changes to KerberosHelper 31.5, under the licence of the files changed.
+--- a/Source/KerberosHelper.c
++++ b/Source/KerberosHelper.c
+@@ -35,7 +35,7 @@
+ 
+ #include "LKDCHelper.h"
+ 
+-#include <Carbon/Carbon.h>
++#include <CoreServices/CoreServices.h>
+ #include <Security/Security.h>
+ #include <Security/SecCertificatePriv.h>
+ #include <unistd.h>
+--- a/Source/lookupDSLocalKDC.c
++++ b/Source/lookupDSLocalKDC.c
+@@ -31,7 +31,7 @@
+ 
+ #if MAC_OS_X_VERSION_MIN_REQUIRED >= MAC_OS_X_VERSION_10_5
+ 
+-#include <Carbon/Carbon.h>
++#include <CoreServices/CoreServices.h>
+ #include <OpenDirectory/OpenDirectory.h>
+ 
+ OSStatus DSCopyLocalKDC (CFStringRef *realm) 
+--- a/Source/utils.c
++++ b/Source/utils.c
+@@ -28,7 +28,7 @@
+ 
+ #include "utils.h"
+ 
+-#include <Carbon/Carbon.h>
++#include <CoreServices/CoreServices.h>
+ 
+ OSStatus __KRBCreateUTF8StringFromCFString (CFStringRef inString, char **outString)
+ {

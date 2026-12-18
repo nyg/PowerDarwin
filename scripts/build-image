@@ -2,26 +2,32 @@
 set -euo pipefail
 
 usage="usage: sudo build-image [--folder=<build folder>] [--without-x11]
+       sudo build-image --rest [--folder=<build folder>]
 
 Run on a PowerPC Mac with Leopard 10.5.8 and Xcode 3.1.4, or an Intel Mac with
 Leopard 10.5.8, Xcode 3.1.4 and Rosetta, from the folder that download-kit made.
 Builds every project of manifest/build-order with darwinbuild in the build
 folder (default ~/9L30), then makes /private/var/tmp/PowerDarwin.dmg.
 With --without-x11, it builds none of the projects of manifest/x11-projects and
-makes the image without X11. Run it again after a failure: it goes on from the
-step that failed."
+makes the image without X11. With --rest, in a build folder where the image's
+projects are built, it builds every project of manifest/build-order-rest
+instead, the projects of Apple's list that are on no image, and makes no image.
+Run it again after a failure: it goes on from the step that failed."
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 folder=$HOME/9L30
 without_x11=
+rest_only=
 for arg; do
    case $arg in
       --folder=*) folder=${arg#--folder=} ;;
       --without-x11) without_x11=1 ;;
+      --rest) rest_only=1 ;;
       *) echo "$usage" >&2; exit 1 ;;
    esac
 done
-order=$root/manifest/build-order
+[[ -z $rest_only || -z $without_x11 ]] || { echo "$usage" >&2; exit 1; }
+order=$root/manifest/build-order${rest_only:+-rest}
 darwinbuild=/usr/local/bin/darwinbuild
 darwinbuild_tarball=$root/sources/darwinbuild-4848b7f5b223e094a26c413b451d27b938b0f2bd.tar.gz
 image=/private/var/tmp/PowerDarwin.dmg
@@ -157,8 +163,8 @@ watch_rosetta() {
 run_build() {
    local number=$1 out start status project newest watcher hung state tries=0
    shift
-   out=$folder/Logs/build-image/$(printf '%03d' "$number")-$(echo "$*" | tr ' /=' '___').out
-   mkdir -p "$folder/Logs/build-image"
+   out=$folder/Logs/build-image${rest_only:+-rest}/$(printf '%03d' "$number")-$(echo "$*" | tr ' /=' '___').out
+   mkdir -p "$folder/Logs/build-image${rest_only:+-rest}"
    start=$(date +%s)
    while :; do
       status=0
@@ -203,7 +209,7 @@ run_prepare() {
    echo "$out" | sed 's/^/   /' | tee -a "$log"
    [[ $status -eq 0 ]] || return 1
    if echo "$out" | grep -q 'waiting:'; then
-      say "a step is waiting for something not built yet: manifest/build-order has it too early"
+      say "a step is waiting for something not built yet: manifest/${order##*/} has it too early"
       return 1
    fi
 }
@@ -224,10 +230,11 @@ run_firmware() {
 }
 
 check_machine
+[[ -z $rest_only || -f $folder/.build/xref.db ]] || die "$folder is not a build folder: build the image's projects there first, with build-image"
 install_darwinbuild
 init_folder
-progress=$folder/.build/build-image.progress
-log=$folder/build-image.log
+progress=$folder/.build/build-image${rest_only:+-rest}.progress
+log=$folder/build-image${rest_only:+-rest}.log
 touch "$progress" "$log"
 
 if ! grep -qx 'kit checked' "$progress"; then
@@ -235,11 +242,11 @@ if ! grep -qx 'kit checked' "$progress"; then
    echo 'kit checked' >> "$progress"
 fi
 if ! grep -qx 'sources staged' "$progress"; then
-   sources_needed | xargs "$root/scripts/stage-sources" --here="$folder" > "$folder/stage-sources.log" 2>&1 || die "staging failed: see $folder/stage-sources.log"
-   echo "staged $(grep -c '^[^ ]' "$folder/stage-sources.log") sources in $folder/Sources"
+   sources_needed | xargs "$root/scripts/stage-sources" --here="$folder" > "$folder/stage-sources${rest_only:+-rest}.log" 2>&1 || die "staging failed: see $folder/stage-sources${rest_only:+-rest}.log"
+   echo "staged $(grep -c '^[^ ]' "$folder/stage-sources${rest_only:+-rest}.log") sources in $folder/Sources"
    echo 'sources staged' >> "$progress"
 fi
-if ! grep -qx 'roots staged' "$progress"; then
+if [[ -z $rest_only ]] && ! grep -qx 'roots staged' "$progress"; then
    count=$("$root/scripts/stage-roots" --here="$folder") || die "a Root is missing from $root/roots: run download-kit again"
    echo "copied $(echo $count) Roots into $folder/Roots/.DownloadCache"
    echo 'roots staged' >> "$progress"
@@ -252,7 +259,7 @@ while read -r kind rest; do
    number=$((number + 1))
    done_line=$(grep -m 1 "^$number"$'\t' "$progress" || true)
    if [[ -n $done_line ]]; then
-      [[ $done_line == "$number"$'\t'"$kind $rest" ]] || die "step $number of manifest/build-order is now '$kind $rest', but '${done_line#*$'\t'}' was done there: use a new build folder"
+      [[ $done_line == "$number"$'\t'"$kind $rest" ]] || die "step $number of manifest/${order##*/} is now '$kind $rest', but '${done_line#*$'\t'}' was done there: ${rest_only:+remove $progress, or }use a new build folder"
       continue
    fi
    if [[ -n $without_x11 && $kind == build ]] && is_x11 $rest; then
@@ -264,10 +271,15 @@ while read -r kind rest; do
       build) run_build "$number" $rest || exit 1 ;;
       prepare) run_prepare $rest || exit 1 ;;
       firmware) run_firmware $rest || exit 1 ;;
-      *) die "unknown step in manifest/build-order: $kind $rest" ;;
+      *) die "unknown step in manifest/${order##*/}: $kind $rest" ;;
    esac
    printf '%s\t%s %s\n' "$number" "$kind" "$rest" >> "$progress"
 done < "$order"
+
+if [[ -n $rest_only ]]; then
+   say "$(date '+%H:%M') done: the $total steps of manifest/${order##*/}"
+   exit 0
+fi
 
 say "$(date '+%H:%M') making $image${without_x11:+ without X11}"
 "$root/scripts/make-test-image" --folder="$folder" ${without_x11:+--without-x11} > "$folder/make-test-image.log" 2>&1 || die "make-test-image failed: see $folder/make-test-image.log"

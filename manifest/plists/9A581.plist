@@ -644,6 +644,9 @@
 					xnu,
 				);
 			};
+			environment = {
+				SDKROOT = "";
+			};
 			version = 104.0.1;
 		};
 		AppleKiwiATA = {
@@ -1448,6 +1451,7 @@
 		CPANInternal = {
 			dependencies = {
 				build = (
+					CPANInternal,
 					Libm,
 					Libsystem,
 					adv_cmds,
@@ -1480,6 +1484,9 @@
 					SystemStubs,
 					gcc,
 				);
+			};
+			environment = {
+				http_proxy = "http://127.0.0.1:9/";
 			};
 			version = 32;
 		};
@@ -2886,6 +2893,9 @@
 					Libcpp_kext,
 					xnu,
 				);
+			};
+			environment = {
+				SYSTEM_DEVELOPER_DIR = "/Developer";
 			};
 			version = 48;
 		};
@@ -5184,6 +5194,7 @@
 		apache = {
 			dependencies = {
 				build = (
+					apache,
 					architecture,
 					apr,
 					cctools,
@@ -5272,6 +5283,7 @@
 				build = (
 					Libm,
 					Libsystem,
+					apache,
 					apr,
 					bash,
 					bootstrap_cmds,
@@ -5380,6 +5392,9 @@
 					SystemStubs,
 					gcc,
 				);
+			};
+			environment = {
+				RC_ARCHS = "ppc ppc64";
 			};
 			version = 12;
 		};
@@ -6960,6 +6975,9 @@
 					SystemStubs,
 					gcc,
 				);
+			};
+			environment = {
+				MAKEFLAGS = "RC_ARCHS=ppc";
 			};
 			version = 881;
 		};
@@ -8806,6 +8824,9 @@
 					SystemStubs,
 				);
 			};
+			environment = {
+				INSTALL_PATH = "/Developer/Private";
+			};
 			version = 851;
 		};
 		kext_tools = {
@@ -10381,6 +10402,7 @@
 					SystemStubs,
 				);
 			};
+			target = "\"CCLEngine (Tool)\"";
 			version = 20;
 		};
 		msdosfs = {
@@ -11559,6 +11581,9 @@
 					gcc,
 				);
 			};
+			environment = {
+				ARCHFLAGS = "-arch ppc";
+			};
 			version = 2;
 		};
 		pyobjc = {
@@ -11778,6 +11803,9 @@
 					SystemStubs,
 					gcc,
 				);
+			};
+			environment = {
+				REMOVE = "rm -rf";
 			};
 			version = 13;
 		};

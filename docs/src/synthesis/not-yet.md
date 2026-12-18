@@ -70,15 +70,17 @@ QEMU's OHCI USB model stops about 90 seconds after boot under our drivers, so US
 
 ### More of Leopard's commands
 
-Leopard's base system holds commands from projects of the 9L30 build list that are not built. Among them:
+Leopard's base system holds commands that the image lacks. Most come from projects of the 9L30 build list that are not built. Among them:
 
 - directory services and code signing: `dscl`, `dscacheutil` and `dseditgroup` (DSTools 112.1), `codesign` (security_systemkeychain 33578);
-- file systems: `mount_smbfs` (smb 348.7), `mount_webdav` (webdavfs 252.8), `mount_ntfs` (ntfs 52);
+- file systems: `mount_smbfs` (smb 348.7), `mount_webdav` (webdavfs 252.8);
 - the network: `pppd` (ppp 314.0.2), `ldapsearch` and `slapd` (OpenLDAP 110), `snmpget` and `snmpd` (net_snmp 121), and the AppleTalk tools (at_cmds 54);
-- the web: `httpd` (apache 731.0.3), `php` (apache_mod_php 44.2);
+- the web: `php` (apache_mod_php 44.2);
 - other tools: `emacs` (emacs 70.1), `svn` (subversion 16).
 
 security_systemkeychain's `codesign`, `csreq` and `systemkeychain` build and match Leopard's, each built alone, but its default target also builds `tokenadmin`, written in Objective-C on the closed Foundation and SecurityFoundation, so the project is not built.
+
+Some come from projects that are built, but on no image: `mount_ntfs` (ntfs 52) and `httpd` (apache 731.0.3), with 87 more projects that [manifest/build-order-rest](https://github.com/nyg/PowerDarwin/blob/master/manifest/build-order-rest) builds ([darwinbuild and the build machine](../method/darwinbuild.md#the-projects-on-no-image)).
 
 Others come from projects that are built without them: `racoon` and `setkey`, as ipsec is built for its library alone ([D63](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d63)), and `dns-sd` with the `mDNSResponder` daemon, since mDNSResponder is built for its library alone ([D11](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d11)). `arch` and `machine` need the closed Foundation ([D43](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d43)), and SystemStarter the closed CoreFoundation ([D21](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d21)). autofs is built without `mount_url`, which needs the closed URLMount framework ([D157](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d157)). [Everyday commands](../system/commands.md) and [Mail, printing, NFS and FTP](../system/mail-printing-nfs.md) list the commands that are built.
 
@@ -108,7 +110,7 @@ OpenDirectory, Leopard's interface to directory services, is built without its O
 
 ### Deferred features
 
-A `deferred` deviation turns a feature off until the open project it needs is built. [D72](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d72) leaves out Cyrus SASL's MySQL plug-in, which needs MySQL's client library; the 9L30 build list has MySQL 45, so building it would bring the plug-in back ([Logins, accounts and passwords](../system/accounts.md)). The two other `deferred` rows, [D42](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d42) and [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44), turn `pam_securityserver`, `passwd` and `chpass` off only in the first builds of pam_modules and system_cmds, which come before OpenDirectory's in the build order; both are built again after it.
+A `deferred` deviation turns a feature off until the open project it needs is built. [D72](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d72) leaves out Cyrus SASL's MySQL plug-in, which needs MySQL's client library. MySQL 45 is built, but after the image's projects, among those that are on no image ([darwinbuild and the build machine](../method/darwinbuild.md#the-projects-on-no-image)); passwordserver_sasl would have to be built after it to have the plug-in ([Logins, accounts and passwords](../system/accounts.md)). The two other `deferred` rows, [D42](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d42) and [D44](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d44), turn `pam_securityserver`, `passwd` and `chpass` off only in the first builds of pam_modules and system_cmds, which come before OpenDirectory's in the build order; both are built again after it.
 
 ### Other closed parts
 
