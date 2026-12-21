@@ -45,9 +45,10 @@ check_machine() {
    [[ $(sw_vers -productVersion) == 10.5* ]] || die "it needs Mac OS X 10.5 Leopard, not $(sw_vers -productVersion)"
    /Developer/usr/bin/xcodebuild -version 2>/dev/null | grep -q 'Xcode 3\.1\.4' || die "it needs Xcode 3.1.4 in /Developer"
    [[ -d $root/sources && -d $root/roots && -d $root/inputs/antlr2 ]] || die "no sources/, roots/ or inputs/antlr2/ in $root: run download-kit on a current computer and copy its kit here"
-   local free
+   local free needed=40
+   [[ -z $rest_only ]] || needed=10
    free=$(df -k "$(dirname "$folder")" | awk 'NR == 2 { print int($4 / 1048576) }')
-   [[ $free -ge 40 ]] || die "it needs 40 GB free next to $folder, and there are $free GB"
+   [[ $free -ge $needed ]] || die "it needs $needed GB free next to $folder, and there are $free GB"
    local sleep_minutes
    sleep_minutes=$(pmset -g | awk '$1 == "sleep" { print $2 }')
    [[ ${sleep_minutes:-0} == 0 ]] || echo "build-image: this Mac sleeps after $sleep_minutes minutes of inactivity, which pauses the build; set Computer sleep to Never in Energy Saver"
@@ -222,6 +223,20 @@ is_x11() {
    return 1
 }
 
+check_image_roots() {
+   local kind rest word project missing=()
+   while read -r kind rest; do
+      [[ $kind == build && " $rest " != *" -headers "* && " $rest " != *" -loadonly "* ]] || continue
+      project=
+      for word in $rest; do
+         [[ $word == -* ]] || { project=$word; break; }
+      done
+      [[ $x11_projects != *" $project "* ]] || continue
+      [[ -n $("$root/scripts/latest-root" "$folder/Roots" "$project" || true) ]] || missing+=("$project")
+   done < "$root/manifest/build-order"
+   [[ ${#missing[@]} -eq 0 ]] || die "$folder has no Root of ${#missing[@]} of the image's projects, ${missing[0]} among them: build them there first, with build-image"
+}
+
 run_firmware() {
    local gcc out=$folder/Roots/$1/$1-$2.root~1
    gcc=$("$root/scripts/latest-root" "$folder/Roots" gcc) || { echo "   no Root of gcc in $folder/Roots" | tee -a "$log"; return 1; }
@@ -231,6 +246,7 @@ run_firmware() {
 
 check_machine
 [[ -z $rest_only || -f $folder/.build/xref.db ]] || die "$folder is not a build folder: build the image's projects there first, with build-image"
+[[ -z $rest_only ]] || check_image_roots
 install_darwinbuild
 init_folder
 progress=$folder/.build/build-image${rest_only:+-rest}.progress

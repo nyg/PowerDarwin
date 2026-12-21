@@ -5,7 +5,8 @@ usage="usage: check-image <image.dmg> <build folder> [project...]
 
 Run on the build machine. Mounts the image read-only and lists every file on it
 whose MD5 matches no file of the latest Root of each project in
-<build folder>/Roots (every project there if none is named). Fails if a
+<build folder>/Roots (every project there if none is named, but those of
+manifest/build-order-rest, which are on no image). Fails if a
 program or library in /usr/X11 links a library that the image lacks, such as
 a closed framework, or if a symbolic link in /usr/X11 leads to no file on the
 image or into /private/var/tmp or /tmp, each looked up inside the image with
@@ -20,8 +21,10 @@ shift 2
 
 projects=("$@")
 if [[ $# -eq 0 ]]; then
+   rest=" $(awk '$1 == "build" { for (i = 2; i <= NF; i++) if ($i !~ /^-/) { print $i; break } }' "$(dirname "$0")/../manifest/build-order-rest" | tr '\n' ' ') "
    for folder in "$roots"/*/; do
-      projects+=("$(basename "$folder")")
+      project=$(basename "$folder")
+      [[ $rest == *" $project "* ]] || projects+=("$project")
    done
 fi
 
