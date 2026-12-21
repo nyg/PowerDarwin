@@ -224,14 +224,15 @@ is_x11() {
 }
 
 check_image_roots() {
-   local kind rest word project missing=()
+   local kind rest word project seen=" " missing=()
    while read -r kind rest; do
       [[ $kind == build && " $rest " != *" -headers "* && " $rest " != *" -loadonly "* ]] || continue
       project=
       for word in $rest; do
          [[ $word == -* ]] || { project=$word; break; }
       done
-      [[ $x11_projects != *" $project "* ]] || continue
+      [[ $x11_projects != *" $project "* && $seen != *" $project "* ]] || continue
+      seen+="$project "
       [[ -n $("$root/scripts/latest-root" "$folder/Roots" "$project" || true) ]] || missing+=("$project")
    done < "$root/manifest/build-order"
    [[ ${#missing[@]} -eq 0 ]] || die "$folder has no Root of ${#missing[@]} of the image's projects, ${missing[0]} among them: build them there first, with build-image"
