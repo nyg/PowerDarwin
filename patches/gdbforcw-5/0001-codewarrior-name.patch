@@ -1,0 +1,12 @@
+PowerDarwin D185, 2026-12-18: changes to gdbforcw 5, under the licence of the files changed.
+--- a/Makefile
++++ b/Makefile
+@@ -294,7 +294,7 @@
+ 	set -e; for target in $(CANONICAL_ARCHS); do \
+ 		lipo -create $(OBJROOT)/$${target}--$${target}/gdb/gdb \
+ 			-output $(SYMROOT)/$(LIBEXEC_GDB_DIR)/gdb-for-codewarrior; \
+-	 	strip -S -o $(DSTROOT)/$(LIBEXEC_GDB_DIR)/gdb-for-codewarror \
++	 	strip -S -o $(DSTROOT)/$(LIBEXEC_GDB_DIR)/gdb-for-codewarrior \
+ 			$(SYMROOT)/$(LIBEXEC_GDB_DIR)/gdb-for-codewarrior; \
+ 	done
+ 

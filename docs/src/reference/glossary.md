@@ -108,7 +108,7 @@ Each term in a sentence or two, with the chapter that explains it.
 
 **build alias**: a build-list entry that builds part of another project's source, such as `Libc_debug` from Libc or `launchd_libs` from launchd. See [Leopard 9L30](../method/sources-and-roots.md).
 
-**build order**: `manifest/build-order`, every darwinbuild run and `prepare-buildroot` step of an image, in the order `build-image` runs them. See [darwinbuild and the build machine](../method/darwinbuild.md).
+**build order**: `manifest/build-order`, every darwinbuild run and `prepare-buildroot` step of an image, in the order `build-image` runs them. `manifest/build-order-rest` holds the builds of the projects that are on no image, which `build-image --rest` runs. See [darwinbuild and the build machine](../method/darwinbuild.md).
 
 **build configuration**: a named set of Xcode settings for one project, chosen with `xcodebuild -configuration`. Security's `Darwin` configuration builds it without its closed parts ([D51](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d51)). See [Kinds of deviation](../synthesis/kinds-of-deviation.md).
 

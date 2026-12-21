@@ -68,7 +68,7 @@ These are the callers of ApplePMU in the sources the project builds, and what ea
 | `IOI2CControllerPMU` | IOI2CFamily-111.0.2 | `sendMiscCommand`, command `0x9a`: the PMU's I²C bus | yes, untested |
 | `PPCI2CInterface`, personality `PmuAppleI2C` | AppleI2C-400.0.3 | `sendMiscCommand` `0x9a`, and `registerForPMUInterrupts` | the first, untested; the second unsupported |
 
-`sendMiscCommand` is ApplePMU's general entry: its one parameter points to a block with the command's number, the length and address of the data to send, and the address of a length and of a buffer for the reply. Projects the image does not build call ApplePMU too: IOADBFamily's ADB controller, AppleADBKeyboard, IOPCCardFamily's PC Card eject, and the PowerManagement daemon. AppleGPIO's `IOI2CDriveBayMGPIO` has its call to `registerForPMUInterrupts` commented out.
+`sendMiscCommand` is ApplePMU's general entry: its one parameter points to a block with the command's number, the length and address of the data to send, and the address of a length and of a buffer for the reply. Other projects call ApplePMU too: IOADBFamily's ADB controller, AppleADBKeyboard and IOPCCardFamily's PC Card eject, which are built but on no image, and the PowerManagement daemon. AppleGPIO's `IOI2CDriveBayMGPIO` has its call to `registerForPMUInterrupts` commented out.
 
 ## How OpenPMU works
 

@@ -1,0 +1,12 @@
+PowerDarwin D179, 2026-12-18: changes to usertemplate 66, under the licence of the files changed.
+--- a/makefile
++++ b/makefile
+@@ -48,8 +48,6 @@
+ 	# Make sure that the About Stacks.pdf and About Downloads.pdf are not executable
+ 	chmod 600 $(DESTINATION)"/English.lproj/Documents/About Stacks.pdf" $(DESTINATION)"/English.lproj/Downloads/About Downloads.pdf"
+ 	
+-	# Set the "hide extension" attribute bit of the About Stacks.pdf and About Downloads.pdf files
+-	/Developer/Tools/SetFile -a E $(DESTINATION)"/English.lproj/Documents/About Stacks.pdf" $(DESTINATION)"/English.lproj/Downloads/About Downloads.pdf"
+ 
+ 	chmod 700 $(DESTINATION) # We need to set /Sytem/Library/User Template to 700
+ 	chown root:admin $(DESTINATION) # Set the Owner

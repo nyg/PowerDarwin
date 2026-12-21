@@ -252,7 +252,7 @@ Twelve rows fix a fault in the code itself, rather than in what surrounds it: li
 
 ### Waiting for an open project
 
-A change made only until another project is built is `deferred`, and becomes `dropped` once that project is built: its patch is deleted, and its row keeps its ID, which commits and this book still name. Cyrus SASL's MySQL plug-in waits for MySQL ([D72](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d72)). Five rows are `dropped`, and this chapter is where they are told.
+A change made only until another project is built is `deferred`, and becomes `dropped` once that project is built: its patch is deleted, and its row keeps its ID, which commits and this book still name. Cyrus SASL's MySQL plug-in waits for MySQL ([D72](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d72)): MySQL is built, but after the image's projects, and passwordserver_sasl would have to be built after it. Five rows are `dropped`, and this chapter is where they are told.
 
 [D26](https://github.com/nyg/PowerDarwin/blob/master/DEVIATIONS.md#d26): launchctl, launchd's command-line tool, links Security for one call, `SessionCreate`, made when it sets up a `Background` session. On a volume that holds only our builds and no Security.framework, launchctl cannot start. D26 built it with `HAVE_SECURITY=0` and without linking the framework, and left `launchd` and `launchproxy` as Apple built them. With Security and securityd built, `launchctl` links Security as Apple built it ([Security and login sessions](../system/security.md)).
 

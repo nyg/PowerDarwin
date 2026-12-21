@@ -6,8 +6,10 @@ from pathlib import Path
 USAGE = '''usage: make-book-indexes [<repo>]
 
 Writes <repo>/docs/src/reference/indexes.md, the book's indexes of deviations
-and projects, from DEVIATIONS.md, docs/projects-built.tsv and the book's
-chapters in <repo> (default: the current folder).
+and projects, from DEVIATIONS.md, docs/projects-built.tsv,
+manifest/build-order-rest and the book's chapters in <repo> (default: the
+current folder). A project that manifest/build-order-rest builds is on no
+image, and is listed in a table of its own.
 
 docs/projects-built.tsv lists each project version built; a new build adds its
 row by hand.'''
@@ -33,6 +35,11 @@ def deviation_rows(text):
 def built_projects(repo):
    lines = (Path(repo) / 'docs' / 'projects-built.tsv').read_text().splitlines()[1:]
    return [tuple(line.split('\t')) for line in lines if line]
+
+
+def projects_on_no_image(repo):
+   lines = (Path(repo) / 'manifest' / 'build-order-rest').read_text().splitlines()
+   return [next(word for word in line.split()[1:] if not word.startswith('-')) for line in lines if line.startswith('build ')]
 
 
 def chapters(repo):
@@ -94,6 +101,10 @@ def main():
    system = [c for c in book if c['path'].startswith('system/') or c['path'] in ('synthesis/opensmu.md', 'synthesis/openbcm43.md')]
    deviations = deviation_rows((repo / 'DEVIATIONS.md').read_text())
    projects = built_projects(repo)
+   on_no_image = projects_on_no_image(repo)
+   unlisted = set(on_no_image) - {name for name, _ in projects}
+   if unlisted:
+      sys.exit(f"make-book-indexes: not in docs/projects-built.tsv: {', '.join(sorted(unlisted))}")
 
    cited = {}
    for chapter in book:
@@ -116,16 +127,27 @@ def main():
                    f"{chapter_links(cited.get(number, []))} |")
 
    lines += ['', '## Projects built', '',
-             f'Every project and version built, headers-only builds left out, as [docs/projects-built.tsv]({REPO_URL}/blob/master/docs/projects-built.tsv) lists them, '
+             f'Every project and version built for the image, headers-only builds left out, as [docs/projects-built.tsv]({REPO_URL}/blob/master/docs/projects-built.tsv) lists them, '
              'with the chapters of The system that name it, or else the Method chapters that do, or else the chapter of the part it belongs to.', '',
              '| Project | Version | Chapters | Deviations |', '|---|---|---|---|']
    for name, version in projects:
+      if name in on_no_image:
+         continue
       pattern = naming(name, version)
       mentioning = ([c for c in system if pattern.search(c['prose'])]
                     or [c for c in book if c['path'].startswith('method/') and pattern.search(c['prose'])]
                     or chapters_of_family(name, book))
       ids = ', '.join(deviation_link(n) for n in by_project.get(name, [])) or '–'
       lines.append(f'| `{name}` | {version} | {chapter_links(mentioning)} | {ids} |')
+
+   lines += ['', '## Projects built, on no image', '',
+             f'Every project that [manifest/build-order-rest]({REPO_URL}/blob/master/manifest/build-order-rest) builds, in the order it builds them. '
+             'None of them is on an image: [The projects on no image](../method/darwinbuild.md#the-projects-on-no-image) says how they are built and how their Roots compare with Apple\'s.', '',
+             '| Project | Version | Deviations |', '|---|---|---|']
+   versions = dict(projects)
+   for name in on_no_image:
+      ids = ', '.join(deviation_link(n) for n in by_project.get(name, [])) or '–'
+      lines.append(f'| `{name}` | {versions[name]} | {ids} |')
 
    (repo / 'docs' / 'src' / 'reference' / 'indexes.md').write_text('\n'.join(lines) + '\n')
 
